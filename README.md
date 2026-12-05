@@ -1,5 +1,10 @@
 # AGY Deep Research Super (`Pure-Google v5`)
 
+**무엇을 하나요?**
+1. Claude Code·Antigravity에서 어려운 질문을 넘기면, 내 Google 계정 2개의 Gemini가 메일을 주고받으며 조사 → 반박 → 상호 검토를 여러 차례 반복합니다.
+2. 진행은 Google Apps Script가 맡아서, 별도 서버나 유료 LLM API 없이 기존 Google AI Pro 구독 한도 안에서 돌아갑니다 (1회 약 40~60분).
+3. 결과는 출처 링크가 달린 실행안(주력안 + 같은 약점을 공유하지 않는 차선책)으로 Google Docs와 로컬 마크다운에 저장되고, Claude에는 짧은 요약만 돌아옵니다.
+
 > [!CAUTION]
 > **⚠️ 사용 전 필수 위험성 및 면책 안내 (반드시 읽고 본인 판단하에 사용하세요)**
 >
@@ -13,11 +18,23 @@
 
 ---
 
-> **Serverless 2-Account Adaptive Multi-Agent Breakthrough Engine (`Pure-Google v5` · `$0` External API)**
->
-> 모호하고 정답이 정해지지 않은 고난도 기술·정책·아키텍처·현실 난제에서 **최선책 + 공유 장애점 0인 독립 차선책(Zero-Shared-SPOF Plan B)**을 도출하기 위한 **서버리스 2계정 A2A 딥리서치 오케스트레이터**입니다.
->
-> 외부 LLM API 과금(`$0`)과 상시 서버 없이, **Google Apps Script + Gmail + Gemini 웹 예약 작업(`4 Neon`) + Google Drive/Docs + Python 표준 라이브러리 CLI**만으로 Wave 0~6(조건부 Wave 4.5 `Discard-All` 재진화 포함, 총 11~13호출) 파이프라인을 자동 완주하고, **Google Docs + 로컬 마크다운 실행 플레이북 + 75~85% 압축 요약**을 회수합니다.
+### 동작 순서
+
+1. 로컬 CLI(`ur_solver.py`)가 질문을 메일로 보냅니다.
+2. 계정 A의 Apps Script가 질문을 단계별로 나눠 두 계정의 Gemini 예약 작업에 차례로 보냅니다.
+3. 두 계정이 조사 → 반박 → 해결안 작성 → 서로의 안 검토를 나눠 맡습니다. 검토에서 결함이 나오면 한 번 더 고쳐 씁니다 (총 11~13회 호출).
+4. 마지막으로 최종안을 정리하고 출처 링크를 자동으로 점검한 뒤, Google Docs로 저장하고 완료 메일을 보냅니다. CLI가 이 메일을 받아 요약합니다.
+
+### 아래 문서에 나오는 용어
+
+| 용어 | 뜻 |
+| :--- | :--- |
+| Wave | 파이프라인의 단계 (Wave 0~6, 조건부 4.5) |
+| Plan B / Zero-Shared-SPOF | 주력안과 같은 약점(단일 장애점)을 공유하지 않는 차선책 |
+| Discard-All | 앞 단계의 대화 맥락을 버리고 핵심 근거만으로 새로 다시 쓰기 |
+| Verbatim-Quote | 출처 원문을 5단어 이상 그대로 인용하게 해서 지어낸 근거를 막는 규칙 |
+| Canary | 결과가 비정상적으로 짧거나 근거가 없으면(약한 모델로 바뀐 경우 등) 자동으로 다시 요청하는 검사 |
+| `4 Neon` | Gemini 예약 작업에서 선택하는 모델 이름 |
 
 ---
 
