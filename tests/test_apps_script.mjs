@@ -205,4 +205,71 @@ function loadGs(relPath, extraGlobals = {}) {
   assert.ok(logs.some((l) => l.includes("Non-fatal URL decode fallback")));
 }
 
+// ============================================================================
+// 3. worker.gs adaptive trigger regression: ACTIVE after the answered [UR][REQ] is archived
+// ============================================================================
+{
+  const mail = { inboxReqs: [], recentReqs: [], drafts: [] };
+  const triggers = [];
+  const created = [];
+  const { ctx, logs } = loadGs("apps-script/worker.gs", {
+    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
+    GmailApp: {
+      search: (q) => {
+        if (q.includes("in:spam")) return [];
+        if (q.includes("in:inbox")) return mail.inboxReqs;
+        if (q.includes("after:")) return mail.recentReqs;
+        return [];
+      },
+      getDrafts: () => mail.drafts,
+      getUserLabelByName: () => null,
+      createLabel: () => null,
+    },
+    ScriptApp: {
+      getProjectTriggers: () => triggers.slice(),
+      deleteTrigger: (t) => triggers.splice(triggers.indexOf(t), 1),
+      newTrigger: (fn) => ({
+        timeBased: () => ({
+          everyMinutes: (m) => ({
+            create: () => {
+              const t = { getHandlerFunction: () => fn, minutes: m };
+              triggers.push(t);
+              created.push(m);
+              return t;
+            },
+          }),
+        }),
+      }),
+    },
+  });
+  vm.runInContext("WORKER_CONFIG.MASTER_EMAIL = 'master.real@gmail.com';", ctx);
+  const mode = () => ctx.PropertiesService.getScriptProperties().getProperty("UR_WORKER_TRIGGER_MODE");
+
+  // 3a. Nothing pending -> IDLE (15-min)
+  ctx.pollWorkerDrafts();
+  assert.equal(mode(), "IDLE");
+  assert.deepEqual(created, [15]);
+
+  // 3b. Request already archived (inbox empty) but sent within the window -> ACTIVE (1-min)
+  mail.recentReqs = [{}];
+  ctx.pollWorkerDrafts();
+  assert.equal(mode(), "ACTIVE");
+  assert.equal(triggers.length, 1);
+  assert.equal(triggers[0].minutes, 1);
+  assert.ok(logs.some((l) => l.includes("recentReq=true")));
+
+  // 3c. No recent request, but an unsent [UR][RES] draft still waits (too short to send yet) -> stays ACTIVE
+  mail.recentReqs = [];
+  mail.drafts = [{ getMessage: () => ({ getSubject: () => "[UR][RES][UR-1][BONE_SCOUT] t", getPlainBody: () => "", getBody: () => "" }) }];
+  ctx.pollWorkerDrafts();
+  assert.equal(mode(), "ACTIVE");
+
+  // 3d. Window expired and no draft -> back to IDLE with exactly one trigger
+  mail.drafts = [];
+  ctx.pollWorkerDrafts();
+  assert.equal(mode(), "IDLE");
+  assert.equal(triggers.length, 1);
+  assert.equal(triggers[0].minutes, 15);
+}
+
 console.log("OK");
