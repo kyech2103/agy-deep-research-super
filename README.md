@@ -63,6 +63,7 @@ flowchart TD
 - **Content-Hash 중복 방지 (`worker.gs`)**: `jobId:stage:hash` 키로 완전 중복 Draft는 제거하되, 카나리 재시도로 개선된 Draft는 정상 중계.
 - **적응형 트리거 폴링 (`IDLE=15분`, `ACTIVE=1분`)**: 유휴 시 하루 96회만 폴링해 Apps Script 비공개 `GmailApp` 쿼터 초과를 방지하며, `worker.gs`는 2시간 초과 오래된 요청 스레드를 자동 보관 처리해 1분 폴링 고착을 차단.
 - **Diff-Gated Drive 쓰기**: 변경이 있을 때만 Drive 파일을 갱신해 Google Drive 100-리비전 자동 삭제 한계 방어.
+- **로컬 CLI 오발사 방어 (`ur_solver.py`)**: `--approved` 명시 승인 게이트, 일일 상한(`DAILY_LIMIT=4`), 10분 쿨다운(`COOLDOWN_MINUTES=10`), 동시 발송 파일 락(`.send.lock`)을 코드로 강제해 에이전트 재시도 루프로 인한 연속 발사를 차단.
 - **소비자 Gmail 안전 가드**: `PropertiesService` 기반 일일 92통 발송 상한(추가 OAuth 스코프 불필요), `145KB` 초과 본문 자동 Drive 오프로딩, `UrlFetchApp` 기반 HTTP 404 전수 기계 검수.
 
 ---
@@ -130,14 +131,15 @@ MAX_WAIT_SECONDS=2400
 
 ### 5) 실행 및 회수
 ```bash
-# 오프라인 자가 점검
+# 오프라인 자가 점검 (Python CLI + Node Apps Script 단위 테스트)
 python -I tests/test_ur_solver.py
+node tests/test_apps_script.mjs
 
-# 비동기 발사 (약 38~58분 소요)
+# 비동기 발사 (약 38~58분 소요, --approved 필수)
 python ~/.ur_solver/ur_solver.py send \
   --title "난제 핵심 제목" \
   --problem "핵심 목표 / 성공 기준 / 제약 조건 / 절대 불가 조건" \
-  --async
+  --async --approved
 
 # 완료 후 결과 회수 (전문은 ~/.ur_solver/reports/ 저장, stdout은 압축 요약)
 python ~/.ur_solver/ur_solver.py fetch <CLIENT_REQ_ID>
@@ -145,10 +147,11 @@ python ~/.ur_solver/ur_solver.py fetch <CLIENT_REQ_ID>
 
 ---
 
-## 실측 참고치 (Google AI Pro 2계정 · `4 Neon`)
+## 지표 성격 구분 및 참고치 (Google AI Pro 2계정 · `4 Neon`)
 
-- **소요 시간**: 11호출(클린) 약 35~45분 / 13호출(Wave 4.5 Discard-All 발동) 약 45~58분
-- **5시간 한도 소비(추정·실측 기반)**: 호출당 Account A ~4.5% / Account B ~3.0~3.5% → 1회 풀런 기준 계정당 약 **20~38%**
+- **코드로 강제되는 항목**: 상태 머신 11~13호출 구조(Wave 0~6 + 조건부 Wave 4.5), 발신자 허용목록(`isAllowedSender_`), `LockService`, 일일 92통 발송 상한, 카나리 게이트 임계치(`>=1800자`, `>=3 URL`, `>=3 5단어+ QUOTE`), CLI `--approved`·일일 상한·쿨다운·`.send.lock`.
+- **프롬프트가 모델에 지시하는 목표치**: 단계별 검색·열람 횟수(10~24회) 및 4분 Soft-Deadline, 최종 분량 목표(10,000~18,000자).
+- **외삽 추정치 (실측 보증 아님)**: 6호출 기준 단일 실측(Account A +14% / Account B +9%, 호출당 ~3.0~4.7%)을 11~13호출에 단순 외삽하면 계정당 약 **20~38%** 수준으로 추정되며, 실제 소모량과 소요 시간(약 38~58분)은 Google 시간대별 혼잡도 및 정책에 따라 크게 달라질 수 있습니다.
 - **외부 API 비용**: **`$0`** (단, Google의 한도 산정 정책은 사전 예고 없이 변경될 수 있음)
 
 ## 라이선스

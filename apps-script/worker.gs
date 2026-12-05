@@ -213,7 +213,9 @@ function sanitizeGmailText_(text) {
       let decoded = qMatch[1];
       try {
         decoded = decodeURIComponent(decoded);
-      } catch (e) {}
+      } catch (e) {
+        logW_('Non-fatal URL decode fallback: ' + e);
+      }
       return stripSyntheticHttp_(decoded);
     }
   );

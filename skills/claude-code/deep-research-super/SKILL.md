@@ -23,8 +23,10 @@ PY=$(command -v python3 || command -v python)
   --problem "핵심 목표: ... / 성공 기준: ... / 환경 제약: ... / 절대 불가 조건: ..." \
   --scout-a "공식 스펙·규정·아키텍처 경계 및 정면 돌파 초점" \
   --scout-b "실전 장애·현장 사례·숨은 벽 및 XY 전제 파괴/측면 우회 초점" \
-  --async
+  --async --approved
 ```
+
+- `--approved`: 사용자 명시 승인 게이트(미지정 시 차단; 기본 일일 4회·10분 쿨다운·`.send.lock` 적용)
 
 - `--max`: 비상 8회차 슬롯(`JUDGE_REWRITE`) 허용
 - `--raw-a2a`: Wave 5에서 로컬 코딩 에이전트용 초압축 영문/코드 번들(`DEEP_BREAK_FINAL`) 회수

@@ -40,6 +40,7 @@ import smtplib
 import ssl
 import sys
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -47,6 +48,8 @@ from typing import Any, Dict, List, Optional, Tuple
 KST = timezone(timedelta(hours=9))
 DEFAULT_POLL_INTERVAL = 20
 DEFAULT_MAX_WAIT = 2400
+DEFAULT_DAILY_LIMIT = 4
+DEFAULT_COOLDOWN_MINUTES = 10
 
 
 def get_base_dir() -> Path:
@@ -71,10 +74,124 @@ def load_env(base_dir: Path) -> Dict[str, str]:
             if k:
                 env[k] = v
     # Allow process environment variables to override .env
-    for key in ("GMAIL_USER", "GMAIL_APP_PASSWORD", "MAX_WAIT_SECONDS"):
+    for key in ("GMAIL_USER", "GMAIL_APP_PASSWORD", "MAX_WAIT_SECONDS", "DAILY_LIMIT", "COOLDOWN_MINUTES"):
         if os.environ.get(key):
             env[key] = os.environ[key].strip()
     return env
+
+
+def load_usage(base_dir: Path) -> Dict[str, Any]:
+    default: Dict[str, Any] = {
+        "date": "",
+        "count": 0,
+        "last_ts": 0.0,
+        "last_client_req_id": "",
+        "last_title": "",
+    }
+    p = base_dir / "usage.json"
+    if not p.exists():
+        return default
+    try:
+        loaded = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(loaded, dict):
+            return default
+        return {**default, **loaded}
+    except Exception:
+        return default
+
+
+def save_usage(base_dir: Path, data: Dict[str, Any]) -> None:
+    p = base_dir / "usage.json"
+    tmp = p.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+@contextmanager
+def acquire_send_lock(base_dir: Path, timeout_sec: float = 10.0, stale_sec: float = 90.0):
+    lock_path = base_dir / ".send.lock"
+    deadline = time.time() + timeout_sec
+    while True:
+        try:
+            fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, f"{os.getpid()}:{time.time():.0f}\n".encode("ascii"))
+            os.close(fd)
+            break
+        except FileExistsError:
+            try:
+                if time.time() - lock_path.stat().st_mtime > stale_sec:
+                    lock_path.unlink(missing_ok=True)
+                    continue
+            except OSError:
+                pass
+            if time.time() >= deadline:
+                raise RuntimeError(
+                    "[BLOCKED] 다른 발송 프로세스가 실행 중입니다. 잠시 후 `status`로 최근 작업을 확인하세요."
+                )
+            time.sleep(0.2)
+    try:
+        yield
+    finally:
+        try:
+            lock_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def get_rate_limit_state(base_dir: Path, env: Dict[str, str]) -> Tuple[int, int, Dict[str, Any], float]:
+    daily_limit = max(1, int(env.get("DAILY_LIMIT", str(DEFAULT_DAILY_LIMIT))))
+    cooldown_min = max(0, int(env.get("COOLDOWN_MINUTES", str(DEFAULT_COOLDOWN_MINUTES))))
+    today = datetime.now(KST).date().isoformat()
+    now_ts = time.time()
+    usage = load_usage(base_dir)
+    if usage.get("date") != today:
+        usage = {
+            "date": today,
+            "count": 0,
+            "last_ts": float(usage.get("last_ts", 0.0) or 0.0),
+            "last_client_req_id": usage.get("last_client_req_id", ""),
+            "last_title": usage.get("last_title", ""),
+        }
+    last_ts = float(usage.get("last_ts", 0.0) or 0.0)
+    elapsed_min = (now_ts - last_ts) / 60.0 if last_ts > 0 else float("inf")
+    return daily_limit, cooldown_min, usage, elapsed_min
+
+
+def check_and_record_rate_limit(
+    base_dir: Path,
+    env: Dict[str, str],
+    dry_run: bool = False,
+    client_req_id: str = "",
+    title: str = "",
+) -> None:
+    daily_limit, cooldown_min, usage, elapsed_min = get_rate_limit_state(base_dir, env)
+    if int(usage["count"]) >= daily_limit:
+        raise RuntimeError(
+            f"[BLOCKED] 오늘 일일 실행 상한({daily_limit}회)에 도달했습니다. "
+            "2계정 쿼터 보호를 위해 발송을 중단합니다 (.env DAILY_LIMIT로 조정 가능)."
+        )
+    if cooldown_min > 0 and elapsed_min < cooldown_min:
+        wait_left = round(cooldown_min - elapsed_min, 1)
+        msg_lines = [
+            f"[BLOCKED] 쿨다운({cooldown_min}분) 중입니다. {wait_left}분 후 다시 시도하세요."
+        ]
+        last_id = usage.get("last_client_req_id", "")
+        if last_id:
+            msg_lines.append(f"LAST_CLIENT_REQ_ID: {last_id}")
+            if usage.get("last_title"):
+                msg_lines.append(f"LAST_TITLE: {usage['last_title']}")
+            msg_lines.append(
+                f'HINT: 이미 발송된 동일 작업이라면 재발송하지 말고 `python "{Path(__file__).resolve()}" fetch {last_id}`로 회수하세요.'
+            )
+        raise RuntimeError("\n".join(msg_lines))
+    if not dry_run:
+        usage["count"] = int(usage["count"]) + 1
+        usage["last_ts"] = time.time()
+        if client_req_id:
+            usage["last_client_req_id"] = client_req_id
+        if title:
+            usage["last_title"] = title
+        save_usage(base_dir, usage)
 
 
 def require_credentials(env: Dict[str, str]) -> Tuple[str, str]:
@@ -418,6 +535,11 @@ def poll_until_ready(
 
 
 def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> int:
+    if not getattr(args, "approved", False):
+        raise RuntimeError(
+            "[BLOCKED] 사용자 명시 승인 없이는 11~13호출 2계정 파이프라인을 발송할 수 없습니다. "
+            "사용자에게 질문·비용/시간을 안내하고 승인을 받은 뒤 --approved 플래그를 붙여 실행하세요."
+        )
     user, pw = require_credentials(env)
     problem = args.problem or ""
     if args.problem_file:
@@ -425,34 +547,44 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
     if not problem.strip():
         raise RuntimeError("--problem 또는 --problem-file 중 하나는 필수입니다.")
 
-    client_req_id = generate_client_req_id()
-    body = build_request_body(
-        client_req_id=client_req_id,
-        problem=problem,
-        scout_a=args.scout_a or "",
-        scout_b=args.scout_b or "",
-    )
-    subject = send_start_email(
-        user,
-        pw,
-        args.title,
-        body,
-        allow_max=args.max,
-        raw_a2a=args.raw_a2a,
-    )
+    with acquire_send_lock(base_dir):
+        check_and_record_rate_limit(base_dir, env, dry_run=True)
 
-    record_job(
-        base_dir,
-        {
-            "client_req_id": client_req_id,
-            "title": args.title,
-            "subject": subject,
-            "allow_max": bool(args.max),
-            "raw_a2a": bool(args.raw_a2a),
-            "sent_at": datetime.now(KST).isoformat(timespec="seconds"),
-            "status": "RUNNING",
-        },
-    )
+        client_req_id = generate_client_req_id()
+        body = build_request_body(
+            client_req_id=client_req_id,
+            problem=problem,
+            scout_a=args.scout_a or "",
+            scout_b=args.scout_b or "",
+        )
+        subject = send_start_email(
+            user,
+            pw,
+            args.title,
+            body,
+            allow_max=args.max,
+            raw_a2a=args.raw_a2a,
+        )
+        check_and_record_rate_limit(
+            base_dir,
+            env,
+            dry_run=False,
+            client_req_id=client_req_id,
+            title=args.title,
+        )
+
+        record_job(
+            base_dir,
+            {
+                "client_req_id": client_req_id,
+                "title": args.title,
+                "subject": subject,
+                "allow_max": bool(args.max),
+                "raw_a2a": bool(args.raw_a2a),
+                "sent_at": datetime.now(KST).isoformat(timespec="seconds"),
+                "status": "RUNNING",
+            },
+        )
 
     if args.async_mode or args.wait <= 0:
         print("STATUS: DISPATCHED")
@@ -499,6 +631,12 @@ def cmd_fetch(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> 
 
 
 def cmd_status(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> int:
+    daily_limit, cooldown_min, usage, elapsed_min = get_rate_limit_state(base_dir, env)
+    print(f"TODAY_USAGE: {usage['count']}/{daily_limit}")
+    if cooldown_min > 0 and elapsed_min < cooldown_min:
+        print(f"COOLDOWN: ACTIVE ({round(cooldown_min - elapsed_min, 1)}분 남음)")
+    else:
+        print(f"COOLDOWN: READY ({cooldown_min}분 제한)")
     jobs = load_jobs_db(base_dir)
     if not jobs:
         print("기록된 작업이 없습니다.")
@@ -536,6 +674,7 @@ def build_parser() -> argparse.ArgumentParser:
     ps.add_argument("--wait", type=int, default=0, help="Wait synchronously up to N seconds (0 = async)")
     ps.add_argument("--interval", type=int, default=DEFAULT_POLL_INTERVAL, help="IMAP poll interval (sec)")
     ps.add_argument("--full", action="store_true", help="Print full Markdown instead of compact summary")
+    ps.add_argument("--approved", action="store_true", help="Confirm explicit user approval before triggering 11-13 calls")
 
     pf = sub.add_parser("fetch", help="Fetch completed report by CLIENT_REQ_ID (or omit for latest)")
     pf.add_argument("client_req_id", nargs="?", default="", help="CLIENT_REQ_ID (omit for latest)")

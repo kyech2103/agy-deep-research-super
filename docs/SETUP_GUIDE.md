@@ -100,13 +100,14 @@ MAX_WAIT_SECONDS=2400
 1. 오프라인 단위 테스트 실행:
    ```bash
    python -I tests/test_ur_solver.py
+   node tests/test_apps_script.mjs
    ```
-2. 첫 비동기 작업 발사:
+2. 첫 비동기 작업 발사(`--approved` 필수):
    ```bash
    python ~/.ur_solver/ur_solver.py send \
      --title "첫 파이프라인 자가 테스트" \
      --problem "핵심 목표: ... / 성공 기준: ... / 환경 제약: ..." \
-     --async
+     --async --approved
    ```
 3. 약 1~2분 뒤 Account A의 Apps Script 실행 로그(`pollMasterInbox`)에서 `Wave 0 SPEC_ROUTER` 발송을 확인할 수 있으며, 약 38~58분 뒤 Account A 메일함에 `[UR 완료]` 메일이 도착합니다.
 4. 결과 회수:

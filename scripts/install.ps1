@@ -45,10 +45,16 @@ if ($Target -in @("all", "claude")) {
     Write-Host "  -> Installed Claude Code skill: $ClaudeSkillDir\SKILL.md" -ForegroundColor Green
 }
 
-Write-Host "[3/3] Running offline self-test ..." -ForegroundColor Cyan
+Write-Host "[3/3] Running offline self-tests ..." -ForegroundColor Cyan
 & python -I (Join-Path $RepoRoot "tests\test_ur_solver.py")
 if ($LASTEXITCODE -ne 0) {
-    throw "Self-test failed with exit code $LASTEXITCODE"
+    throw "Python self-test failed with exit code $LASTEXITCODE"
+}
+if (Get-Command node -ErrorAction SilentlyContinue) {
+    & node (Join-Path $RepoRoot "tests\test_apps_script.mjs")
+    if ($LASTEXITCODE -ne 0) {
+        throw "Apps Script Node self-test failed with exit code $LASTEXITCODE"
+    }
 }
 
 Write-Host ""

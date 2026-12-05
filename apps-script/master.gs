@@ -1432,7 +1432,9 @@ function updateEvidenceLedger_(job, body, stage) {
       if (Array.isArray(p.entries)) ledger.entries = p.entries;
       if (Array.isArray(p.unknownUnknowns)) ledger.unknownUnknowns = p.unknownUnknowns;
     }
-  } catch (e) {}
+  } catch (e) {
+    logM_('Non-fatal evidence ledger read/parse error (' + stage + '): ' + e);
+  }
 
   const lines = String(body).split('\n');
   for (let i = 0; i < lines.length; i++) {
@@ -1483,7 +1485,9 @@ function updateMetaReview_(job, body, stage) {
       const p = JSON.parse(raw);
       if (Array.isArray(p.rules)) mr.rules = p.rules;
     }
-  } catch (e) {}
+  } catch (e) {
+    logM_('Non-fatal meta-review read/parse error (' + stage + '): ' + e);
+  }
 
   const lines = String(body).split('\n');
   for (let i = 0; i < lines.length; i++) {
@@ -1519,7 +1523,9 @@ function updateStateGraph_(job, body) {
       if (Array.isArray(p.killedGraveyard)) graph.killedGraveyard = p.killedGraveyard;
       if (Array.isArray(p.activeWalls)) graph.activeWalls = p.activeWalls;
     }
-  } catch (e) {}
+  } catch (e) {
+    logM_('Non-fatal state graph read/parse error: ' + e);
+  }
 
   const lines = String(body).split('\n');
   for (let i = 0; i < lines.length; i++) {
@@ -1585,7 +1591,9 @@ function updateA2AUrlMemory_(job, body) {
       if (Array.isArray(parsed.visited)) mem.visited = parsed.visited;
       if (Array.isArray(parsed.blocked)) mem.blocked = parsed.blocked;
     }
-  } catch (e) {}
+  } catch (e) {
+    logM_('Non-fatal URL memory read/parse error: ' + e);
+  }
 
   const visitedSet = new Set(mem.visited);
   const blockedSet = new Set(mem.blocked);
@@ -1664,8 +1672,8 @@ function verifyUrlsHttp_(markdown) {
       });
       const code = resp.getResponseCode();
       if (code >= 200 && code < 400) ok++;
-      else if (code === 401 || code === 403 || code === 405 || code === 429) restricted++;
-      else if (code === 404 || code === 410 || code >= 500) dead.push({ url: url, code: code });
+      else if (code === 401 || code === 403 || code === 405 || code === 429 || code >= 500) restricted++;
+      else if (code === 404 || code === 410) dead.push({ url: url, code: code });
       else restricted++;
     } catch (e) {
       dead.push({ url: url, code: 'ERR:' + String(e).slice(0, 60) });
@@ -2238,7 +2246,7 @@ function sanitizeText_(text) {
       const qMatch = fullUrl.match(/[?&](?:q|url)=([^&]+)/i);
       if (!qMatch) return fullUrl;
       let decoded = qMatch[1];
-      try { decoded = decodeURIComponent(decoded); } catch (e) {}
+      try { decoded = decodeURIComponent(decoded); } catch (e) { logM_('Non-fatal URL decode fallback: ' + e); }
       return stripSyntheticHttp_(decoded);
     }
   );
@@ -2317,7 +2325,9 @@ function archiveMasterRequestThread_(jobId, stage) {
       if (label) threads[i].addLabel(label);
       threads[i].moveToArchive();
     }
-  } catch (e) {}
+  } catch (e) {
+    logM_('Non-fatal archive error for ' + jobId + ':' + stage + ' -> ' + e);
+  }
 }
 
 function getOrCreateLabel_(name) {
@@ -2375,7 +2385,7 @@ function recordQuotaUsage_(acct, jobId, stage, now) {
   const props = PropertiesService.getScriptProperties();
   const raw = props.getProperty(MASTER_KEYS.QUOTA_LOG);
   let entries = [];
-  if (raw) { try { entries = JSON.parse(raw); } catch (e) {} }
+  if (raw) { try { entries = JSON.parse(raw); } catch (e) { logM_('Non-fatal quota log parse reset: ' + e); } }
   const fiveHoursAgo = now - 5 * 60 * 60 * 1000;
   entries = entries.filter(function (e) { return e.ts >= fiveHoursAgo; });
   entries.push({ acct: acct, jobId: jobId, stage: stage, ts: now });

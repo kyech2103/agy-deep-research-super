@@ -60,9 +60,12 @@ if [[ "$TARGET" == "all" || "$TARGET" == "claude" ]]; then
   echo "  -> Installed Claude Code skill: $CLAUDE_DIR/SKILL.md"
 fi
 
-echo "[3/3] Running offline self-test ..."
+echo "[3/3] Running offline self-tests ..."
 PY="$(command -v python3 || command -v python)"
 "$PY" -I "$REPO_ROOT/tests/test_ur_solver.py"
+if command -v node >/dev/null 2>&1; then
+  node "$REPO_ROOT/tests/test_apps_script.mjs"
+fi
 
 echo ""
 echo "Installation complete! Next steps (see docs/SETUP_GUIDE.md):"

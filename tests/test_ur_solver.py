@@ -1,8 +1,10 @@
 # Offline unit tests for ur_solver.py (zero network calls)
 #   python -I tests/test_ur_solver.py
+import argparse
 import email.message
 import importlib.util
 import pathlib
+import tempfile
 
 SCRIPT_PATH = pathlib.Path(__file__).resolve().parent.parent / "scripts" / "ur_solver.py"
 spec = importlib.util.spec_from_file_location("ur_solver", SCRIPT_PATH)
@@ -36,7 +38,60 @@ except RuntimeError:
 user, pw = u.require_credentials({"GMAIL_USER": "realuser@gmail.com", "GMAIL_APP_PASSWORD": "abcd efgh ijkl mnop"})
 assert user == "realuser@gmail.com" and pw == "abcdefghijklmnop"
 
-# 4. Completion email parsing with .md attachment
+# 4. Approval gate, cooldown, daily limit, and send lock guardrails
+with tempfile.TemporaryDirectory() as td:
+    tmp_dir = pathlib.Path(td)
+    env = {
+        "GMAIL_USER": "realuser@gmail.com",
+        "GMAIL_APP_PASSWORD": "abcd efgh ijkl mnop",
+        "DAILY_LIMIT": "2",
+        "COOLDOWN_MINUTES": "10",
+    }
+
+    # 4a. Missing --approved must block before touching network
+    unapproved_args = argparse.Namespace(
+        title="Test",
+        problem="Body",
+        problem_file="",
+        scout_a="",
+        scout_b="",
+        max=False,
+        raw_a2a=False,
+        async_mode=True,
+        wait=0,
+        interval=20,
+        full=False,
+        approved=False,
+    )
+    try:
+        u.cmd_send(unapproved_args, tmp_dir, env)
+        raise AssertionError("cmd_send without --approved must fail")
+    except RuntimeError as exc:
+        assert "[BLOCKED]" in str(exc) and "--approved" in str(exc)
+
+    # 4b. First rate-limit record succeeds; immediate second call triggers cooldown
+    u.check_and_record_rate_limit(tmp_dir, env, dry_run=False, client_req_id="CLI-1", title="First")
+    try:
+        u.check_and_record_rate_limit(tmp_dir, env, dry_run=True)
+        raise AssertionError("Immediate second call should hit cooldown")
+    except RuntimeError as exc:
+        assert "쿨다운" in str(exc) and "LAST_CLIENT_REQ_ID: CLI-1" in str(exc)
+
+    # 4c. Daily limit blocks when count reaches DAILY_LIMIT (with cooldown disabled)
+    env_no_cd = {**env, "COOLDOWN_MINUTES": "0"}
+    u.check_and_record_rate_limit(tmp_dir, env_no_cd, dry_run=False, client_req_id="CLI-2", title="Second")
+    try:
+        u.check_and_record_rate_limit(tmp_dir, env_no_cd, dry_run=True)
+        raise AssertionError("Third call should hit daily limit")
+    except RuntimeError as exc:
+        assert "일일 실행 상한(2회)" in str(exc)
+
+    # 4d. Exclusive send lock cleans up cleanly
+    with u.acquire_send_lock(tmp_dir):
+        assert (tmp_dir / ".send.lock").exists()
+    assert not (tmp_dir / ".send.lock").exists()
+
+# 5. Completion email parsing with .md attachment
 msg = email.message.EmailMessage()
 msg["Subject"] = "[UR 완료] 테스트 주제"
 msg.set_content(
@@ -83,7 +138,7 @@ assert parsed["execution_mode"] == "MODE_P"
 assert parsed["attachment_name"] == "UR-20261205-120030_FINAL_REPORT.md"
 assert "독립 3티어" in parsed["full_markdown"]
 
-# 5. Compact summary extraction saves context while keeping key sections
+# 6. Compact summary extraction saves context while keeping key sections
 summary = u.extract_compact_summary(parsed["full_markdown"], max_chars=3200)
 assert len(summary) < len(parsed["full_markdown"])
 assert "최종 권장 해법" in summary
