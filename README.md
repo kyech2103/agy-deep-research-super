@@ -42,46 +42,48 @@
 
 | 구분 | [agy-research-bridge](https://github.com/kyech2103/agy-research-bridge) (`deep-research-web`) | **이 프로젝트 (`deep-research-super`, Pure-Google v5)** |
 | :--- | :--- | :--- |
-| **주 용도** | **코딩·컴퓨터·개발·OS/툴** 특화 심층 조사/설계 | 코딩뿐 아니라 **일상·비즈니스·정책·복합 아키텍처 등 모호하고 정답이 없는 고난도 돌파 난제** |
-| **계정 / 호출 수** | 1계정 · 1-Pass 또는 2-Pass(`--depth ultra`) | **2계정 풀 병렬 · 11~13호출** (Wave 0 + 6-Wave + 조건부 Wave 4.5) |
-| **평균 소요 시간** | 4~6분(`deep`) / 8~12분(`ultra`) | **약 38~58분** (비동기 발사 후 자동 회수 권장) |
-| **핵심 차별점** | 빠른 코딩 스펙+GitHub 장애 검증 & 로컬 404/카나리 | **모호성 계약(`SPEC_CONTRACT`), NGT 블라인드 정면·측면 돌파, 상호 교차 저격, 조건부 `Discard-All` 재진화, Zero-Shared-SPOF 플랜 B, 독립 3티어 Triage QA, Google Docs 자동 발행** |
-| **외부 API 비용** | `$0` | **`$0`** (기존 Google AI Pro 2계정 구독 한도 내 가동) |
+| **주 용도** | 코딩·개발 관련 조사 | 코딩 밖의 문제까지 포함해, 정답이 정해지지 않은 어려운 문제 |
+| **계정 / 호출 수** | 계정 1개 · 1~2회 호출 | 계정 2개 · 11~13회 호출 |
+| **평균 소요 시간** | 4~6분 (`deep`) / 8~12분 (`ultra`) | 약 38~58분 (보내 놓고 나중에 받아 오는 방식 권장) |
+| **하는 일** | 공식 문서와 실제 장애 사례를 조사하고 죽은 링크를 점검 | 질문을 먼저 명확한 조건으로 정리 → 두 계정이 서로 모르게 각자 해결안 작성 → 상대 안의 결함 찾기 → 결함이 있으면 다시 쓰기 → 최종안과 차선책 정리 → 근거별 신뢰도 표시 → Google Docs로 저장 |
+| **외부 API 비용** | 없음 | 없음 (기존 Google AI Pro 구독 2개의 한도 안에서 동작) |
 
 ---
 
-## Pure-Google v5 아키텍처 (11~13호출)
+## 전체 흐름 (11~13회 호출)
+
+괄호 안은 코드에서 쓰는 단계 이름입니다. A는 계정 A, B는 계정 B의 Gemini가 맡습니다.
 
 ```mermaid
 flowchart TD
-    CLI["Local Agent / CLI<br/>(ur_solver.py send --async)"] -->|"[UR-START] SMTP"| M["Account A: Apps Script Master<br/>(master.gs · IDLE 15m / ACTIVE 1m)"]
-    M --> W0["Wave 0 (A#1): SPEC_ROUTER<br/>모호성 계약 SPEC_CONTRACT + MODE_S / MODE_P"]
-    W0 --> W1A["Wave 1-A (A#2): BONE_SCOUT<br/>공식 스펙·규정 정찰"]
-    W0 --> W1B["Wave 1-B (B#1): FLESH_SCOUT<br/>실전 장애·현장 사례 정찰"]
-    W1A & W1B --> LEDGER[("Drive: 00_evidence_ledger.json<br/>불변 5단어+ Verbatim Quote 원장")]
-    LEDGER --> W2A["Wave 2-A (A#3): ADVERSARIAL_KILLER<br/>Absence-First 반증 + SPOF 목록 + Kill-Test"]
-    LEDGER --> W2B["Wave 2-B (B#2): CONSTRAINED_REFRAMER<br/>3중 족쇄 XY 전제 파괴 + SPOF-독립 축"]
-    W2A & W2B --> META[("Drive: 00_meta_review.json<br/>Meta-Review 규칙 역주입")]
-    META --> W3A["Wave 3-A (A#4): BREAK_FRONTAL<br/>NGT 블라인드 정면 돌파"]
-    META --> W3B["Wave 3-B (B#3): BREAK_LATERAL<br/>NGT 블라인드 측면 우회"]
-    W3A & W3B --> W4A["Wave 4-A (A#5): CROSS_AUDIT_LATERAL<br/>측면안 전담 저격"]
-    W3A & W3B --> W4B["Wave 4-B (B#4): CROSS_AUDIT_FRONTAL<br/>정면안 전담 저격"]
-    W4A & W4B --> GATE{"둘 중 하나라도<br/>NEEDS_PATCH / KILLED?"}
-    GATE -->|"YES (조건부 13호출)"| W45A["Wave 4.5-A (A#6): REEVOLVE_PRIMARY<br/>Discard-All 신선 컨텍스트 결함 패치"]
-    GATE -->|"YES (조건부 13호출)"| W45B["Wave 4.5-B (B#5): REEVOLVE_PLANB_SPOF<br/>Zero-Shared-SPOF 독립 플랜 B 완성"]
-    GATE -->|"NO (클린 11호출)"| W5
-    W45A & W45B --> W5["Wave 5 (A): CLEAN_JUDGE<br/>익명화 + Absence-First Veto + RACE Pairwise<br/>+ CoT-List 8~12회 검증 → 한국어 플레이북"]
-    W5 --> W6["Wave 6 (B): TRIAGE_QA<br/>삭제 권한 없는 3티어 QA<br/>(SUPPORTED / FLAGGED / CONTRADICTED)"]
-    W6 --> OUT["HTTP 404 기계 검수 + Google Docs 저장<br/>+ [UR 완료] 메일(.md 첨부) → ur_solver.py fetch"]
+    CLI["로컬 CLI<br/>(ur_solver.py send --async)"] -->|"요청 메일"| M["계정 A의 Apps Script<br/>(master.gs · 평소 15분, 작업 중 1분마다 확인)"]
+    M --> W0["0. 질문 정리 (A)<br/>목표·조건·가정을 명확하게 고정<br/>(SPEC_ROUTER)"]
+    W0 --> W1A["1-A. 공식 문서·규정 조사 (A)<br/>(BONE_SCOUT)"]
+    W0 --> W1B["1-B. 실제 장애·현장 사례 조사 (B)<br/>(FLESH_SCOUT)"]
+    W1A & W1B --> LEDGER[("Drive: 근거 원장<br/>출처 원문 인용 모음<br/>(00_evidence_ledger.json)")]
+    LEDGER --> W2A["2-A. 반박 (A)<br/>근거가 없는 주장, 약점, 빠르게 확인할 테스트 찾기<br/>(ADVERSARIAL_KILLER)"]
+    LEDGER --> W2B["2-B. 문제 다시 보기 (B)<br/>질문의 전제를 의심하고 다른 접근 찾기<br/>(CONSTRAINED_REFRAMER)"]
+    W2A & W2B --> META[("Drive: 검토 규칙<br/>(00_meta_review.json)")]
+    META --> W3A["3-A. 정공법 해결안 (A)<br/>B의 안을 보지 않고 작성<br/>(BREAK_FRONTAL)"]
+    META --> W3B["3-B. 우회 해결안 (B)<br/>A의 안을 보지 않고 작성<br/>(BREAK_LATERAL)"]
+    W3A & W3B --> W4A["4-A. B의 우회안 결함 찾기 (A)<br/>(CROSS_AUDIT_LATERAL)"]
+    W3A & W3B --> W4B["4-B. A의 정공법 결함 찾기 (B)<br/>(CROSS_AUDIT_FRONTAL)"]
+    W4A & W4B --> GATE{"치명적 결함이<br/>하나라도 있나?"}
+    GATE -->|"있음 (13회 호출)"| W45A["4.5-A. 주력안 다시 쓰기 (A)<br/>앞 단계 대화를 버리고 근거와 결함 목록만으로<br/>(REEVOLVE_PRIMARY)"]
+    GATE -->|"있음 (13회 호출)"| W45B["4.5-B. 차선책 완성 (B)<br/>주력안과 같은 약점이 없는 안<br/>(REEVOLVE_PLANB_SPOF)"]
+    GATE -->|"없음 (11회 호출)"| W5
+    W45A & W45B --> W5["5. 최종 판정 (A)<br/>작성자를 가리고 안끼리 비교 → 한국어 실행안<br/>(CLEAN_JUDGE)"]
+    W5 --> W6["6. 근거 점검 (B)<br/>주장마다 근거 있음 / 확인 필요 / 근거와 모순 표시<br/>(TRIAGE_QA)"]
+    W6 --> OUT["링크 404 자동 점검 → Google Docs 저장<br/>→ 완료 메일(.md 첨부) → ur_solver.py fetch로 회수"]
 ```
 
-### 내장 안전장치 & 제로-쿼터 코드 지능 (`master.gs` + `worker.gs`)
-- **Flash-Lite 무음 강등 카나리 게이트**: 중간 Draft가 비정상 축약되거나 URL/Verbatim Quote가 기준 미만이면 1회 자동 재요청(AI 토큰 추가 0%).
-- **Content-Hash 중복 방지 (`worker.gs`)**: `jobId:stage:hash` 키로 완전 중복 Draft는 제거하되, 카나리 재시도로 개선된 Draft는 정상 중계.
-- **적응형 트리거 폴링 (`IDLE=15분`, `ACTIVE=1분`)**: 유휴 시 하루 96회만 폴링해 Apps Script 비공개 `GmailApp` 쿼터 초과를 방지하며, `worker.gs`는 2시간 초과 오래된 요청 스레드를 자동 보관 처리해 1분 폴링 고착을 차단.
-- **Diff-Gated Drive 쓰기**: 변경이 있을 때만 Drive 파일을 갱신해 Google Drive 100-리비전 자동 삭제 한계 방어.
-- **로컬 CLI 오발사 방어 (`ur_solver.py`)**: `--approved` 명시 승인 게이트, 일일 상한(`DAILY_LIMIT=4`), 10분 쿨다운(`COOLDOWN_MINUTES=10`), 동시 발송 파일 락(`.send.lock`)을 코드로 강제해 에이전트 재시도 루프로 인한 연속 발사를 차단.
-- **소비자 Gmail 안전 가드**: `PropertiesService` 기반 일일 92통 발송 상한(추가 OAuth 스코프 불필요), `145KB` 초과 본문 자동 Drive 오프로딩, `UrlFetchApp` 기반 HTTP 404 전수 기계 검수.
+### 내장 안전장치 (`master.gs` + `worker.gs`)
+- **부실한 중간 결과 재요청**: 중간 결과가 비정상적으로 짧거나 출처 링크·원문 인용이 기준보다 적으면(약한 모델로 바뀐 경우 등) 한 번 자동으로 다시 요청합니다.
+- **중복 결과 제거 (`worker.gs`)**: 같은 결과가 두 번 오면 하나만 넘기되, 재요청으로 나아진 결과는 그대로 넘깁니다.
+- **확인 간격 자동 조절**: 할 일이 없을 때는 15분, 작업 중에는 1분마다 메일을 확인해 Apps Script의 Gmail 호출 한도를 넘지 않게 합니다. 2시간 넘게 처리되지 않은 요청은 `worker.gs`가 자동으로 보관 처리합니다.
+- **바뀐 경우에만 Drive 저장**: 내용이 실제로 바뀐 경우에만 파일을 저장해, Drive가 오래된 수정 이력(100개 초과분)을 지우는 문제를 피합니다.
+- **CLI 연속 발송 방지 (`ur_solver.py`)**: `--approved`로 명시적으로 승인해야 보내고, 하루 4회 상한, 10분 간격, 동시 발송 잠금을 코드로 강제합니다. 에이전트가 재시도를 반복해도 연속 발송되지 않습니다.
+- **Gmail 한도 보호**: 하루 92통 발송 상한, 145KB가 넘는 본문은 Drive 파일로 대신 전달, 결과의 모든 링크를 404 점검합니다.
 
 ---
 
@@ -106,7 +108,8 @@ agy-deep-research-super/
 │   ├── antigravity/deep-research-super/SKILL.md     # Antigravity(AGY)용 스킬
 │   └── claude-code/deep-research-super/SKILL.md     # Claude Code용 스킬
 ├── tests/
-│   └── test_ur_solver.py                            # 오프라인 단위 테스트
+│   ├── test_ur_solver.py                            # CLI 오프라인 단위 테스트 (Python)
+│   └── test_apps_script.mjs                         # Apps Script 오프라인 단위 테스트 (Node)
 └── docs/
     ├── SETUP_GUIDE.md                               # 2계정 Apps Script + Gemini 4 Neon 단계별 구축 가이드
     └── ARCHITECTURE.md                              # Pure-Google v5 설계 근거·실측 한도·시행착오 노트
