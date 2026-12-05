@@ -7,6 +7,7 @@
  *   3. Sanitizes Gmail-wrapped links (google.com/url?q=http://...)
  *   4. Protects against 200KB consumer body limit & 100/day send quota (PropertiesService — zero extra OAuth scope)
  *   5. Auto-archives stale (>2h) [UR][REQ] threads so worker never gets stuck in 1-min ACTIVE polling
+ *   6. Stays ACTIVE for ACTIVE_WINDOW_MIN after the latest [UR][REQ] (even once archived) or while a [UR][RES] draft is pending
  */
 
 const WORKER_CONFIG = {
@@ -22,6 +23,8 @@ const WORKER_CONFIG = {
   MAX_DAILY_SENDS: 92,
   MAX_SENT_HISTORY: 150,
   STALE_REQ_HOURS: 2,
+  // Stay ACTIVE while Master sent a [UR][REQ] within this window, even if this worker already archived it
+  ACTIVE_WINDOW_MIN: 60,
   PROCESSED_LABEL: 'UR/WorkerDone',
   DEBUG_LOG: true,
 };
@@ -109,7 +112,13 @@ function pollWorkerDrafts() {
       saveSentKeys_(sentKeys);
     }
 
-    const hasActiveReq = checkActiveRequestsAndCleanStale_();
+    const inboxActive = checkActiveRequestsAndCleanStale_();
+    const recentReq = hasRecentMasterReq_();
+    const pendingDraft = hasPendingResDraft_();
+    const hasActiveReq = inboxActive || recentReq || pendingDraft;
+    if (hasActiveReq) {
+      logW_('Active check: inbox=' + inboxActive + ', recentReq=' + recentReq + ', pendingDraft=' + pendingDraft);
+    }
     syncAdaptiveWorkerTrigger_(hasActiveReq);
   } finally {
     lock.releaseLock();
@@ -155,6 +164,37 @@ function checkActiveRequestsAndCleanStale_() {
     return activeFound;
   } catch (e) {
     logW_('Non-fatal active check error: ' + e);
+    return false;
+  }
+}
+
+// The send loop above archives each answered [UR][REQ] before the active check runs,
+// so an inbox-only check always came back empty and the worker never left the 15-min IDLE cadence.
+function hasRecentMasterReq_() {
+  try {
+    const since = Math.floor((Date.now() - WORKER_CONFIG.ACTIVE_WINDOW_MIN * 60000) / 1000);
+    const threads = GmailApp.search(
+      'from:' + WORKER_CONFIG.MASTER_EMAIL + ' subject:"[UR][REQ]" after:' + since,
+      0,
+      1
+    );
+    return !!(threads && threads.length);
+  } catch (e) {
+    logW_('Non-fatal recent request check error: ' + e);
+    return false;
+  }
+}
+
+function hasPendingResDraft_() {
+  try {
+    const drafts = GmailApp.getDrafts() || [];
+    for (let i = 0; i < drafts.length; i++) {
+      const subject = (drafts[i].getMessage().getSubject() || '').trim();
+      if (RES_SUBJECT_RE.test(subject)) return true;
+    }
+    return false;
+  } catch (e) {
+    logW_('Non-fatal pending draft check error: ' + e);
     return false;
   }
 }
