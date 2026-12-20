@@ -40,7 +40,7 @@
 
 ## 왜 만들었나요? (`deep-research-web`과의 역할 분리)
 
-| 구분 | [agy-research-bridge](https://github.com/kyech2103/agy-research-bridge) (`deep-research-web`) | **이 프로젝트 (`deep-research-super`, Pure-Google v5)** |
+| 구분 | [agy-deep-research-web](https://github.com/kyech2103/agy-deep-research-web) (`deep-research-web`) | **이 프로젝트 (`deep-research-super`, Pure-Google v5)** |
 | :--- | :--- | :--- |
 | **주 용도** | 코딩·개발 관련 조사 | 코딩 밖의 문제까지 포함해, 정답이 정해지지 않은 어려운 문제 |
 | **계정 / 호출 수** | 계정 1개 · 1~2회 호출 | 계정 2개 · 11~13회 호출 |
