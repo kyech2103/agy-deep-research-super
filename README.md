@@ -55,77 +55,72 @@
 괄호 안은 코드에서 쓰는 단계 이름입니다. `A`는 계정 A, `B`는 계정 B의 Gemini(`4 Neon`)가 맡습니다.
 
 ```mermaid
+%%{init: {'flowchart': {'wrappingWidth': 340, 'nodeSpacing': 24, 'rankSpacing': 30, 'padding': 8}}}%%
 flowchart TD
-    classDef ctrl fill:#e8f0fe,stroke:#1a73e8,color:#174ea6,stroke-width:1.5px
+    classDef ctrl fill:#e8f0fe,stroke:#1a73e8,color:#174ea6,stroke-width:1.4px
     classDef acctA fill:#f0f4ff,stroke:#3b5bdb,color:#1e293b,stroke-width:1.2px
     classDef acctB fill:#e6fcf5,stroke:#0ca678,color:#1e293b,stroke-width:1.2px
-    classDef store fill:#fff9db,stroke:#e67700,color:#495057,stroke-width:1.5px
-    classDef gate fill:#fff0f6,stroke:#c2255c,color:#862e9c,stroke-width:1.5px
-    classDef done fill:#e7f5ff,stroke:#1971c2,color:#0b7285,stroke-width:1.5px
+    classDef store fill:#fff9db,stroke:#e67700,color:#495057,stroke-width:1.4px
+    classDef gate fill:#fff0f6,stroke:#c2255c,color:#862e9c,stroke-width:1.4px
+    classDef done fill:#e7f5ff,stroke:#1971c2,color:#0b7285,stroke-width:1.4px
 
-    subgraph INIT["시작 및 질문 구조화 (Wave 0)"]
+    subgraph INIT["시작 · 질문 구조화 (Wave 0)"]
         direction LR
-        CLI["로컬 CLI<br/>ur_solver.py send --async<br/>(일일 4회 · 10분 간격 · 락)"]:::ctrl
+        CLI["로컬 CLI<br/>ur_solver.py send --async<br/>일일 4회 · 10분 간격 · 락"]:::ctrl
         M["계정 A Apps Script<br/>master.gs (유휴 15분 / 활성 1분)<br/>카나리 재요청 · 145KB 분리"]:::ctrl
-        W0["0. SPEC_ROUTER (A)<br/>목표·수단 분리 (SOLUTION_FREE_GOAL)<br/>제약 태깅: REAL / INHERITED / UNVERIFIED<br/>MODE_S 또는 MODE_P 선택"]:::acctA
+        W0["0. SPEC_ROUTER (A)<br/>목표·수단 분리 (SOLUTION_FREE_GOAL)<br/>제약: REAL / INHERITED / UNVERIFIED<br/>MODE_S / MODE_P 분기"]:::acctA
         CLI -->|"요청 메일"| M --> W0
     end
 
     subgraph W1["Wave 1 · 병렬 정찰 + 관행 재검증"]
         direction LR
-        W1A["1-A. BONE_SCOUT (A)<br/>공식 문서·규정 조사<br/>INHERITED 제약 유효성 검증"]:::acctA
-        W1B["1-B. FLESH_SCOUT (B)<br/>실제 장애·현장 우회 조사<br/>구버전 통념 vs 현행 함정"]:::acctB
+        W1A["1-A. BONE_SCOUT (A)<br/>공식 문서·규정 정찰<br/>INHERITED 제약 재검증"]:::acctA
+        W1B["1-B. FLESH_SCOUT (B)<br/>실제 장애·우회 정찰<br/>구버전 통념 vs 현행 함정"]:::acctB
     end
 
-    LEDGER[("Drive: 근거 원장<br/>00_evidence_ledger.json<br/>원문 5단어+ 인용 · 중복 차단")]:::store
+    LEDGER[("Drive: 00_evidence_ledger.json (원문 5단어+ 인용)")]:::store
 
     subgraph W2["Wave 2 · 병렬 반증 & 전제 파괴"]
         direction LR
-        W2A["2-A. ADVERSARIAL_KILLER (A)<br/>Absence-First 반증<br/>단일 장애점 · Kill-Test 도출"]:::acctA
-        W2B["2-B. CONSTRAINED_REFRAMER (B)<br/>목표·진짜 제약만 고정<br/>공유 약점 0 직교 축 발굴"]:::acctB
+        W2A["2-A. ADVERSARIAL_KILLER (A)<br/>Absence-First 반증<br/>단일 장애점 · Kill-Test"]:::acctA
+        W2B["2-B. CONSTRAINED_REFRAMER (B)<br/>목표 · REAL_LIMIT만 고정<br/>공유 약점 0 직교 축"]:::acctB
     end
 
-    META[("Drive: 검토 규칙<br/>00_meta_review.json")]:::store
+    META[("Drive: 00_meta_review.json (검토 규칙)")]:::store
 
-    subgraph W3["Wave 3 · 블라인드 독립 설계 + 최소 기준선"]
+    subgraph W3["Wave 3 · 블라인드 설계 + 최소 기준선"]
         direction LR
-        W3A["3-A. BREAK_FRONTAL (A)<br/>정공법 해결안 (B 미열람)<br/>최소 작동 기준선 1:1 체크"]:::acctA
-        W3B["3-B. BREAK_LATERAL (B)<br/>백지 재조립 우회안 (A 미열람)<br/>Ground-Up + 최소 기준선 체크"]:::acctB
+        W3A["3-A. BREAK_FRONTAL (A)<br/>정공법 해결안 (B 미열람)<br/>최소 기준선 1:1 매핑"]:::acctA
+        W3B["3-B. BREAK_LATERAL (B)<br/>백지 재조립 우회안 (A 미열람)<br/>Ground-Up + 최소 기준선"]:::acctB
     end
 
-    subgraph W4["Wave 4 · 상호 저격 + 평문 3문장 인과·비대화 감사"]
+    subgraph W4["Wave 4 · 상호 저격 + 평문 3문장 인과 감사"]
         direction LR
-        W4A["4-A. CROSS_AUDIT_LATERAL (A)<br/>B 우회안 결함 저격<br/>평문 3문장 인과 비약·과잉 설계"]:::acctA
-        W4B["4-B. CROSS_AUDIT_FRONTAL (B)<br/>A 정공법 결함 저격<br/>평문 3문장 인과 비약·과잉 설계"]:::acctB
+        W4A["4-A. CROSS_AUDIT_LATERAL (A)<br/>B 우회안 결함 저격<br/>인과 비약 · 과잉 설계 적발"]:::acctA
+        W4B["4-B. CROSS_AUDIT_FRONTAL (B)<br/>A 정공법 결함 저격<br/>인과 비약 · 과잉 설계 적발"]:::acctB
     end
 
-    GATE{"치명적 결함<br/>발견 여부"}:::gate
+    GATE{"치명적 결함 있음?"}:::gate
 
-    subgraph W45["Wave 4.5 · 조건부 Discard-All 재진화 (13회)"]
+    subgraph W45["Wave 4.5 · Discard-All 재진화 (13회)"]
         direction LR
-        W45A["4.5-A. REEVOLVE_PRIMARY (A)<br/>앞 대화 폐기 · 근거+결함만 주입<br/>Anti-Bloat 컷으로 주력안 패치"]:::acctA
+        W45A["4.5-A. REEVOLVE_PRIMARY (A)<br/>이전 대화 폐기 · 근거+결함 주입<br/>Anti-Bloat 컷 · 주력안 패치"]:::acctA
         W45B["4.5-B. REEVOLVE_PLANB_SPOF (B)<br/>주력안 약점 동시 붕괴 가정<br/>공유 약점 0 독립 플랜 B"]:::acctB
     end
 
     subgraph FINAL["최종 판정 · 검증 · 배포 (Wave 5~6)"]
         direction LR
-        W5["5. CLEAN_JUDGE (A)<br/>익명 비교 · 목표 기준 R 채점<br/>Minimum-Baseline Delta 컷<br/>한국어 실행안 작성"]:::acctA
+        W5["5. CLEAN_JUDGE (A)<br/>익명 비교 · 목표 기준 R 채점<br/>Baseline Delta 컷 · 한국어안"]:::acctA
         W6["6. TRIAGE_QA (B)<br/>임의 삭제 금지 3티어 점검<br/>근거 있음 / 미확인 / 모순"]:::acctB
-        OUT["완료 출력<br/>링크 404 자동 점검<br/>Google Docs · .md 메일<br/>ur_solver.py fetch 회수"]:::done
+        OUT["완료 출력<br/>링크 404 점검 · Google Docs<br/>.md 메일 · fetch 회수"]:::done
         W5 --> W6 --> OUT
     end
 
     W0 --> W1
-    W1A --> LEDGER
-    W1B --> LEDGER
-    LEDGER --> W2
-    W2A --> META
-    W2B --> META
-    META --> W3
-    W3A --> W4B
-    W3B --> W4A
-    W4A --> GATE
-    W4B --> GATE
+    W1 --> LEDGER --> W2
+    W2 --> META --> W3
+    W3 --> W4
+    W4 --> GATE
     GATE -->|"있음 (13회)"| W45
     W45 --> W5
     GATE -->|"없음 (11회)"| W5
