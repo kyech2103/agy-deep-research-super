@@ -5,9 +5,9 @@
  * powered solely by official Google features:
  *   Gmail + Gemini Web Scheduled Actions (4 Neon) + Google Apps Script + Drive/Docs + UrlFetchApp.
  *
- * Pure-Google v5 Architecture (11 calls clean / 13 calls w/ conditional Discard-All Re-Evolution):
+ * Pure-Google v5 Architecture (11 calls clean / 13 calls w/ conditional Discard-All Re-Evolution + First-Principles Guards):
  *   Wave 0 (A#1 — Ambiguity & Decomposition Router):
- *     • SPEC_ROUTER: Locks ambiguous input into SPEC_CONTRACT + <=3 ASSUMPTION_BRANCHES + MODE_S/MODE_P
+ *     • SPEC_ROUTER: Locks input into SPEC_CONTRACT (SOLUTION_FREE_GOAL vs REQUESTED_MEANS, [REAL_LIMIT|INHERITED_LIMIT|UNVERIFIED]) + <=3 ASSUMPTION_BRANCHES + MODE_S/MODE_P
  *   Wave 1 (A#2 || B#1 PARALLEL — NGT Blind Dual Scout):
  *     • BONE_SCOUT (Official specs/boundaries) || FLESH_SCOUT (GitHub issues/field failures)
  *   Wave 2 (A#3 || B#2 PARALLEL — Absence-First Killer vs Constrained Zero-Shared-SPOF Reframer):
@@ -1114,7 +1114,7 @@ function buildWave0SpecRouterPayload_(job, problemBrief, trackA, trackB) {
     (trackB ? '\n\n## INITIAL TRACK B HINT\n' + trackB : '') +
     '\n\n## WAVE 0: SPEC_ROUTER (TREE OF CLARIFICATIONS & DECOMPOSITION ROUTER — 10~14 LOOKUPS, <=3.5 MIN)\n' +
     '- Line 1 MUST be `EXECUTION_MODE: MODE_S` (tightly-coupled sequential constraints -> preserve deep constraint chain) OR `EXECUTION_MODE: MODE_P` (cleanly decomposable into orthogonal axes).\n' +
-    '- Disambiguate every underspecified requirement into a concrete `## SPEC_CONTRACT` (goal, hard constraints, measurable pass/fail criteria, forbidden actions).\n' +
+    '- Disambiguate every underspecified requirement into a concrete `## SPEC_CONTRACT` with: (a) `SOLUTION_FREE_GOAL` (1 sentence stating the true desired outcome WITHOUT naming any tool, API, or implementation method), (b) `REQUESTED_MEANS` (user-mentioned tools/methods that remain replaceable unless bound by a real limit), (c) constraints tagged `[REAL_LIMIT]` (physical/engine/legal/hard-budget fact), `[INHERITED_LIMIT]` (convention/legacy habit — state origin/why for Wave 1 re-check), or `[UNVERIFIED]`, and (d) measurable pass/fail criteria & forbidden actions.\n' +
     '- List <=3 `## ASSUMPTION_BRANCHES` + `## INITIAL_SPOF_HYPOTHESES` + initial `## EVIDENCE_LEDGER` (5+ primary URLs w/ 5+ word quotes) + required footer blocks.'
   );
 }
@@ -1131,6 +1131,7 @@ function buildWave1BoneScoutPayload_(job, problemBrief, trackAFocus) {
     (job.executionMode === 'MODE_S'
       ? '- MODE_S DIRECTIVE: Maintain strict end-to-end sequential constraint alignment with SPEC_CONTRACT.\n'
       : '- MODE_P DIRECTIVE: Map orthogonal official spec axes cleanly.\n') +
+    '- Verify every `[INHERITED_LIMIT]` / `[UNVERIFIED]` constraint in SPEC_CONTRACT against current primary docs: if its original cause no longer exists, explicitly retire it in `## STATE_DIFF` (`LOCK:` / `SOLVE_WALL:`).\n' +
     '- Run completely BLIND in parallel with FLESH_SCOUT. Output CAND-BONE-1/2, official walls, ## EVIDENCE_LEDGER (>=5 verbatim quotes & URLs), ## UNKNOWN_UNKNOWNS, ## STATE_DIFF, ## META_REVIEW_OUT.'
   );
 }
@@ -1145,6 +1146,7 @@ function buildWave1FleshScoutPayload_(job, problemBrief, trackBFocus) {
     '\n\n## WAVE 1-B: FLESH_SCOUT (NGT BLIND FIELD FAILURES, GITHUB ISSUES & BYPASS RECON — 20~24 LOOKUPS)\n' +
     (trackBFocus ? 'Focus hint: ' + trackBFocus + '\n' : '') +
     '- Run completely BLIND in parallel with BONE_SCOUT. Focus strictly on real GitHub issues, production breakages, hidden billing/OS/ToS traps, and working workarounds.\n' +
+    '- Audit `[INHERITED_LIMIT]` / `[UNVERIFIED]` constraints in SPEC_CONTRACT against current field evidence to separate outdated folklore from still-active traps.\n' +
     '- Output CAND-FLESH-1/2, field walls, ## EVIDENCE_LEDGER (>=5 verbatim quotes & URLs), ## UNKNOWN_UNKNOWNS, ## STATE_DIFF, ## META_REVIEW_OUT.'
   );
 }
@@ -1175,6 +1177,7 @@ function buildWave2ReframerPayload_(job, problemBrief) {
   return (
     '## WAVE 2-B: CONSTRAINED_REFRAMER (XY-PREMISE DESTROYER + ZERO-SHARED-SPOF — 18~22 NEW LOOKUPS)\n' +
     '- Destroy flawed XY premises and discover orthogonal axes whose single points of failure have ZERO overlap with the mainstream approach.\n' +
+    '- Anchor reframing strictly to `SOLUTION_FREE_GOAL` + `[REAL_LIMIT]` facts; freely drop or replace `REQUESTED_MEANS` and retired `[INHERITED_LIMIT]` rules.\n' +
     '- 3-LOCK CONTRACT: (1) >=2 [E##] refs, (2) PRIOR_ART_GATE w/ 5+ word quote, (3) WORKABILITY_SKETCH + CHEAPEST_KILL_TEST + ZERO_SHARED_SPOF_PROOF.\n\n' +
     (specBlock ? specBlock + '\n\n' : '') +
     (stateBlock ? stateBlock + '\n\n' : '') +
@@ -1198,7 +1201,8 @@ function buildWave3BreakFrontalPayload_(job, problemBrief, trackAFocus) {
     '## WAVE 3-A: BREAK_FRONTAL (NGT BLIND HEAD-ON BREAKTHROUGH — 20~24 NEW LOOKUPS)\n' +
     '- Run completely BLIND in parallel with BREAK_LATERAL. Eliminate OPEN_BLOCKERS directly via verified configs, APIs, patches, and runnable commands.\n' +
     (trackAFocus ? '- Track A Hint: ' + trackAFocus + '\n' : '') +
-    '- Enforce PROPOSAL_CONTRACT including explicit SPOF_LIST, CHEAPEST_KILL_TEST, and SUSPECTED_2ND_ORDER_TRAPS.\n\n' +
+    '- Enforce PROPOSAL_CONTRACT including explicit SPOF_LIST, CHEAPEST_KILL_TEST, and SUSPECTED_2ND_ORDER_TRAPS.\n' +
+    '- MINIMUM-VIABLE-BASELINE CHECK: State the simplest version that satisfies `SOLUTION_FREE_GOAL` + `[REAL_LIMIT]`; every added module/layer above that baseline MUST map 1:1 to a proven blocker or `[E##]` failure, else drop it.\n\n' +
     (stateBlock ? stateBlock + '\n\n' : '') +
     (ledgerBlock ? ledgerBlock + '\n\n' : '') +
     (urlBlock ? urlBlock + '\n\n' : '') +
@@ -1220,7 +1224,8 @@ function buildWave3BreakLateralPayload_(job, problemBrief, trackBFocus) {
     '## WAVE 3-B: BREAK_LATERAL (NGT BLIND LATERAL BYPASS & INDEPENDENT PLAN B — 20~24 NEW LOOKUPS)\n' +
     '- Run completely BLIND in parallel with BREAK_FRONTAL. Route AROUND OPEN_BLOCKERS on Reframer axes to build a complete, battle-tested lateral architecture with explicit SPOF_LIST.\n' +
     (trackBFocus ? '- Track B Hint: ' + trackBFocus + '\n' : '') +
-    '- Enforce PROPOSAL_CONTRACT including SPOF_LIST, CHEAPEST_KILL_TEST, and SUSPECTED_2ND_ORDER_TRAPS.\n\n' +
+    '- Enforce PROPOSAL_CONTRACT including SPOF_LIST, CHEAPEST_KILL_TEST, and SUSPECTED_2ND_ORDER_TRAPS.\n' +
+    '- GROUND-UP REBUILD & MINIMUM-BASELINE CHECK: Design first purely from `SOLUTION_FREE_GOAL` + `[REAL_LIMIT]` + verified `[E##]` facts without referencing mainstream/legacy architecture; compare against mainstream ONLY after the design is complete, and justify every component above Minimum Viable Baseline 1:1.\n\n' +
     (stateBlock ? stateBlock + '\n\n' : '') +
     (ledgerBlock ? ledgerBlock + '\n\n' : '') +
     (urlBlock ? urlBlock + '\n\n' : '') +
@@ -1238,6 +1243,7 @@ function buildWave4AuditLateralPayload_(job, problemBrief) {
   return (
     '## WAVE 4-A: CROSS_AUDIT_LATERAL (DEDICATED HOSTILE SNIPER ON LATERAL PROPOSAL — 16~20 NEW LOOKUPS)\n' +
     '- ANTI-SYCOPHANCY RULE: Deference phrases are FORBIDDEN. Run fresh primary lookups to find fatal 2nd-order traps.\n' +
+    '- PLAIN-LANGUAGE CAUSAL & BLOAT AUDIT: Strip jargon/buzzwords and trace the core breakthrough in 3 plain causal sentences; flag any hand-waved leap, unverified assumption, or complexity above Minimum Viable Baseline lacking a 1:1 `[REAL_LIMIT]`/`[E##]` justification as a defect.\n' +
     '- Line 1 MUST be `TARGET_VERDICT: SURVIVED | NEEDS_PATCH | KILLED` (if NEEDS_PATCH or KILLED -> automatically unlocks Wave 4.5 Discard-All Re-Evolution!).\n\n' +
     (specBlock ? specBlock + '\n\n' : '') +
     (stateBlock ? stateBlock + '\n\n' : '') +
@@ -1258,6 +1264,7 @@ function buildWave4AuditFrontalPayload_(job, problemBrief) {
   return (
     '## WAVE 4-B: CROSS_AUDIT_FRONTAL (DEDICATED HOSTILE SNIPER ON FRONTAL PROPOSAL — 16~20 NEW LOOKUPS)\n' +
     '- ANTI-SYCOPHANCY RULE: Deference phrases are FORBIDDEN. Run fresh primary lookups to find fatal 2nd-order traps.\n' +
+    '- PLAIN-LANGUAGE CAUSAL & BLOAT AUDIT: Strip jargon/buzzwords and trace the core breakthrough in 3 plain causal sentences; flag any hand-waved leap, unverified assumption, or complexity above Minimum Viable Baseline lacking a 1:1 `[REAL_LIMIT]`/`[E##]` justification as a defect.\n' +
     '- Line 1 MUST be `TARGET_VERDICT: SURVIVED | NEEDS_PATCH | KILLED` (if NEEDS_PATCH or KILLED -> automatically unlocks Wave 4.5 Discard-All Re-Evolution!).\n\n' +
     (specBlock ? specBlock + '\n\n' : '') +
     (stateBlock ? stateBlock + '\n\n' : '') +
@@ -1282,7 +1289,8 @@ function buildWave45ReevolvePrimaryPayload_(job, problemBrief) {
   return (
     '## WAVE 4.5-A: REEVOLVE_PRIMARY (DISCARD-ALL FRESH CONTEXT RE-EVOLUTION — 18~22 NEW LOOKUPS)\n' +
     '- DISCARD-ALL RESET: Prior failed drafts were intentionally purged to eliminate Context Rot (+12.1pt lift).\n' +
-    '- Synthesize a brand-new, production-hardened PRIMARY WINNER (or hybrid) that resolves EVERY fatal trap & required patch caught in Wave 4 with verified primary commands/configs/versions.\n\n' +
+    '- Synthesize a brand-new, production-hardened PRIMARY WINNER (or hybrid) that resolves EVERY fatal trap & required patch caught in Wave 4 with verified primary commands/configs/versions.\n' +
+    '- ANTI-BLOAT DELTA RULE: Compare the patched winner against Minimum Viable Baseline; retain ONLY components that map 1:1 to a `[REAL_LIMIT]` or verified Wave 4 fatal trap (cut defensive/speculative bloat).\n\n' +
     (metaBlock ? metaBlock + '\n\n' : '') +
     (specBlock ? specBlock + '\n\n' : '') +
     (stateBlock ? stateBlock + '\n\n' : '') +
@@ -1334,7 +1342,8 @@ function buildWave5CleanJudgePayload_(job, failedQualityReport) {
 
   const chunks = [
     '## WAVE 5: CLEAN_JUDGE (ANONYMIZED ABSENCE-FIRST VETO + RACE PAIRWISE + TEMPORAL DRIFT CHECK — 8~12 PRECISION LOOKUPS)\n' +
-      '- ANTI-BIAS PROTOCOL (Pure-Google Self-Preference Mitigation): Treat Candidate Alpha and Candidate Beta anonymously; apply Absence-First Veto (fatal errors beat polished prose), ban additive numeric score sums, run CoT-List top-5 fragile claim verification (8~12 lookups max), and perform Temporal Drift Check against Wave 1 Raw Ledger.\n' +
+      '- ANTI-BIAS PROTOCOL (Pure-Google Self-Preference Mitigation): Treat Candidate Alpha and Candidate Beta anonymously; apply Absence-First Veto (fatal errors beat polished prose), ban additive numeric score sums, score RACE `R` strictly against `SOLUTION_FREE_GOAL` + `[REAL_LIMIT]` (never penalize replacing replaceable `REQUESTED_MEANS` or retired `[INHERITED_LIMIT]` rules), run CoT-List top-5 fragile claim verification (8~12 lookups max), and perform Temporal Drift Check against Wave 1 Raw Ledger.\n' +
+      '- MINIMUM-BASELINE DELTA CHECK: Include a concise `최소 작동 기준선 대비 추가 복잡도 근거(Minimum-Baseline Delta)` audit in Section 1/2 — trim or downgrade to Optional any module/step lacking a 1:1 `[REAL_LIMIT]` or `[E##]` failure justification.\n' +
       '- Write a complete Korean Playbook (10,000~18,000자, min 5,500자) with all 5 mandatory sections, Zero-Shared-SPOF Plan B, Critic Disagreement Map, Cheapest Kill-Test, and >=8 live https:// URLs.\n' +
       '- Also print a crisp Korean completion summary in your Gemini chat reply.',
     '## 원래 문제 및 성공 기준\n' + brief,
@@ -1374,7 +1383,8 @@ function buildWave5RawFinalPayload_(job) {
   const planBTxt = job.files.w45PlanB ? readDriveFile_(job.files.w45PlanB) : (job.files.w3Lateral ? readDriveFile_(job.files.w3Lateral) : '');
   return (
     '## WAVE 5: DEEP_BREAK_FINAL (RAW_A2A MODE — 14~18 PRECISION LOOKUPS)\n' +
-    '- Compact English/code spec for local coding agents (AGY / Claude Code). No Korean prose.\n\n' +
+    '- Compact English/code spec for local coding agents (AGY / Claude Code). No Korean prose.\n' +
+    '- Score strictly against `SOLUTION_FREE_GOAL` + `[REAL_LIMIT]` and trim any component above Minimum Viable Baseline lacking a 1:1 verified constraint/failure citation.\n\n' +
     (specBlock ? specBlock + '\n\n' : '') +
     (stateBlock ? stateBlock + '\n\n' : '') +
     (ledgerBlock ? ledgerBlock + '\n\n' : '') +

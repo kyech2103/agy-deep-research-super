@@ -10,7 +10,7 @@ description: >
 
 ## 언제 이 스킬을 사용하는가?
 - 단일 웹 검색이나 1회 딥리서치(`deep-research-web`)로 풀리지 않는 **모호하고 명료한 정답이 없는 고난도 기술·정책·현실 돌파 난제**
-- `SPEC_CONTRACT` 구조화 + 이중 정찰 + XY 전제 파괴 + 정면·측면 돌파 + 교차 저격 + 조건부 `Discard-All` 재진화 + `Zero-Shared-SPOF` 플랜 B + 독립 3티어 Triage QA까지 필요할 때
+- `SPEC_CONTRACT` 구조화(`SOLUTION_FREE_GOAL` vs `REQUESTED_MEANS`, `[REAL_LIMIT|INHERITED_LIMIT|UNVERIFIED]` 태깅) + 이중 정찰 + XY 전제 파괴 + 정면·측면 돌파(백지 재조립·최소 작동 기준선 컷) + 교차 저격(평문 3문장 인과·과잉복잡도 감사) + 조건부 `Discard-All` 재진화 + `Zero-Shared-SPOF` 플랜 B + 독립 3티어 Triage QA까지 필요할 때
 - **보안 금지**: `.env`, API 키, 비밀번호, 개인정보, 사내 기밀·실제 도메인·이메일 주소는 반드시 제거/일반화한다.
 
 ## 실행 절차 (약 38~58분 소요 · 비동기 발사 권장)

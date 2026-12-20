@@ -19,13 +19,13 @@ description: >
 > **보안 금지**: `.env`, API 키, 비밀번호, 개인정보, 사내 기밀·실제 도메인·이메일 주소는 반드시 일반화해 입력한다.
 
 ## 아키텍처 요약 (Pure-Google v5 · 11~13호출 · 외부 API \$0)
-- **Wave 0 (순차 1)**: `SPEC_ROUTER` (Account A) — 모호한 요청을 `SPEC_CONTRACT` + 최대 3개 `ASSUMPTION_BRANCHES`로 고정하고 `MODE_S` / `MODE_P` 동적 라우팅
-- **Wave 1 (병렬 2)**: `BONE_SCOUT` (A, 공식 스펙) || `FLESH_SCOUT` (B, 실전 장애/사례) → 불변 `00_evidence_ledger.json` (5단어+ Verbatim Quote)
-- **Wave 2 (병렬 2)**: `ADVERSARIAL_KILLER` (A, Absence-First 반증 + `PRIMARY_SPOF_SET` + `Cheapest Kill-Test`) || `CONSTRAINED_REFRAMER` (B, 3중 족쇄 + Zero-Shared-SPOF 축 발굴) → `00_meta_review.json` 자동 추출
-- **Wave 3 (병렬 2)**: `BREAK_FRONTAL` (A) || `BREAK_LATERAL` (B) — `META_REVIEW_RULES` 역주입 + NGT 완전 블라인드 독립 설계
-- **Wave 4 (병렬 2)**: `CROSS_AUDIT_LATERAL` (A → B 측면안 저격) || `CROSS_AUDIT_FRONTAL` (B → A 정면안 저격)
-- **Wave 4.5 (조건부 병렬 2 — Discard-All 신선 컨텍스트 재진화)**: Wave 4에서 하나라도 `NEEDS_PATCH`/`KILLED` 판정 시 자동 발동 → `REEVOLVE_PRIMARY` (A) || `REEVOLVE_PLANB_SPOF` (B, 주력안과 공유 장애점=0인 독립 플랜 B)
-- **Wave 5 (순차 1)**: `CLEAN_JUDGE` (A) — 익명화 + Absence-First Veto + 동적 RACE Pairwise + Temporal Drift Check + `CoT-List` 8~12회 검증 → 완결 한국어 플레이북
+- **Wave 0 (순차 1)**: `SPEC_ROUTER` (Account A) — 모호한 요청을 `SPEC_CONTRACT`(`SOLUTION_FREE_GOAL` vs 교체 가능한 `REQUESTED_MEANS`, 제약 `[REAL_LIMIT|INHERITED_LIMIT|UNVERIFIED]` 태깅) + 최대 3개 `ASSUMPTION_BRANCHES`로 고정하고 `MODE_S` / `MODE_P` 동적 라우팅
+- **Wave 1 (병렬 2)**: `BONE_SCOUT` (A, 공식 스펙 + `INHERITED_LIMIT` 유효성 재검증) || `FLESH_SCOUT` (B, 실전 장애/사례 + 관행·통념 감사) → 불변 `00_evidence_ledger.json` (5단어+ Verbatim Quote)
+- **Wave 2 (병렬 2)**: `ADVERSARIAL_KILLER` (A, Absence-First 반증 + `PRIMARY_SPOF_SET` + `Cheapest Kill-Test`) || `CONSTRAINED_REFRAMER` (B, `SOLUTION_FREE_GOAL` + `REAL_LIMIT` 기준 3중 족쇄 + Zero-Shared-SPOF 축 발굴) → `00_meta_review.json` 자동 추출
+- **Wave 3 (병렬 2)**: `BREAK_FRONTAL` (A, Minimum-Viable-Baseline 델타 점검) || `BREAK_LATERAL` (B, 백지 재조립 Ground-Up Rebuild + Minimum-Baseline 점검) — `META_REVIEW_RULES` 역주입 + NGT 완전 블라인드 독립 설계
+- **Wave 4 (병렬 2)**: `CROSS_AUDIT_LATERAL` (A → B 측면안 저격) || `CROSS_AUDIT_FRONTAL` (B → A 정면안 저격) — 동조 금지 + 추가 원문 검색 + 전문용어 제거 3문장 인과·과잉복잡도 감사 의무화
+- **Wave 4.5 (조건부 병렬 2 — Discard-All 신선 컨텍스트 재진화)**: Wave 4에서 하나라도 `NEEDS_PATCH`/`KILLED` 판정 시 자동 발동 → `REEVOLVE_PRIMARY` (A, 전 결함 1:1 패치 + Anti-Bloat 델타 컷) || `REEVOLVE_PLANB_SPOF` (B, 주력안과 공유 장애점=0인 독립 플랜 B)
+- **Wave 5 (순차 1)**: `CLEAN_JUDGE` (A) — 익명화 + Absence-First Veto + `SOLUTION_FREE_GOAL` 기준 동적 RACE Pairwise + Minimum-Baseline 델타 컷 + Temporal Drift Check + `CoT-List` 8~12회 검증 → 완결 한국어 플레이북
 - **Wave 6 (순차 1)**: `TRIAGE_QA` (B) — 삭제 권한 없는 사전 루브릭 3티어(`SUPPORTED` / `FLAGGED_UNVERIFIED` / `CONTRADICTED_WITH_QUOTE`) 감수 + HTTP 404 기계 검수 + Google Docs 저장
 
 ## 실행 절차 (권장: 비동기 발사 → `schedule` 자동 회수)

@@ -175,6 +175,21 @@ function loadGs(relPath, extraGlobals = {}) {
   ctx.PropertiesService.getScriptProperties().setProperty("UR_QUOTA_LOG", "{bad-json");
   ctx.recordQuotaUsage_("A", "UR-1", "SPEC_ROUTER", Date.now());
   assert.ok(logs.some((l) => l.includes("Non-fatal quota log parse reset")));
+
+  // 1i. First-Principles guards across Wave 0~5 payload builders
+  const fpJob = { executionMode: "MODE_P", files: {} };
+  assert.match(ctx.buildWave0SpecRouterPayload_(fpJob, "P", "A", "B"), /SOLUTION_FREE_GOAL/);
+  assert.match(ctx.buildWave0SpecRouterPayload_(fpJob, "P", "A", "B"), /\[INHERITED_LIMIT\]/);
+  assert.match(ctx.buildWave1BoneScoutPayload_(fpJob, "P", "A"), /\[INHERITED_LIMIT\]/);
+  assert.match(ctx.buildWave1FleshScoutPayload_(fpJob, "P", "B"), /\[INHERITED_LIMIT\]/);
+  assert.match(ctx.buildWave2ReframerPayload_(fpJob, "P"), /SOLUTION_FREE_GOAL/);
+  assert.match(ctx.buildWave3BreakFrontalPayload_(fpJob, "P", "A"), /MINIMUM-VIABLE-BASELINE CHECK/);
+  assert.match(ctx.buildWave3BreakLateralPayload_(fpJob, "P", "B"), /GROUND-UP REBUILD/);
+  assert.match(ctx.buildWave4AuditLateralPayload_(fpJob, "P"), /PLAIN-LANGUAGE CAUSAL & BLOAT AUDIT/);
+  assert.match(ctx.buildWave4AuditFrontalPayload_(fpJob, "P"), /PLAIN-LANGUAGE CAUSAL & BLOAT AUDIT/);
+  assert.match(ctx.buildWave45ReevolvePrimaryPayload_(fpJob, "P"), /ANTI-BLOAT DELTA RULE/);
+  assert.match(ctx.buildWave5CleanJudgePayload_(fpJob, null), /MINIMUM-BASELINE DELTA CHECK/);
+  assert.match(ctx.buildWave5RawFinalPayload_(fpJob), /SOLUTION_FREE_GOAL/);
 }
 
 // ============================================================================
