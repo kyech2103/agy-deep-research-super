@@ -78,7 +78,7 @@ flowchart TD
         W1B["1-B. FLESH_SCOUT (B)<br/>실제 장애·우회 정찰<br/>구버전 통념 vs 현행 함정"]:::acctB
     end
 
-    LEDGER[("Drive: 00_evidence_ledger.json (원문 5단어+ 인용)")]:::store
+    LEDGER[("Drive: 00_evidence_ledger.json<br/>(원문 5단어+ 인용)")]:::store
 
     subgraph W2["Wave 2 · 병렬 반증 & 전제 파괴"]
         direction LR
