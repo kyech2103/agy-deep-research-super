@@ -50,32 +50,88 @@
 
 ---
 
-## 전체 흐름 (11~13회 호출)
+## 전체 흐름 (Pure-Google v5.2 · 11~13회 호출 + 제1원리 가드)
 
-괄호 안은 코드에서 쓰는 단계 이름입니다. A는 계정 A, B는 계정 B의 Gemini가 맡습니다.
+괄호 안은 코드에서 쓰는 단계 이름입니다. `A`는 계정 A, `B`는 계정 B의 Gemini(`4 Neon`)가 맡습니다.
 
 ```mermaid
 flowchart TD
-    CLI["로컬 CLI<br/>(ur_solver.py send --async)"] -->|"요청 메일"| M["계정 A의 Apps Script<br/>(master.gs · 평소 15분, 작업 중 1분마다 확인)"]
-    M --> W0["0. 질문 정리 (A)<br/>목표·조건·가정을 명확하게 고정<br/>(SPEC_ROUTER)"]
-    W0 --> W1A["1-A. 공식 문서·규정 조사 (A)<br/>(BONE_SCOUT)"]
-    W0 --> W1B["1-B. 실제 장애·현장 사례 조사 (B)<br/>(FLESH_SCOUT)"]
-    W1A & W1B --> LEDGER[("Drive: 근거 원장<br/>출처 원문 인용 모음<br/>(00_evidence_ledger.json)")]
-    LEDGER --> W2A["2-A. 반박 (A)<br/>근거가 없는 주장, 약점, 빠르게 확인할 테스트 찾기<br/>(ADVERSARIAL_KILLER)"]
-    LEDGER --> W2B["2-B. 문제 다시 보기 (B)<br/>질문의 전제를 의심하고 다른 접근 찾기<br/>(CONSTRAINED_REFRAMER)"]
-    W2A & W2B --> META[("Drive: 검토 규칙<br/>(00_meta_review.json)")]
-    META --> W3A["3-A. 정공법 해결안 (A)<br/>B의 안을 보지 않고 작성<br/>(BREAK_FRONTAL)"]
-    META --> W3B["3-B. 우회 해결안 (B)<br/>A의 안을 보지 않고 작성<br/>(BREAK_LATERAL)"]
-    W3A & W3B --> W4A["4-A. B의 우회안 결함 찾기 (A)<br/>(CROSS_AUDIT_LATERAL)"]
-    W3A & W3B --> W4B["4-B. A의 정공법 결함 찾기 (B)<br/>(CROSS_AUDIT_FRONTAL)"]
-    W4A & W4B --> GATE{"치명적 결함이<br/>하나라도 있나?"}
-    GATE -->|"있음 (13회 호출)"| W45A["4.5-A. 주력안 다시 쓰기 (A)<br/>앞 단계 대화를 버리고 근거와 결함 목록만으로<br/>(REEVOLVE_PRIMARY)"]
-    GATE -->|"있음 (13회 호출)"| W45B["4.5-B. 차선책 완성 (B)<br/>주력안과 같은 약점이 없는 안<br/>(REEVOLVE_PLANB_SPOF)"]
-    GATE -->|"없음 (11회 호출)"| W5
-    W45A & W45B --> W5["5. 최종 판정 (A)<br/>작성자를 가리고 안끼리 비교 → 한국어 실행안<br/>(CLEAN_JUDGE)"]
-    W5 --> W6["6. 근거 점검 (B)<br/>주장마다 근거 있음 / 확인 필요 / 근거와 모순 표시<br/>(TRIAGE_QA)"]
-    W6 --> OUT["링크 404 자동 점검 → Google Docs 저장<br/>→ 완료 메일(.md 첨부) → ur_solver.py fetch로 회수"]
+    classDef ctrl fill:#e8f0fe,stroke:#1a73e8,color:#174ea6,stroke-width:1.5px
+    classDef acctA fill:#f0f4ff,stroke:#3b5bdb,color:#1e293b,stroke-width:1.2px
+    classDef acctB fill:#e6fcf5,stroke:#0ca678,color:#1e293b,stroke-width:1.2px
+    classDef store fill:#fff9db,stroke:#e67700,color:#495057,stroke-width:1.5px
+    classDef gate fill:#fff0f6,stroke:#c2255c,color:#862e9c,stroke-width:1.5px
+    classDef done fill:#e7f5ff,stroke:#1971c2,color:#0b7285,stroke-width:1.5px
+
+    subgraph INIT["시작 및 질문 구조화 (Wave 0)"]
+        direction LR
+        CLI["로컬 CLI<br/>ur_solver.py send --async<br/>(일일 4회 · 10분 간격 · 락)"]:::ctrl
+        M["계정 A Apps Script<br/>master.gs (유휴 15분 / 활성 1분)<br/>카나리 재요청 · 145KB 분리"]:::ctrl
+        W0["0. SPEC_ROUTER (A)<br/>목표·수단 분리 (SOLUTION_FREE_GOAL)<br/>제약 태깅: REAL / INHERITED / UNVERIFIED<br/>MODE_S 또는 MODE_P 선택"]:::acctA
+        CLI -->|"요청 메일"| M --> W0
+    end
+
+    subgraph W1["Wave 1 · 병렬 정찰 + 관행 재검증"]
+        direction LR
+        W1A["1-A. BONE_SCOUT (A)<br/>공식 문서·규정 조사<br/>INHERITED 제약 유효성 검증"]:::acctA
+        W1B["1-B. FLESH_SCOUT (B)<br/>실제 장애·현장 우회 조사<br/>구버전 통념 vs 현행 함정"]:::acctB
+    end
+
+    LEDGER[("Drive: 근거 원장<br/>00_evidence_ledger.json<br/>원문 5단어+ 인용 · 중복 차단")]:::store
+
+    subgraph W2["Wave 2 · 병렬 반증 & 전제 파괴"]
+        direction LR
+        W2A["2-A. ADVERSARIAL_KILLER (A)<br/>Absence-First 반증<br/>단일 장애점 · Kill-Test 도출"]:::acctA
+        W2B["2-B. CONSTRAINED_REFRAMER (B)<br/>목표·진짜 제약만 고정<br/>공유 약점 0 직교 축 발굴"]:::acctB
+    end
+
+    META[("Drive: 검토 규칙<br/>00_meta_review.json")]:::store
+
+    subgraph W3["Wave 3 · 블라인드 독립 설계 + 최소 기준선"]
+        direction LR
+        W3A["3-A. BREAK_FRONTAL (A)<br/>정공법 해결안 (B 미열람)<br/>최소 작동 기준선 1:1 체크"]:::acctA
+        W3B["3-B. BREAK_LATERAL (B)<br/>백지 재조립 우회안 (A 미열람)<br/>Ground-Up + 최소 기준선 체크"]:::acctB
+    end
+
+    subgraph W4["Wave 4 · 상호 저격 + 평문 3문장 인과·비대화 감사"]
+        direction LR
+        W4A["4-A. CROSS_AUDIT_LATERAL (A)<br/>B 우회안 결함 저격<br/>평문 3문장 인과 비약·과잉 설계"]:::acctA
+        W4B["4-B. CROSS_AUDIT_FRONTAL (B)<br/>A 정공법 결함 저격<br/>평문 3문장 인과 비약·과잉 설계"]:::acctB
+    end
+
+    GATE{"치명적 결함<br/>발견 여부"}:::gate
+
+    subgraph W45["Wave 4.5 · 조건부 Discard-All 재진화 (13회)"]
+        direction LR
+        W45A["4.5-A. REEVOLVE_PRIMARY (A)<br/>앞 대화 폐기 · 근거+결함만 주입<br/>Anti-Bloat 컷으로 주력안 패치"]:::acctA
+        W45B["4.5-B. REEVOLVE_PLANB_SPOF (B)<br/>주력안 약점 동시 붕괴 가정<br/>공유 약점 0 독립 플랜 B"]:::acctB
+    end
+
+    subgraph FINAL["최종 판정 · 검증 · 배포 (Wave 5~6)"]
+        direction LR
+        W5["5. CLEAN_JUDGE (A)<br/>익명 비교 · 목표 기준 R 채점<br/>Minimum-Baseline Delta 컷<br/>한국어 실행안 작성"]:::acctA
+        W6["6. TRIAGE_QA (B)<br/>임의 삭제 금지 3티어 점검<br/>근거 있음 / 미확인 / 모순"]:::acctB
+        OUT["완료 출력<br/>링크 404 자동 점검<br/>Google Docs · .md 메일<br/>ur_solver.py fetch 회수"]:::done
+        W5 --> W6 --> OUT
+    end
+
+    W0 --> W1
+    W1A --> LEDGER
+    W1B --> LEDGER
+    LEDGER --> W2
+    W2A --> META
+    W2B --> META
+    META --> W3
+    W3A --> W4B
+    W3B --> W4A
+    W4A --> GATE
+    W4B --> GATE
+    GATE -->|"있음 (13회)"| W45
+    W45 --> W5
+    GATE -->|"없음 (11회)"| W5
 ```
+
+> 범례: 파란 박스 = 계정 A (`master.gs` + Gemini `4 Neon`) · 초록 박스 = 계정 B (`worker.gs` 릴레이 + Gemini `4 Neon`) · 노란 원통 = Drive 불변 메모리(변경 시에만 저장)
 
 ### 내장 안전장치 (`master.gs` + `worker.gs`)
 - **부실한 중간 결과 재요청**: 중간 결과가 비정상적으로 짧거나 출처 링크·원문 인용이 기준보다 적으면(약한 모델로 바뀐 경우 등) 한 번 자동으로 다시 요청합니다.
