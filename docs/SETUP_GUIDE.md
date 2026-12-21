@@ -1,125 +1,115 @@
-# 2계정 단계별 구축 가이드 (Setup Guide — Pure-Google v5)
+# 단계별 구축 가이드 (Setup Guide — v7 Dual-Track)
 
 > [!CAUTION]
-> 구축 전 반드시 [README 최상단의 위험성 및 면책 안내](../README.md)를 확인하세요. 2계정 자동화 연동에 따른 약관 해석·계정 제한·쿼터 소진 등의 책임은 전적으로 사용자 본인에게 있습니다.
+> 구축 전 반드시 [README 면책 안내](../README.md)를 확인하세요. 2계정 자동화에 따른 약관 해석, 쿼터 소진, 스팸 분류 등의 책임은 전적으로 사용자 본인에게 있습니다.
 
 ---
 
 ## 사전 준비물
 
-- **개인 Google 계정 2개** (둘 다 Google AI Pro 또는 Ultra 구독, 2단계 인증 활성화)
-  - **Account A (Master)**: 오케스트레이터(`master.gs`), 최종 Google Docs·Drive 산출물 보관, 로컬 CLI(`ur_solver.py`) 연결 계정
-  - **Account B (Worker)**: 병렬 워커(`worker.gs`), Account A와 교차 탐색·교차 저격·독립 3티어 QA 담당
-- **Python 3.10 이상** (외부 라이브러리 불필요)
-- **Antigravity (AGY)** 및/또는 **Claude Code** (선택 사항 — CLI 단독 실행도 가능)
+- **전용 Google 계정 2개** (2단계 인증 활성화, Google AI Pro 또는 Ultra 권장)
+  - **Account A (Master)**: 오케스트레이터(`master.gs`), Gmail IMAP 연결, Drive/Docs 최종 보고서 보관
+  - **Account B (Worker)**: 교차 병렬 워커(`worker.gs`), Web App Draft 폴링 제공
+- **Python 3.10 이상** (외부 `pip` 패키지 불필요 — 순수 표준 라이브러리)
+- **Node.js 18+** (선택 — Apps Script 오프라인 테스트 실행 시 필요)
 
 ---
 
-## Step 1. Account A Google 앱 비밀번호 발급
+## Step 1. Account A Google 앱 비밀번호 발급 & IMAP 활성화
 
-로컬 CLI(`ur_solver.py`)는 **Account A**에만 SMTP/IMAP으로 연결합니다(Account B의 앱 비밀번호는 필요하지 않습니다).
+로컬 CLI(`ur_solver.py`)와 `ur_web_bridge.py`는 **Account A**에만 IMAP/SMTP로 연결합니다(Account B 앱 비밀번호 불필요).
 
-1. Account A로 [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords)에 접속합니다.
-2. 앱 이름(`ur-solver`)을 입력해 **16자리 앱 비밀번호**를 발급받습니다.
-3. Account A Gmail 설정 → **전달 및 POP/IMAP**에서 IMAP 사용이 켜져 있는지 확인합니다.
+1. Account A로 [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) 접속 → 앱 이름(`ur-solver`) 입력 후 **16자리 앱 비밀번호** 발급.
+2. Account A Gmail 설정 → **전달 및 POP/IMAP**에서 **IMAP 사용** 확인.
 
 ---
 
-## Step 2. 로컬 CLI 및 스킬 설치
+## Step 2. 로컬 설치 및 Setup Wizard 실행
 
-### Windows (PowerShell)
-```powershell
-.\scripts\install.ps1 -Target all
-```
-
-### macOS / Linux (Bash)
-```bash
-chmod +x ./scripts/install.sh
-./scripts/install.sh --target all
-```
-
-그다음 `~/.ur_solver/.env`에 Account A 정보를 입력합니다:
-```dotenv
-GMAIL_USER=your-account-a@gmail.com
-GMAIL_APP_PASSWORD=xxxx xxxx xxxx xxxx
-MAX_WAIT_SECONDS=2400
-```
+1. 설치 스크립트로 `~/.ur_solver` 및 AI 에이전트 스킬 복사:
+   - Windows PowerShell:
+     ```powershell
+     .\scripts\install.ps1 -Target all
+     ```
+   - macOS / Linux:
+     ```bash
+     chmod +x ./scripts/install.sh
+     ./scripts/install.sh --target all
+     ```
+2. 설정 위자드 실행:
+   ```bash
+   python ~/.ur_solver/setup_wizard.py
+   ```
+   - Account A 이메일, 16자리 앱 비밀번호, Account B 이메일을 입력하면 `~/.ur_solver/.env`와 `~/.ur_solver/deploy_ready/` 파일이 생성됩니다.
+   - 출력된 **`UR_BRIDGE_SECRET`** 문자열을 메모해 두세요.
 
 ---
 
 ## Step 3. Account A Apps Script (`master.gs`) 배포
 
-1. **Account A**로 [script.google.com](https://script.google.com)에 접속해 새 프로젝트를 만듭니다(예: `UR-Master-A`).
-2. `apps-script/master.gs` 전체 코드를 복사해 `Code.gs`에 붙여넣습니다.
-3. 상단 `CONFIG`에서 실제 이메일 주소를 입력합니다:
-   ```javascript
-   MASTER_EMAIL: 'your-account-a@gmail.com',
-   WORKER_B_EMAIL: 'your-account-b@gmail.com',
-   ```
-4. **저장(`Ctrl+S`)** 후 상단 함수 선택 드롭다운에서 **`setupTrigger`**를 선택하고 **실행**합니다.
-   - 최초 실행 시 Google OAuth 권한 승인 화면이 표시됩니다. 본인 개인 프로젝트이므로 `고급` → `프로젝트(안전하지 않음)로 이동` → 허용으로 진행합니다.
-5. 이어서 **`runSelfCheck`** 함수를 실행해 실행 로그에서 다음 항목이 모두 `[OK]`인지 확인합니다:
-   - `Master Email`, `Worker B Email`, `Root Drive Folder`, `Triggers (mode=IDLE, idle=15m)`, `Canary Gate: ENABLED`.
+1. **Account A**로 [script.google.com](https://script.google.com) → **새 프로젝트**(`UR-Master-A`).
+2. `~/.ur_solver/deploy_ready/master.gs` 전체를 복사해 `Code.gs`에 붙여넣고 저장(`Ctrl+S`).
+3. 왼쪽 톱니바퀴 **프로젝트 설정 → 스크립트 속성 → 스크립트 속성 추가**:
+   - 속성: `UR_BRIDGE_SECRET`
+   - 값: Step 2에서 생성된 비밀 키
+4. 편집기 상단에서 **`setupTrigger`** 선택 → **실행** (최초 OAuth 권한 승인: `고급` → `프로젝트(안전하지 않음)로 이동` → 허용).
+5. **`runSelfCheck`** 실행 → 로그에 `Bridge Secret Configured: true`, `Triggers: 1 [OK]`, `Canary Gate: ENABLED` 확인.
+6. 우측 상단 **배포 → 새 배포 → 유형: 웹 앱**:
+   - 다음 사용자 인증 정보로 실행: **나 (Account A)**
+   - 액세스 권한이 있는 사용자: **모든 사용자** *(요청마다 `UR_BRIDGE_SECRET`을 검증합니다)*
+   - 발급된 웹 앱 URL(`/exec`)을 `~/.ur_solver/.env`의 `MASTER_A_WEBAPP_URL=`에 저장.
+
+> [!NOTE]
+> 코드를 추후 업데이트할 때는 **새 배포** 대신 **배포 → 배포 관리 → 수정(연필) → 버전: 새 버전 → 배포**를 누르면 `.env`의 Web App URL을 바꾸지 않고 제자리 업데이트됩니다.
 
 ---
 
 ## Step 4. Account B Apps Script (`worker.gs`) 배포
 
-1. **Account B**로 [script.google.com](https://script.google.com)에 접속해 새 프로젝트를 만듭니다(예: `UR-Worker-B`).
-2. `apps-script/worker.gs` 전체 코드를 복사해 `Code.gs`에 붙여넣습니다.
-3. 상단 `WORKER_CONFIG`에서 Account A 주소를 입력합니다:
-   ```javascript
-   MASTER_EMAIL: 'your-account-a@gmail.com',
-   ```
-4. **저장** 후 **`setupTrigger`** 실행(OAuth 승인) → **`runSelfCheck`** 실행하여 모든 항목 `[OK]` 확인.
-
-> [!TIP]
-> **스팸함 오분류 방지**: 최초 1회 Account A에서 Account B로 간단한 테스트 메일을 보내고, Account B에서 "스팸 아님" / 주소록 추가를 해두면 첫 실행 지연을 줄일 수 있습니다. (`worker.gs`에 자동 스팸 구출 로직도 내장되어 있습니다.)
+1. **Account B**로 [script.google.com](https://script.google.com) → **새 프로젝트**(`UR-Worker-B`).
+2. `~/.ur_solver/deploy_ready/worker.gs` 붙여넣고 저장.
+3. **프로젝트 설정 → 스크립트 속성**에 Account A와 **동일한 `UR_BRIDGE_SECRET`** 등록.
+4. **`setupTrigger`** 실행 → **`runSelfCheck`** 실행(`Master Email [OK]`, `Triggers: 1 [OK]` 확인).
+5. **배포 → 새 배포 → 웹 앱** → **나 (Account B)** / **모든 사용자** → URL을 `~/.ur_solver/.env`의 `WORKER_B_WEBAPP_URL=`에 저장.
 
 ---
 
-## Step 5. 양 계정 Gemini 예약 작업 등록 (**가장 중요한 함정: `4 Neon` 바인딩**)
+## Step 5. 양 계정 `4 Neon` 예약 작업 등록 (**핵심 주의사항**)
 
 > [!IMPORTANT]
-> **`gemini.google.com/scheduled`에서 바로 새 작업을 만들면 모델 선택기가 노출되지 않아 하위 모델(`4 Hydrogen` 등)로 생성되는 함정이 있습니다.**
-> 반드시 아래 순서대로 **`/app`의 `태스크` 탭에서 `4 Neon`을 선택한 뒤 생성**하세요!
+> **`gemini.google.com/scheduled`에서 직접 새 작업을 만들면 모델 선택기가 나타나지 않아 하위 모델(`4 Hydrogen` 등)로 고정되는 함정이 있습니다.**
+> 반드시 **`gemini.google.com/app`의 `태스크` 탭에서 `4 Neon`을 선택한 뒤 생성**하세요.
 
-**Account A와 Account B 모두** 아래 절차를 동일하게 수행합니다:
-
-1. `gemini.google.com/app`에 접속해 입력창의 **`태스크`** 탭을 클릭하고 모델이 **`4 Neon`**인지 확인합니다.
-2. 채팅 입력으로 Gmail 모니터 기반 예약 작업 생성을 요청합니다(예: *"발신자가 `your-account-a@gmail.com`이고 제목이 `[UR][REQ][`로 시작하는 새 Gmail이 오면 실행하는 예약 작업 `UR 멀티에이전트 솔버 워커`를 만들어 줘"*).
-3. 생성이 완료되면 `gemini.google.com/scheduled`로 이동해 `UR 멀티에이전트 솔버 워커`를 클릭합니다.
-4. `prompts/gemini_worker_prompt.md` 전문에서 `account_a_master@gmail.com`을 **실제 Account A 이메일 주소**로 바꾼 뒤, 예약 작업의 **계획(프롬프트)** 입력칸에 그대로 붙여넣고 **저장**합니다.
-5. 페이지를 새로고침해 프롬프트가 유지되는지 확인하고, **`채팅으로 이동`**을 클릭해 하단 모델 배지가 **`Neon` (`현재 Neon 모드 사용 중`)**인지 최종 확인합니다.
-6. 양 계정 모두 Gemini 설정에서 **Gmail 확장(연결된 앱)**이 켜져 있는지 확인합니다.
+1. Account A와 Account B 각각 `gemini.google.com/app` → **`태스크`** 선택 → 모델 **`4 Neon`** 확인.
+2. 슬롯 1~6개를 필요한 수만큼 생성합니다(기본 S0만 2계정 × 1개 등록해도 동작하며, 6개씩 12슬롯을 등록하면 최대 초병렬 `10~14분` 및 쿨다운 스필이 가동됩니다):
+   - S0 접두사: `[UR][REQ][` (수신 주소 `+ur` 별칭)
+   - S1~S5 접두사: `[UR-S1][REQ][` ~ `[UR-S5][REQ][` (수신 주소 `+ur1` ~ `+ur5`)
+3. `gemini.google.com/scheduled`에서 각 작업을 열어 `~/.ur_solver/deploy_ready/gemini_worker_prompt.md`를 붙여넣고 저장한 뒤 **`채팅으로 이동`** 시 하단 모델이 `Neon`인지 확인합니다.
+4. 양 계정 Gemini **설정 → 연결된 앱 → Google Workspace(Gmail)** 활성화 확인.
 
 ---
 
-## Step 6. 동작 테스트
+## Step 6. (선택) 모바일·웹 Gemini Gem & Web Bridge 설정
 
-1. 오프라인 단위 테스트 실행:
-   ```bash
-   python -I tests/test_ur_solver.py
-   node tests/test_apps_script.mjs
-   ```
-2. 첫 비동기 작업 발사(`--approved` 필수):
-   ```bash
-   python ~/.ur_solver/ur_solver.py send \
-     --title "첫 파이프라인 자가 테스트" \
-     --problem "핵심 목표: ... / 성공 기준: ... / 환경 제약: ..." \
-     --async --approved
-   ```
-3. 약 1~2분 뒤 Account A의 Apps Script 실행 로그(`pollMasterInbox`)에서 `Wave 0 SPEC_ROUTER` 발송을 확인할 수 있으며, 약 38~58분 뒤 Account A 메일함에 `[UR 완료]` 메일이 도착합니다.
-4. 결과 회수:
-   ```bash
-   python ~/.ur_solver/ur_solver.py fetch <CLIENT_REQ_ID>
-   ```
+- **PC 꺼진 상태 모바일 실행 (Cloud v7)**:
+  - `~/.ur_solver/deploy_ready/web_gemini_gem_prompt.md` 지침으로 Gem을 만들고, Account A에서 `[UR-PLAN-SUPER] 주제명` Gmail Draft를 저장하거나 허용된 발신자(Account A/B)로 `[UR-START] 주제명` 메일을 보냅니다.
+- **PC 켜진 상태 초고속 실행 (Web Bridge v7)**:
+  - 별도 주 계정에서 `[UR-V7] 주제명` 메일을 보내고 싶다면 `.env`에 `ALLOWED_WEB_SENDERS=your-main@gmail.com`을 추가한 뒤, PC에서 `python ~/.ur_solver/ur_web_bridge.py`를 켜 둡니다.
 
 ---
 
-## 자주 묻는 문제 (Troubleshooting)
+## Step 7. 동작 확인 및 문제 해결
 
-- **실행이 첫 단계에서 멈춰 있음**: Account A 또는 B의 `/scheduled`에 작업이 활성화되어 있는지, 그리고 `채팅으로 이동` 시 `4 Neon`인지 확인하세요.
-- **Apps Script `Exception: Service invoked too many times for one day: gmail`**: 유휴 1분 폴링 시 발생할 수 있습니다. v5는 `IDLE=15m`이므로 반드시 `setupTrigger`로 v5 트리거를 재등록하세요.
-- **권한 승인 팝업이 자꾸 뜸**: `master.gs`/`worker.gs`에 새 Google 서비스(`MailApp` 등) 호출을 추가하면 OAuth 스코프가 추가됩니다. v5 코드는 추가 스코프 없이 `PropertiesService`로 일일 발송량을 추적합니다.
-- **수동 실행도 가능**: 로컬 CLI 없이도 Account A에서 본인(`Account A`)에게 제목 `[UR-START] 문제 제목`, 본문에 문제 설명을 적어 이메일을 보내면 그대로 파이프라인이 가동됩니다.
+```bash
+python ~/.ur_solver/ur_solver.py status
+```
+
+정상 출력 예시:
+- `ACCOUNT_A_IMAP: OK`
+- `MASTER_A_WEBAPP: OK {"ok": true, "version": "7.0", "account": "A", ...}`
+- `WORKER_B_WEBAPP: OK {"ok": true, "version": "7.0", "account": "B", ...}`
+
+### 자주 묻는 문제
+- **`UNAUTHORIZED` 에러**: Account A/B `스크립트 속성`의 `UR_BRIDGE_SECRET`과 `~/.ur_solver/.env` 값이 정확히 일치하는지 확인하세요.
+- **Apps Script `승인 필요` 반복**: `apps-script/master.gs`나 `worker.gs`에 `MailApp`이나 `Session.*` 같은 새 OAuth 스코프를 추가하면 재승인이 필요합니다. 저장소 기본 코드(v7)는 기존 스코프(`GmailApp`, `DriveApp`, `DocumentApp`, `UrlFetchApp`, `ScriptApp`, `PropertiesService`)만 사용합니다.
+- **로컬 테스트 실패**: 오프라인 검증은 `python -I tests/test_ur_solver.py`, `python -I tests/test_web_bridge.py`, `node tests/test_apps_script.mjs`를 모두 실행해 확인할 수 있습니다.

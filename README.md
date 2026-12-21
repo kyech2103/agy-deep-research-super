@@ -1,231 +1,182 @@
-# AGY Deep Research Super (`Pure-Google v5`)
-
-**무엇을 하나요?**
-1. Claude Code·Antigravity에서 어려운 질문을 넘기면, 내 Google 계정 2개의 Gemini가 메일을 주고받으며 조사 → 반박 → 상호 검토를 여러 차례 반복합니다.
-2. 진행은 Google Apps Script가 맡아서, 별도 서버나 유료 LLM API 없이 기존 Google AI Pro 구독 한도 안에서 돌아갑니다 (1회 약 40~60분).
-3. 결과는 출처 링크가 달린 실행안(주력안 + 같은 약점을 공유하지 않는 차선책)으로 Google Docs와 로컬 마크다운에 저장되고, Claude에는 짧은 요약만 돌아옵니다.
+# agy-deep-research-super (v7 · Dual-Track Hyper-Parallel & Cloud Serverless)
 
 > [!CAUTION]
-> **⚠️ 사용 전 필수 위험성 및 면책 안내 (반드시 읽고 본인 판단하에 사용하세요)**
->
-> 이 저장소는 Google과 무관한 **비공식·실험용 개인 오픈소스 프로젝트**입니다. 아래의 실질적인 위험을 충분히 이해하고 **모든 위험과 결과에 대한 책임을 본인 스스로 감수할 수 있는 경우에만** 사용하세요.
->
-> 1. **Google 계정 제한·정지 및 약관 해석 위험**: 이 시스템은 **소비자용 개인 Google 계정 2개**의 Gmail, Google Apps Script, Drive/Docs, Gemini 웹 예약 작업을 교차 연동해 자동화된 다단계 워크플로를 실행합니다. 공식 기능만 조합했으나 **Google이 공식 승인·보증한 사용 패턴이 아니며**, [Google 서비스 약관](https://policies.google.com/terms) 및 [생성형 AI 금지 사용 정책](https://policies.google.com/terms/generative-ai/use-policy)의 자동화 접근·다중 계정 오남용·사용 한도 우회 금지 조항 해석에 따라 **메일 발송 차단, 스팸 판정, 기능 비활성화, 계정 일시 제한 또는 영구 정지**가 발생할 수 있습니다.
-> 2. **비공식 웹 UI·비공개 쿼터 변경으로 인한 예고 없는 중단 위험**: Gemini 웹 예약 작업 UI, 모델 바인딩(`4 Neon`), 5시간/주간 연산 한도, 소비자 Gmail 발송 한도(일 100통·본문 200KB), Apps Script의 비공개 `GmailApp` 호출 제한 등은 Google 정책 변경으로 **사전 예고 없이 깨지거나 동작이 멈출 수 있습니다**.
-> 3. **보안·권한·프라이버시 위험**: 설정 과정에서 **Google 앱 비밀번호(계정 전체 메일 권한)** 및 **Apps Script OAuth 권한(Gmail/Drive/Docs/외부 URL 요청)**을 부여해야 합니다. 입력한 질문과 중간 산출물은 본인 Google 계정(Gmail·Drive·Gemini)을 거치며 Google 정책에 따라 처리될 수 있으므로 **사내 기밀, 개인정보, 인증키·비밀번호, 저작권/보안 통제 우회 요청은 절대 입력하지 마세요.**
-> 4. **개인·비상업·저빈도 실험 용도 한정**: 계정 공유, 타인 대행, 상업적 재판매, 대량 반복 실행에 절대 사용하지 마세요.
-> 5. **무보증 및 전적 사용자 책임**: 본 소프트웨어는 Apache License 2.0에 따라 "있는 그대로(AS IS)" 제공되며, 작성자는 계정 제재·데이터 유실·오작동·잘못된 의사결정 등 어떠한 직간접 손해에도 책임을 지지 않습니다. **사용 여부는 전적으로 본인 판단하에 결정하세요.**
+> **면책 및 계정 보호 안내 (Disclaimer)**:
+> 이 저장소의 코드는 두 개의 개인 Google 계정을 Gmail, Google Apps Script, Drive/Docs 및 Gemini 예약 작업(Scheduled Actions)으로 연동하는 **개인 실험용 오케스트레이션 도구**입니다.
+> 서비스 약관(ToS) 해석, 계정 일시 제한, 스팸 필터링, 쿼터 소진 등에 대한 책임은 전적으로 사용자 본인에게 있습니다. 반드시 **전용 테스트/자동화 계정 2개**만 사용하고, 본 계정·업무 계정·민감한 개인정보·사내 기밀은 입력하지 마세요.
+
+외부 유료 Search/LLM API 비용 **\$0**로 동작하는 **Dual-Track 12슬롯 `4 Neon` 딥리서치 오케스트레이터**입니다.
+
+- **PC 켜짐 (Track 1 · Local Zero-Wait)**: 로컬 Python 오케스트레이터([ur_solver.py](scripts/ur_solver.py))가 Account A IMAP Draft + Account B Web App 브리지를 직접 폴링해 **약 7–10분** 내 3-Wave 초병렬 리서치 + 8-Gate 검수 + 실시간 HTTP/PyPI/npm 검증을 마치고 Google Docs와 로컬 Markdown을 생성합니다.
+- **PC 꺼짐 (Track 2 · Cloud Serverless)**: 모바일/웹 Gemini에서 Gmail에 `[UR-PLAN*]` 또는 `[UR-START]`를 올리면 Account A/B의 Apps Script([master.gs](apps-script/master.gs), [worker.gs](apps-script/worker.gs))가 **12개 격리 `4 Neon` 슬롯**을 15분 쿨다운·크로스 계정 Cold-Spill로 지휘해 **약 22–35분** 내 Google Docs + `[UR 완료]` 메일을 보냅니다.
+- **모바일 ↔ PC 실시간 브리지 ([ur_web_bridge.py](scripts/ur_web_bridge.py))**: PC가 켜져 있을 때 모바일/웹 Gemini에서 `[UR-V7]`으로 요청하면 PC 엔진이 7–10분 만에 완료 후 회신합니다.
 
 ---
 
-### 동작 순서
+## v5 → v7 주요 진화 요약
 
-1. 로컬 CLI(`ur_solver.py`)가 질문을 메일로 보냅니다.
-2. 계정 A의 Apps Script가 질문을 단계별로 나눠 두 계정의 Gemini 예약 작업에 차례로 보냅니다.
-3. 두 계정이 조사 → 반박 → 해결안 작성 → 서로의 안 검토를 나눠 맡습니다. 검토에서 결함이 나오면 한 번 더 고쳐 씁니다 (총 11~13회 호출).
-4. 마지막으로 최종안을 정리하고 출처 링크를 자동으로 점검한 뒤, Google Docs로 저장하고 완료 메일을 보냅니다. CLI가 이 메일을 받아 요약합니다.
-
-### 아래 문서에 나오는 용어
-
-| 용어 | 뜻 |
-| :--- | :--- |
-| Wave | 파이프라인의 단계 (Wave 0~6, 조건부 4.5) |
-| Plan B / Zero-Shared-SPOF | 주력안과 같은 약점(단일 장애점)을 공유하지 않는 차선책 |
-| Discard-All | 앞 단계의 대화 맥락을 버리고 핵심 근거만으로 새로 다시 쓰기 |
-| Verbatim-Quote | 출처 원문을 5단어 이상 그대로 인용하게 해서 지어낸 근거를 막는 규칙 |
-| Canary | 결과가 비정상적으로 짧거나 근거가 없으면(약한 모델로 바뀐 경우 등) 자동으로 다시 요청하는 검사 |
-| `4 Neon` | Gemini 예약 작업에서 선택하는 모델 이름 |
-
----
-
-## 왜 만들었나요? (`deep-research-web`과의 역할 분리)
-
-| 구분 | [agy-deep-research-web](https://github.com/kyech2103/agy-deep-research-web) (`deep-research-web`) | **이 프로젝트 (`deep-research-super`, Pure-Google v5)** |
+| 영역 | v5 (구버전 Pure-Google) | **v7 (Dual-Track · 9-Repo Benchmarked)** |
 | :--- | :--- | :--- |
-| **주 용도** | 코딩·개발 관련 조사 | 코딩 밖의 문제까지 포함해, 정답이 정해지지 않은 어려운 문제 |
-| **계정 / 호출 수** | 계정 1개 · 1~2회 호출 | 계정 2개 · 11~13회 호출 |
-| **평균 소요 시간** | 4~6분 (`deep`) / 8~12분 (`ultra`) | 약 38~58분 (보내 놓고 나중에 받아 오는 방식 권장) |
-| **하는 일** | 공식 문서와 실제 장애 사례를 조사하고 죽은 링크를 점검 | 질문을 먼저 명확한 조건으로 정리 → 두 계정이 서로 모르게 각자 해결안 작성 → 상대 안의 결함 찾기 → 결함이 있으면 다시 쓰기 → 최종안과 차선책 정리 → 근거별 신뢰도 표시 → Google Docs로 저장 |
-| **외부 API 비용** | 없음 | 없음 (기존 Google AI Pro 구독 2개의 한도 안에서 동작) |
+| **PC 실행 속도** | 약 38–58분 (Apps Script 1분 폴링 대기) | **약 7–10분** (`--super`), **~4–7분** (`--quick`) Zero-Wait 폴링 |
+| **PC 오프라인 모바일** | 6~7-Wave 고정 루프 | **Cloud v7 3-Wave** (Pre-Scout + STORM + Markov Reflection + 8-Gate) |
+| **모드 선택** | 단일/MAX | **`--quick`** / **`--super`** (기본) / **`--ultra`** / **`--raw-a2a`** / **`--cloud`** |
+| **탐색 다양성** | 고정 Bone/Flesh 스카우트 | **STORM 동적 페르소나 + Jina 4-Layer 직교 분해 + Reject-First + Beast Mode** |
+| **컨텍스트 오염 차단** | Wave 4.5 조건부 전체 리셋 | **Wave 간 Markov Barrier Reflection** (`ALREADY_VISITED_URLS`, `uncovered_aspects`, `active_disputes`) |
+| **지각 워커 방어** | 18~24분 타임아웃 대기 | **Straggler Quorum Grace** (정족수+3분 통과) + **지각 응답 자동 격리** |
+| **품질 및 축소 방어** | 5항목 게이트 + Wave 6 Triage | **8-Gate 자동 감사** + **404/PyPI/npm 실존 검사** + **`0.95x` Anti-Shrink + `## 0.` Top Errata** |
+| **Gmail 위생** | 리다이렉트 해제 + 추적 꼬리 제거 | **이중/연쇄 인코딩 추적 꼬리 + 한국어/영문 자동 인용 답장 꼬리(`작성:`/`wrote:`) 완전 절단** |
+| **초기 세팅 난이도** | 수동 `.env` / 스크립트 수정 | **[setup_wizard.py](scripts/setup_wizard.py) 원스톱 위자드** (`deploy_ready/` 자동 생성) |
 
 ---
 
-## 전체 흐름 (Pure-Google v5.2 · 11~13회 호출 + 제1원리 가드)
-
-괄호 안은 코드에서 쓰는 단계 이름입니다. `A`는 계정 A, `B`는 계정 B의 Gemini(`4 Neon`)가 맡습니다.
+## Dual-Track 전체 아키텍처
 
 ```mermaid
-%%{init: {'flowchart': {'wrappingWidth': 340, 'nodeSpacing': 24, 'rankSpacing': 30, 'padding': 8}}}%%
 flowchart TD
-    classDef ctrl fill:#e8f0fe,stroke:#1a73e8,color:#174ea6,stroke-width:1.4px
-    classDef acctA fill:#f0f4ff,stroke:#3b5bdb,color:#1e293b,stroke-width:1.2px
-    classDef acctB fill:#e6fcf5,stroke:#0ca678,color:#1e293b,stroke-width:1.2px
-    classDef store fill:#fff9db,stroke:#e67700,color:#495057,stroke-width:1.4px
-    classDef gate fill:#fff0f6,stroke:#c2255c,color:#862e9c,stroke-width:1.4px
-    classDef done fill:#e7f5ff,stroke:#1971c2,color:#0b7285,stroke-width:1.4px
+    U["사용자 (AGY CLI / Claude Code / 모바일·웹 Gemini)"] -->|"CLI: ur_solver.py send (--super)"| PC["Track 1: PC Local v7 엔진 (ur_solver.py)"]
+    U -->|"웹/모바일 (PC ON): [UR-V7] 메일·Draft"| WB["Web Bridge 데몬 (ur_web_bridge.py)"]
+    WB --> PC
+    U -->|"웹/모바일 (PC OFF): [UR-PLAN*] / [UR-START]"| GAS_A["Track 2: Account A Apps Script (master.gs)"]
 
-    subgraph INIT["시작 · 질문 구조화 (Wave 0)"]
-        direction LR
-        CLI["로컬 CLI<br/>ur_solver.py send --async<br/>일일 4회 · 10분 간격 · 락"]:::ctrl
-        M["계정 A Apps Script<br/>master.gs (유휴 15분 / 활성 1분)<br/>카나리 재요청 · 145KB 분리"]:::ctrl
-        W0["0. SPEC_ROUTER (A)<br/>목표·수단 분리 (SOLUTION_FREE_GOAL)<br/>제약: REAL / INHERITED / UNVERIFIED<br/>MODE_S / MODE_P 분기"]:::acctA
-        CLI -->|"요청 메일"| M --> W0
-    end
+    PC -->|"URL6-* 요청 (A/B 각 6슬롯 SMTP)"| SLOTS["12개 격리 4-Neon 예약 작업 (A:S0..S5 / B:S0..S5)"]
+    GAS_A -->|"UR-* 요청 (15분 쿨다운 + Cold-Spill)"| SLOTS
 
-    subgraph W1["Wave 1 · 병렬 정찰 + 관행 재검증"]
-        direction LR
-        W1A["1-A. BONE_SCOUT (A)<br/>공식 문서·규정 정찰<br/>INHERITED 제약 재검증"]:::acctA
-        W1B["1-B. FLESH_SCOUT (B)<br/>실제 장애·우회 정찰<br/>구버전 통념 vs 현행 함정"]:::acctB
-    end
+    SLOTS -->|"Account A Drafts 저장"| PC
+    SLOTS -->|"Account B Drafts 저장"| GAS_B["Account B Web App (worker.gs)"]
+    GAS_B -->|"Zero-Wait poll 응답"| PC
+    GAS_B -->|"Cloud 폴백 전달 (URL6-* 제외)"| GAS_A
 
-    LEDGER[("Drive: 00_evidence_ledger.json<br/>(원문 5단어+ 인용)")]:::store
-
-    subgraph W2["Wave 2 · 병렬 반증 & 전제 파괴"]
-        direction LR
-        W2A["2-A. ADVERSARIAL_KILLER (A)<br/>Absence-First 반증<br/>단일 장애점 · Kill-Test"]:::acctA
-        W2B["2-B. CONSTRAINED_REFRAMER (B)<br/>목표 · REAL_LIMIT만 고정<br/>공유 약점 0 직교 축"]:::acctB
-    end
-
-    META[("Drive: 00_meta_review.json (검토 규칙)")]:::store
-
-    subgraph W3["Wave 3 · 블라인드 설계 + 최소 기준선"]
-        direction LR
-        W3A["3-A. BREAK_FRONTAL (A)<br/>정공법 해결안 (B 미열람)<br/>최소 기준선 1:1 매핑"]:::acctA
-        W3B["3-B. BREAK_LATERAL (B)<br/>백지 재조립 우회안 (A 미열람)<br/>Ground-Up + 최소 기준선"]:::acctB
-    end
-
-    subgraph W4["Wave 4 · 상호 저격 + 평문 3문장 인과 감사"]
-        direction LR
-        W4A["4-A. CROSS_AUDIT_LATERAL (A)<br/>B 우회안 결함 저격<br/>인과 비약 · 과잉 설계 적발"]:::acctA
-        W4B["4-B. CROSS_AUDIT_FRONTAL (B)<br/>A 정공법 결함 저격<br/>인과 비약 · 과잉 설계 적발"]:::acctB
-    end
-
-    GATE{"치명적 결함 있음?"}:::gate
-
-    subgraph W45["Wave 4.5 · Discard-All 재진화 (13회)"]
-        direction LR
-        W45A["4.5-A. REEVOLVE_PRIMARY (A)<br/>이전 대화 폐기 · 근거+결함 주입<br/>Anti-Bloat 컷 · 주력안 패치"]:::acctA
-        W45B["4.5-B. REEVOLVE_PLANB_SPOF (B)<br/>주력안 약점 동시 붕괴 가정<br/>공유 약점 0 독립 플랜 B"]:::acctB
-    end
-
-    subgraph FINAL["최종 판정 · 검증 · 배포 (Wave 5~6)"]
-        direction LR
-        W5["5. CLEAN_JUDGE (A)<br/>익명 비교 · 목표 기준 R 채점<br/>Baseline Delta 컷 · 한국어안"]:::acctA
-        W6["6. TRIAGE_QA (B)<br/>임의 삭제 금지 3티어 점검<br/>근거 있음 / 미확인 / 모순"]:::acctB
-        OUT["완료 출력<br/>링크 404 점검 · Google Docs<br/>.md 메일 · fetch 회수"]:::done
-        W5 --> W6 --> OUT
-    end
-
-    W0 --> W1
-    W1 --> LEDGER --> W2
-    W2 --> META --> W3
-    W3 --> W4
-    W4 --> GATE
-    GATE -->|"있음 (13회)"| W45
-    W45 --> W5
-    GATE -->|"없음 (11회)"| W5
+    PC -->|"publish_job (Google Docs + Drive)"| GAS_A
+    PC -->|"로컬 .md + 압축 요약 반환"| U
+    GAS_A -->|"Google Docs + [UR 완료] 메일"| U
 ```
 
-> 범례: 파란 박스 = 계정 A (`master.gs` + Gemini `4 Neon`) · 초록 박스 = 계정 B (`worker.gs` 릴레이 + Gemini `4 Neon`) · 노란 원통 = Drive 불변 메모리(변경 시에만 저장)
+## v7 3-Wave 초병렬 리서치 파이프라인
 
-### 내장 안전장치 (`master.gs` + `worker.gs`)
-- **부실한 중간 결과 재요청**: 중간 결과가 비정상적으로 짧거나 출처 링크·원문 인용이 기준보다 적으면(약한 모델로 바뀐 경우 등) 한 번 자동으로 다시 요청합니다.
-- **중복 결과 제거 (`worker.gs`)**: 같은 결과가 두 번 오면 하나만 넘기되, 재요청으로 나아진 결과는 그대로 넘깁니다.
-- **확인 간격 자동 조절**: 할 일이 없을 때는 15분, 작업 중에는 1분마다 메일을 확인해 Apps Script의 Gmail 호출 한도를 넘지 않게 합니다. 2시간 넘게 처리되지 않은 요청은 `worker.gs`가 자동으로 보관 처리합니다.
-- **바뀐 경우에만 Drive 저장**: 내용이 실제로 바뀐 경우에만 파일을 저장해, Drive가 오래된 수정 이력(100개 초과분)을 지우는 문제를 피합니다.
-- **CLI 연속 발송 방지 (`ur_solver.py`)**: `--approved`로 명시적으로 승인해야 보내고, 하루 4회 상한, 10분 간격, 동시 발송 잠금을 코드로 강제합니다. 에이전트가 재시도를 반복해도 연속 발송되지 않습니다.
-- **제1원리 가드 (v5.2)**: 목표에서 수단 이름을 빼고(`SOLUTION_FREE_GOAL` vs 교체 가능한 `REQUESTED_MEANS`), 진짜 제약(`[REAL_LIMIT]`)과 관행 제약(`[INHERITED_LIMIT]`)을 구분해 재검증합니다. 설계·재진화·최종 판정 단계에서는 최소 작동 기준선(`Minimum-Baseline Delta`) 대비 근거 없는 복잡도를 잘라내고, 교차 검토에서 전문용어를 뺀 평문 3문장 인과 비약을 적발합니다.
-- **Gmail 한도 보호**: 하루 92통 발송 상한, 145KB가 넘는 본문은 Drive 파일로 대신 전달, 결과의 모든 링크를 404 점검합니다.
+```mermaid
+flowchart LR
+    W0["Wave 0: 0s/$0 Pre-Scout + STORM 페르소나 + Aspect 추출"] --> W1["Wave 1: 4~6 병렬 스카우트 (4-Layer 직교 + Reject-First)"]
+    W1 -->|"정족수 + Quorum Grace (지각 응답 격리)"| MB["Markov Barrier Reflection + HTTP 404/PyPI/npm 실존 검증"]
+    MB -->|"Coverage >= 90% & 분쟁 0 & --quick 제외 시 스킵"| W2["Wave 2: 조건부 2-way 결투 (Primary Critic vs Plan B SPOF)"]
+    MB -->|"스킵 시 직행"| W3["Wave 3: Synth Judge (## 0. Top Errata 포함)"]
+    W2 --> W3
+    W3 -->|"8-Gate Audit < 8/8 또는 FAIL 시만 발동"| W35["Wave 3.5: 조건부 QA_PATCH_MERGE (0.95x Anti-Shrink)"]
+    W3 -->|"8/8 PASS"| OUT["Google Docs + Drive 아카이브 + Markdown 플레이북"]
+    W35 --> OUT
+```
 
 ---
 
-## 폴더 구조
+## 9개 검증 OSS·공식 아키텍처 벤치마크
+
+세부 매핑은 [docs/BENCHMARK_REFERENCES.md](docs/BENCHMARK_REFERENCES.md)를 참고하세요.
+
+| 참고 레퍼런스 | Star / 구분 | v7 반영 메커니즘 |
+| :--- | :--- | :--- |
+| `bytedance/deer-flow` | 86,675★ | Pre-Scout 환경 실존 검사 및 검증 루프 통합 |
+| `stanford-oval/storm` | 32,080★ | 주제·도메인 신호 기반 동적 다중 페르소나 스카우트 배정 |
+| `assafelovic/gpt-researcher` | 31,274★ | Plan -> Parallel Gather -> Aggregate 기반 3-Wave 팬아웃 |
+| `Alibaba-NLP/DeepResearch` | 20,226★ | 단계 간 Markov Barrier State 압축(`ALREADY_VISITED_URLS`, `uncovered_aspects`) |
+| `dzhng/deep-research` | 20,001★ | Breadth x Depth 병렬 분할 및 5분 Cheapest Kill-Test 우선 |
+| `google-gemini/gemini-fullstack-langgraph-quickstart` | 18,433★ | Reflection 기반 공백(`uncovered_aspects`)·분쟁(`active_disputes`) 추적 |
+| `langchain-ai/open_deep_research` | 12,669★ | 오케스트레이터·서브워커 컨텍스트 격리(얇은 실행기 프로토콜) |
+| `google/adk-samples` + Anthropic Research | 10,812★ | 리드/비평가/팩트체커 2-계정 교차 검증 및 `0.95x` Anti-Shrink 가드 |
+| `jina-ai/node-DeepResearch` | 5,265★ | Search/Read/Reason/Reject 직교 분해 및 Beast Mode hard-constraint 돌파 |
+
+---
+
+## 5단계 빠른 시작 (Quick Start)
+
+### Step 1. 저장소 다운로드 및 로컬 설치
+
+```bash
+git clone https://github.com/kyech2103/agy-deep-research-super.git
+cd agy-deep-research-super
+```
+
+- **Windows (PowerShell)**:
+  ```powershell
+  .\scripts\install.ps1 -Target all
+  ```
+- **macOS / Linux**:
+  ```bash
+  chmod +x ./scripts/install.sh
+  ./scripts/install.sh --target all
+  ```
+
+### Step 2. 인터랙티브 설정 위자드 실행
+
+```bash
+python ~/.ur_solver/setup_wizard.py
+```
+
+Account A(Master) Gmail, 16자리 앱 비밀번호, Account B(Worker) Gmail을 입력하면:
+1. `~/.ur_solver/.env`와 강력한 랜덤 `UR_BRIDGE_SECRET`이 자동 생성됩니다.
+2. 이메일이 미리 치환된 복사·붙여넣기용 `~/.ur_solver/deploy_ready/master.gs`, `worker.gs`, 프롬프트 파일이 생성됩니다.
+
+### Step 3. 양 계정 Google Apps Script 배포 & `UR_BRIDGE_SECRET` 등록
+
+1. **Account A** (`script.google.com`)에 `~/.ur_solver/deploy_ready/master.gs` 붙여넣기 → **프로젝트 설정 → 스크립트 속성**에 `UR_BRIDGE_SECRET` 추가 → `setupTrigger()` & `runSelfCheck()` 실행 → **배포 → 새 배포(웹 앱)** (접근 권한: `모든 사용자` — 보안은 `UR_BRIDGE_SECRET`으로 검증).
+2. **Account B** (`script.google.com`)에 `~/.ur_solver/deploy_ready/worker.gs` 붙여넣기 → 동일한 `UR_BRIDGE_SECRET` 추가 → `setupTrigger()` & `runSelfCheck()` 실행 → **배포 → 새 배포(웹 앱)**.
+3. 발급된 두 Web App URL(`/exec`)을 `~/.ur_solver/.env`의 `MASTER_A_WEBAPP_URL`, `WORKER_B_WEBAPP_URL`에 채워 넣습니다.
+
+> [!TIP]
+> 상세 화면별 절차와 `4 Neon` 예약 작업(`/app` → `태스크` 탭 생성 함정 회피) 가이드는 [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)를 확인하세요.
+
+### Step 4. 양 계정에 `4 Neon` 예약 작업 등록
+
+- Account A·B 모두 **`gemini.google.com/app` → `태스크` 탭 → `4 Neon` 선택 상태**에서 Gmail 트리거 예약 작업을 생성한 뒤, `~/.ur_solver/deploy_ready/gemini_worker_prompt.md`를 지침으로 붙여넣습니다(최대 슬롯 6개×2계정 = 12개).
+
+### Step 5. 연결 확인 및 첫 실행
+
+```bash
+# 연결 상태 및 Apps Script Web App v7.0 확인
+python ~/.ur_solver/ur_solver.py status
+
+# 오프라인 단위 테스트
+python -I tests/test_ur_solver.py
+python -I tests/test_web_bridge.py
+node tests/test_apps_script.mjs
+
+# 첫 연구 발사 (사용자 승인 플래그 --approved 필수)
+python ~/.ur_solver/ur_solver.py send \
+  --title "PostgreSQL vs DuckDB 로컬 분석" \
+  --problem "1. 단일 노드 10GB Parquet 집계 p95 지연 비교 / 2. Python 임베디드 운영 함정 및 차선책" \
+  --mode super --approved --wait 900
+```
+
+- **PC가 꺼져 있을 때 모바일 실행**: Account A Gemini에 [prompts/web_gemini_gem_prompt.md](prompts/web_gemini_gem_prompt.md) Gem을 등록한 뒤 `[UR-PLAN-SUPER] 주제명` Draft를 저장하면 Cloud v7 파이프라인이 자동 가동됩니다.
+
+---
+
+## 저장소 구조
 
 ```text
 agy-deep-research-super/
-├── README.md                                        # 위험성 안내 + 아키텍처 + 빠른 시작
-├── LICENSE                                          # Apache License 2.0
-├── .gitignore
-├── .env.example                                     # Account A Gmail + 앱 비밀번호 템플릿
+├── README.md
+├── .env.example
 ├── apps-script/
-│   ├── master.gs                                    # Pure-Google v5 Master Orchestrator (Account A)
-│   └── worker.gs                                    # Pure-Google v5 Worker Relay (Account B)
-├── prompts/
-│   └── gemini_worker_prompt.md                      # 양 계정 Gemini 예약 작업(4 Neon) 공용 프롬프트
+│   ├── master.gs                   # Account A Cloud v7 오케스트레이터 + Web App (publish_job/wake/health)
+│   └── worker.gs                   # Account B Web App Draft 브리지 + Cloud 폴백 릴레이
 ├── scripts/
-│   ├── ur_solver.py                                 # 외부 의존성 0 Python CLI 브리지
-│   ├── install.ps1                                  # Windows 설치 스크립트
-│   └── install.sh                                   # macOS / Linux 설치 스크립트
+│   ├── ur_solver.py                # PC Local v7 Zero-Wait 초병렬 CLI 오케스트레이터
+│   ├── ur_prompts.py               # STORM 페르소나, Jina 4-Layer 직교·Markov 프롬프트 빌더
+│   ├── ur_verify.py                # 8-Gate 감사, HTTP 404 / PyPI / npm 실존 검증, Gmail 위생 정제
+│   ├── ur_web_bridge.py            # 모바일/웹 [UR-V7*] <-> PC 엔진 연동 데몬
+│   ├── setup_wizard.py             # .env 및 deploy_ready/ 자동 생성 위자드
+│   ├── install.ps1 / install.sh    # Windows / macOS·Linux 설치 스크립트
+├── prompts/
+│   ├── gemini_worker_prompt.md     # 12개 4-Neon 예약 작업용 범용 실행기 프롬프트
+│   └── web_gemini_gem_prompt.md    # 웹/모바일 Gemini Gem 지침 템플릿
 ├── skills/
-│   ├── antigravity/deep-research-super/SKILL.md     # Antigravity(AGY)용 스킬
-│   └── claude-code/deep-research-super/SKILL.md     # Claude Code용 스킬
-├── tests/
-│   ├── test_ur_solver.py                            # CLI 오프라인 단위 테스트 (Python)
-│   └── test_apps_script.mjs                         # Apps Script 오프라인 단위 테스트 (Node)
-└── docs/
-    ├── SETUP_GUIDE.md                               # 2계정 Apps Script + Gemini 4 Neon 단계별 구축 가이드
-    └── ARCHITECTURE.md                              # Pure-Google v5 설계 근거·실측 한도·시행착오 노트
+│   ├── antigravity/deep-research-super/SKILL.md
+│   └── claude-code/deep-research-super/SKILL.md
+├── docs/
+│   ├── SETUP_GUIDE.md
+│   ├── ARCHITECTURE.md
+│   └── BENCHMARK_REFERENCES.md
+└── tests/
+    ├── test_ur_solver.py
+    ├── test_web_bridge.py
+    └── test_apps_script.mjs
 ```
-
----
-
-## 빠른 시작 (Quick Start)
-
-전체 단계별 설정 및 시행착오 방지 체크리스트는 **[docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md)**를 반드시 먼저 읽어주세요.
-
-### 1) 로컬 CLI 및 스킬 설치 (Python 3.10+, 외부 패키지 0개)
-
-**Windows (PowerShell):**
-```powershell
-.\scripts\install.ps1 -Target all        # all | antigravity | claude
-```
-
-**macOS / Linux (Bash):**
-```bash
-chmod +x ./scripts/install.sh
-./scripts/install.sh --target all        # all | antigravity | claude
-```
-
-### 2) `~/.ur_solver/.env` 설정 (Account A 기준)
-```dotenv
-GMAIL_USER=account_a_master@gmail.com
-GMAIL_APP_PASSWORD=xxxx xxxx xxxx xxxx
-MAX_WAIT_SECONDS=2400
-```
-
-### 3) Google Apps Script 배포 (Account A + Account B)
-1. **Account A** ([script.google.com](https://script.google.com)): 새 프로젝트에 `apps-script/master.gs` 붙여넣기 → `CONFIG.MASTER_EMAIL`, `CONFIG.WORKER_B_EMAIL` 수정 → `setupTrigger` 실행 → `runSelfCheck`로 `[OK]` 확인.
-2. **Account B** ([script.google.com](https://script.google.com)): 새 프로젝트에 `apps-script/worker.gs` 붙여넣기 → `WORKER_CONFIG.MASTER_EMAIL` 수정 → `setupTrigger` 실행 → `runSelfCheck`로 `[OK]` 확인.
-
-### 4) 양 계정 Gemini 예약 작업 등록 (`4 Neon` 바인딩 필수!)
-1. **Account A**와 **Account B** 각각 `gemini.google.com/app`의 **`태스크`** 탭에서 **`4 Neon`**을 선택한 상태로 Gmail 모니터 예약 작업을 생성합니다.
-2. `prompts/gemini_worker_prompt.md`의 `account_a_master@gmail.com`을 본인 Account A 주소로 바꾼 뒤 양 계정의 예약 작업 계획(프롬프트)에 저장합니다.
-
-### 5) 실행 및 회수
-```bash
-# 오프라인 자가 점검 (Python CLI + Node Apps Script 단위 테스트)
-python -I tests/test_ur_solver.py
-node tests/test_apps_script.mjs
-
-# 비동기 발사 (약 38~58분 소요, --approved 필수)
-python ~/.ur_solver/ur_solver.py send \
-  --title "난제 핵심 제목" \
-  --problem "핵심 목표 / 성공 기준 / 제약 조건 / 절대 불가 조건" \
-  --async --approved
-
-# 완료 후 결과 회수 (전문은 ~/.ur_solver/reports/ 저장, stdout은 압축 요약)
-python ~/.ur_solver/ur_solver.py fetch <CLIENT_REQ_ID>
-```
-
----
-
-## 지표 성격 구분 및 참고치 (Google AI Pro 2계정 · `4 Neon`)
-
-- **코드로 강제되는 항목**: 상태 머신 11~13호출 구조(Wave 0~6 + 조건부 Wave 4.5), 발신자 허용목록(`isAllowedSender_`), `LockService`, 일일 92통 발송 상한, 카나리 게이트 임계치(`>=1800자`, `>=3 URL`, `>=3 5단어+ QUOTE`), CLI `--approved`·일일 상한·쿨다운·`.send.lock`.
-- **프롬프트가 모델에 지시하는 목표치**: 단계별 검색·열람 횟수(10~24회) 및 4분 Soft-Deadline, 최종 분량 목표(10,000~18,000자).
-- **외삽 추정치 (실측 보증 아님)**: 6호출 기준 단일 실측(Account A +14% / Account B +9%, 호출당 ~3.0~4.7%)을 11~13호출에 단순 외삽하면 계정당 약 **20~38%** 수준으로 추정되며, 실제 소모량과 소요 시간(약 38~58분)은 Google 시간대별 혼잡도 및 정책에 따라 크게 달라질 수 있습니다.
-- **외부 API 비용**: **`$0`** (단, Google의 한도 산정 정책은 사전 예고 없이 변경될 수 있음)
-
-## 라이선스
-
-[Apache License 2.0](LICENSE)

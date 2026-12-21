@@ -1,39 +1,63 @@
-# Pure-Google v5 아키텍처 및 실증 설계 근거 (Architecture Notes)
+# Dual-Track v7 아키텍처 설계 (Architecture Notes)
 
-이 문서는 `agy-deep-research-super`가 단순 다회 호출 루프나 무제한 Scale-Out 토론 대신 **Pure-Google v5 (Wave 0 + 6-Wave + 조건부 Wave 4.5 Discard-All)** 구조를 채택한 실증적 이유와 Google 인프라 제약 우회 설계를 기록합니다.
-
----
-
-## 1. 핵심 설계 원리 (실증 연구 기반)
-
-| 해결하려는 문제 | 설계 대응 (Pure-Google v5) |
-| :--- | :--- |
-| **모호한 입력에서 탐색 축 발산** | **Wave 0 (`SPEC_ROUTER`)**: `Tree of Clarifications` 방식으로 `SPEC_CONTRACT` + 최대 3개 `ASSUMPTION_BRANCHES` 고정 및 `MODE_S`(순차 결합) / `MODE_P`(분해 병렬) 동적 라우팅 |
-| **단일 호출 과부하 (`Classifier Context Rot` & 6분 타임아웃)** | 모든 중간 호출을 **24회 / 4분 `Soft-Deadline Circuit Breaker`**로 제한하고, Wave 5 `CLEAN_JUDGE`는 **8~12회 표적 검증 + `CoT-List`**로 컨텍스트 오염 차단 |
-| **반복 요약에 의한 정보·인용 붕괴** | 중간 에이전트 요약 대신 Drive에 **Append-Only 불변 `00_evidence_ledger.json`** 유지, 모든 근거에 **5단어+ `QUOTE:"..."` Verbatim Quote** 강제 |
-| **군집 사고·동조(Sycophancy) 및 다양성 붕괴** | Wave 1·3은 **NGT 완전 블라인드 병렬 실행**, Wave 2에서 추출한 **`00_meta_review.json` 규칙을 Wave 3에 역주입**, Wave 4는 **동조 문구 금지 + 전담 교차 저격** |
-| **실패 궤적 오염(Context Contamination)** | **조건부 Wave 4.5 (`Discard-All` 신선 컨텍스트 재진화)**: Wave 4에서 `NEEDS_PATCH`/`KILLED` 발생 시 이전 실패 로그를 전부 비우고 `SPEC_CONTRACT` + 불변 원장 + 적발 결함만 신선 주입 |
-| **주력안·차선책 동시 몰락 (공유 SPOF)** | Wave 2-A에서 `PRIMARY_SPOF_SET` 명시, Wave 2-B 및 Wave 4.5-B(`REEVOLVE_PLANB_SPOF`)에서 **공유 장애점 교집합=0 증명(`SPOF_DISJOINT_PROOF`)** 강제 |
-| **이진 QA의 과삭제 (정상 통찰 삭제)** | **Wave 6 (`TRIAGE_QA`)**: 삭제 권한을 박탈하고 사전 루브릭 3티어(`SUPPORTED` / `FLAGGED_UNVERIFIED` / `CONTRADICTED_WITH_QUOTE`)로만 검수·패치 |
-| **무음 모델 강등(Flash-Lite 등) 및 404 환각 URL** | `master.gs` 내 **0-토큰 카나리 게이트**(1회 자동 재요청) + **`UrlFetchApp` HTTP 404 기계 검수** |
+`agy-deep-research-super` v7은 외부 유료 API 없이 2개 Google 계정의 `4 Neon` 워커 12슬롯을 **PC 로컬 고속 경로(Local Zero-Wait)**와 **클라우드 서버리스 경로(Cloud v7 PC-OFF)**로 이중화하면서도, 상태 충돌·컨텍스트 오염·환각 URL을 코드 계층에서 차단하도록 설계되었습니다.
 
 ---
 
-## 2. Google 소비자 인프라 제약과 코드 수준 방어
+## 1. Dual-Track 격리 (`URL6-` vs `UR-`)
 
-1. **Apps Script 비공개 `GmailApp` 쿼터 제한**:
-   - 유휴 상태에서 1분 트리거를 돌리면 하루 1,440회 호출로 비공개 쿼터에 걸릴 수 있습니다.
-   - 해결: 활성 작업이 없으면 `IDLE=15분`(하루 96회), 활성 작업 중에만 `ACTIVE=1분`으로 자동 전환(`syncAdaptiveTrigger_`, `syncAdaptiveWorkerTrigger_`).
-2. **Worker 1분 폴링 고착 버그 방지**:
-   - 과거 `[UR][REQ]` 스레드가 받은편지함에 남으면 Worker가 영구 `ACTIVE` 상태에 갇힙니다.
-   - 해결: `worker.gs`가 2시간 이상 경과한 오래된 `[UR][REQ]` 스레드를 자동 보관 처리(`STALE_REQ_HOURS: 2`).
-3. **카나리 재시도 Draft 삭제 충돌 방지**:
-   - 단순 `jobId:stage` 중복 키를 쓰면 카나리 게이트로 재요청된 개선 Draft가 중복으로 오인되어 삭제됩니다.
-   - 해결: `worker.gs`에 본문 선두 600자+길이 기반 FNV-1a 해시(`jobId:stage:hash`) 중복 판정 적용.
-4. **Google Drive 100-리비전 자동 정리 방어**:
-   - 동일 파일을 반복 덮어쓰면 100리비전 초과 시 이력이 정리됩니다.
-   - 해결: `master.gs`의 Diff-Gated Drive 쓰기로 내용이 실제로 바뀐 경우에만 저장.
-5. **소비자 Gmail 100통/일 & 200KB 본문 한도**:
-   - `PropertiesService` 일일 발송 카운터(`MAX_DAILY_SENDS: 92`, 추가 OAuth 스코프 없음) + `145KB` 초과 시 Drive 오프로딩.
-6. **Gemini 웹 `/scheduled` 모델 선택기 누락 함정**:
-   - `/scheduled`에서 직접 만든 예약 작업은 하위 모델로 고정될 수 있으므로, 반드시 `/app`의 `태스크` 탭에서 `4 Neon`을 선택한 상태로 생성해야 합니다.
+같은 Account A·B Gmail함과 Apps Script Web App을 공유하지만, Job ID 접두사로 트랙을 엄격히 분리합니다.
+
+- **`URL6-*` (Track 1 · PC Local Zero-Wait)**:
+  - `ur_solver.py`가 SMTP로 슬롯에 발송한 뒤, Account A 응답은 IMAP `Drafts`로 직접 회수하고 Account B 응답은 `worker.gs` Web App의 `action: "poll"`로 회수합니다.
+  - `master.gs`의 `collectAccountADraftResults_` / `collectAccountBInboxResults_` 및 `worker.gs`의 `pollWorkerDrafts()`는 `URL6-` 접두사를 **명시적으로 건너뛰어** 클라우드 릴레이가 로컬 작업을 가로채거나 불필요한 메일 발송 쿼터를 쓰지 못하게 막습니다.
+  - 모든 검증과 최종 합성이 끝나면 `ur_solver.py`가 `master.gs`의 `action: "publish_job"`만 1회 호출해 3초 안에 서식화된 Google Doc + Drive 아카이브를 생성합니다.
+- **`UR-*` (Track 2 · Cloud v7 Serverless PC-OFF)**:
+  - 모바일/웹 `[UR-PLAN*]` Draft 또는 `[UR-START|QUICK|ULTRA|RAW]` 메일이 들어오면 `master.gs`가 전 과정을 맡아 Wave 1 → Markov Reflection → (조건부 Wave 2) → Wave 3 → (조건부 Wave 3.5 QA)를 끝내고 Google Docs + `[UR 완료]` 메일을 보냅니다.
+
+---
+
+## 2. 12슬롯 15분 쿨다운 및 크로스 계정 Cold-Spill
+
+Gemini 예약 작업은 동일 슬롯 모니터에 짧은 간격으로 요청이 겹치면 쿨다운/무시 현상이 발생할 수 있습니다.
+
+- 각 계정은 `+ur`(S0), `+ur1`(S1) ... `+ur5`(S5)까지 **총 12개 격리 슬롯**을 가집니다.
+- `ur_solver.py`의 `SlotScheduler`와 `master.gs`의 `pickColdSlot_`는 각 `(account, slot)`의 마지막 사용 시각을 추적해 **`SLOT_COOLDOWN_MS` (15분)이 지난 차가운 슬롯만 우선 선택**합니다.
+- 선호 계정의 6개 슬롯이 모두 warm 상태이고 반대 계정에 cold 슬롯이 남아 있으면 자동으로 **Cold-Spill**을 수행해 대기를 없앱니다.
+
+---
+
+## 3. Markov Barrier Reflection & Straggler Quorum Grace
+
+- **Straggler Quorum Grace**: Wave 1에서 정족수(4슬롯 중 3개, 또는 6슬롯 중 4개)가 모이고 유예 시간(기본 3분)이 지나면 지각 워커를 기다리지 않고 즉시 다음 단계로 넘어갑니다. 뒤늦게 도착한 Wave 1 응답은 `quarantinedLate` 및 별도 Drive 파일로 격리되어 후속 Wave 상태를 오염시키지 않습니다.
+- **Markov Barrier Compaction**: Wave 1의 방대한 원문을 그대로 넘기지 않고, 코드 계층(`ur_verify.py` / `reflectWave1AndRoute_`)이 아래 5가지만 압축 산출합니다.
+  1. `ALREADY_VISITED_URLS`: 중복 크롤링 차단 목록
+  2. `uncovered_aspects`: 초기 요구사항 대비 아직 다뤄지지 않은 항목
+  3. `active_disputes`: 워커 간 모순·미해결 쟁점·사망 URL 경고
+  4. `lockedAxioms` / `killedGraveyard`: 확정 사실과 재등장 금지 기각안
+  5. `ThreadPoolExecutor` / `UrlFetchApp.fetchAll` 병렬 HTTP 404 사전 제거
+- Wave 1 커버리지가 90% 이상이고 분쟁·404가 0건이면 Wave 2를 자동 생략해 시간과 토큰을 아낍니다(`--ultra` 제외).
+
+---
+
+## 4. 8-Gate 품질 감사 + `0.95x` Anti-Shrink + Top Errata
+
+Wave 3 합성 보고서(`SYNTH_JUDGE`)는 최종 발송 전 코드 계층에서 8가지 게이트를 기계 검증받습니다.
+
+1. `min_chars`: 모드별 최소 분량 충족
+2. `mandatory_sections`: 권장 해법, 기각 이력, Zero-Shared-SPOF 플랜 B, 검증 근거 섹션 존재
+3. `actionable_steps`: `Step 1~N` / 번호 단계 존재
+4. `live_urls`: 최소 URL 수 및 HTTP 404/410 사망 URL `0`건 (Python 트랙은 PyPI/npm 버전 실존 검사 포함)
+5. `aspect_completeness`: 경계 정규식(`MV3 Service` 오인 방지, `1,000원` 쉼표 숫자 분할 방지)으로 추출한 사용자 요구사항 전수 반영
+6. `citation_grounding`: `QUOTE:"..."` 원문 발췌 / `[E#]` 근거 연결
+7. `killed_leak_guard`: `killedGraveyard` 항목이 1번(최종 권장 해법) 섹션에 몰래 부활하지 않았는지 감시(OS/DB 일반 키워드 stopword 필터 적용)
+8. `audit_receipt_and_errata`: `AUDIT_COUNTS` / `AUDIT_SUMMARY` 및 상단 `## 0. 핵심 정정 및 전제 주의사항 (Top Errata)` 존재
+
+8-Gate를 통과하지 못하면 **조건부 Wave 3.5 QA(`QA_PATCH_MERGE`)**만 추가 실행하며, QA 수정본이 Wave 3 원문의 `0.95배` 미만으로 축약되면(`applyAntiShrinkAndErrataMerge_`) 자동으로 Wave 3 원문에 QA의 `## 0.` Top Errata만 결합해 정보 손실을 차단합니다.
+
+---
+
+## 5. Gmail 오염 방어 & OAuth 최소 권한 원칙
+
+- **리다이렉트·추적 꼬리·자동 인용 제거**: `google.com/url?q=...` 해제, 이중/삼중 퍼센트 인코딩된 `&source=gmail&ust=...&sa=...` 꼬리 제거, 그리고 Gmail 답장 시 하단에 붙는 `On ... wrote:\n\n>` / `20..년 ..월 ..일 ... 작성:\n\n>` 부모 프롬프트 인용 블록을 절단합니다.
+- **최소 OAuth 스코프 유지**: `apps-script/master.gs`와 `worker.gs`는 `MailApp` 및 `Session.*`을 호출하지 않아 사용자 재동의(`승인 필요`) 팝업을 유발하지 않으며, 일일 발송량(92건 안전 상한)과 슬롯 쿨다운을 `PropertiesService`로 추적합니다.

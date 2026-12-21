@@ -1,33 +1,32 @@
 /**
- * Ultimate Gemini Solver v5 — Master Orchestrator (Account A · Pure-Google v5)
- * ----------------------------------------------------------------------------
- * Serverless 2-Account 11~13-Call Adaptive Breakthrough Engine ($0 External API)
- * powered solely by official Google features:
- *   Gmail + Gemini Web Scheduled Actions (4 Neon) + Google Apps Script + Drive/Docs + UrlFetchApp.
+ * Ultimate Gemini Solver v7 — Cloud Master Orchestrator (Account A · Pure-Google v7)
+ * -----------------------------------------------------------------------------------
+ * Serverless 2-Account Hyper-Parallel 3-Wave Breakthrough Engine ($0 External API)
+ * designed for PC-OFF Mobile / Web Gemini execution AND Web App bridge interop:
+ *   Gmail + Gemini Web Scheduled Actions (12x `4 Neon` slots) + Google Apps Script + Drive/Docs + UrlFetchApp.
  *
- * Pure-Google v5 Architecture (11 calls clean / 13 calls w/ conditional Discard-All Re-Evolution + First-Principles Guards):
- *   Wave 0 (A#1 — Ambiguity & Decomposition Router):
- *     • SPEC_ROUTER: Locks input into SPEC_CONTRACT (SOLUTION_FREE_GOAL vs REQUESTED_MEANS, [REAL_LIMIT|INHERITED_LIMIT|UNVERIFIED]) + <=3 ASSUMPTION_BRANCHES + MODE_S/MODE_P
- *   Wave 1 (A#2 || B#1 PARALLEL — NGT Blind Dual Scout):
- *     • BONE_SCOUT (Official specs/boundaries) || FLESH_SCOUT (GitHub issues/field failures)
- *   Wave 2 (A#3 || B#2 PARALLEL — Absence-First Killer vs Constrained Zero-Shared-SPOF Reframer):
- *     • ADVERSARIAL_KILLER || CONSTRAINED_REFRAMER (3-lock contract + SPOF-disjoint axes)
- *   Wave 3 (A#4 || B#3 PARALLEL — NGT Blind Breakthrough + Meta-Review Injection):
- *     • BREAK_FRONTAL || BREAK_LATERAL
- *   Wave 4 (A#5 || B#4 PARALLEL — Blind Cross-Audit, Dedicated Sniping):
- *     • CROSS_AUDIT_LATERAL (attacks B#3) || CROSS_AUDIT_FRONTAL (attacks A#4)
- *   Wave 4.5 (CONDITIONAL A#6 || B#5 PARALLEL — Discard-All Fresh-Context Re-Evolution):
- *     • Triggered automatically if either Wave 4 verdict != SURVIVED (NEEDS_PATCH / KILLED)
- *     • Discards noisy prior logs; feeds ONLY SPEC_CONTRACT + Raw Ledger + Wave 4 fatal traps
- *     • REEVOLVE_PRIMARY (patches all fatal traps) || REEVOLVE_PLANB_SPOF (Zero-Shared-SPOF Plan B)
- *   Wave 5 (A#6 or A#7 — Anonymized Clean Judge w/ Absence-First Veto + RACE Pairwise + Temporal Drift Check)
- *   Wave 6 (B#5 or B#6 — Independent 3-Tier Triage QA, NO Binary Deletion)
+ * Cloud v7 Architecture (Zero-Cost Pre-Scout -> 3 Waves -> Conditional Wave 3.5 QA):
+ *   Wave 0 (0s / $0 Code Engine):
+ *     • Pre-Scout (`UrlFetchApp` GitHub API / PyPI / npm / docs health)
+ *     • STORM Dynamic Persona Selection + Fixed Boundary Aspect Extraction
+ *   Wave 1 (4~6 Parallel Workers across 12 Cooldown-Aware `4 Neon` Slots):
+ *     • BONE_SPEC || FLESH_ISSUES || PLANB_SPOF || CONTRADICTION (+ SECURITY_POLICY || COST_LATENCY in 6-slot/ultra)
+ *     • 4-Layer Jina Orthogonality + Reject-First Evidence + Beast Mode on hard constraints
+ *     • Straggler Quorum Grace (proceeds 3m after quorum; late stragglers quarantined cleanly)
+ *   Markov Barrier Reflection (0s / $0 Code Compaction):
+ *     • `ALREADY_VISITED_URLS`, `uncovered_aspects`, `active_disputes`, `source_confidence_summary`,
+ *       parallel `UrlFetchApp.fetchAll` dead-404 quarantine, `LOCK/KILL/WALL` State Graph
+ *   Wave 2 (Conditional 2 Parallel Workers — skipped in `--quick` or >=90% zero-dispute W1):
+ *     • W2_PRIMARY_CRITIC || W2_PLANB_VERIFIER (Zero-Shared-SPOF proof + blind-spot closure)
+ *   Wave 3 (Clean Synthesis Judge + `0.95x` Anti-Shrink Base + `## 0.` Top Errata):
+ *     • `SYNTH_JUDGE` (or `DEEP_BREAK_FINAL` in RAW_A2A mode)
+ *   Wave 3.5 (Conditional Closed-Loop QA — triggered ONLY when 8-Gate < 8/8 or FAIL):
+ *     • `QA_PATCH_MERGE` -> Final 8-Gate + live `UrlFetchApp` link/pkg audit -> Rich Google Doc + Gmail
  *
- * Zero-Quota Code Intelligence & Safety Guards:
- *   - Flash-Lite Silent Downgrade Canary Gate (1x auto-retry on degraded drafts, 0% AI quota)
- *   - Diff-Gated Drive Writes (prevents 100-revision auto-purge)
- *   - Append-Only Raw Evidence Ledger (`00_evidence_ledger.json`) & Meta-Review (`00_meta_review.json`)
- *   - Safe Adaptive Polling (15-min idle -> 1-min active) + 145KB Drive offload + Daily 92-send safety cap
+ * Security & Isolation Guarantees:
+ *   - Strictly skips `URL6-` local PC jobs during Gmail polling (`publish_job` Web App only)
+ *   - Strictly allows only `CONFIG.MASTER_EMAIL` & `CONFIG.WORKER_B_EMAIL` senders
+ *   - GmailApp-only (zero extra OAuth scope changes)
  */
 
 const CONFIG = {
@@ -35,42 +34,43 @@ const CONFIG = {
   WORKER_B_EMAIL: 'account_b_worker@gmail.com',
   NOTIFY_EMAIL: '',
   MASTER_ALIAS_TAG: 'ur',
+  SLOT_COUNT: 6,
   DRIVE_ROOT_FOLDER: 'UltimateResearch',
 
   // Adaptive Trigger Cadence (minutes)
   IDLE_INTERVAL_MIN: 15,
   ACTIVE_INTERVAL_MIN: 1,
 
-  // Pure-Google v5 Budget (up to 7 calls/acct normal, 8 calls/acct w/ --max; ~25-40% 5h quota actual)
-  DEFAULT_MAX_CALLS_PER_ACCOUNT: 7,
-  EMERGENCY_MAX_CALLS_PER_ACCOUNT: 8,
-  ALLOW_EMERGENCY_EXTRA_CALL: false,
-
+  // 12-Slot 15-min Scheduled-Action Cooldown + Emergency Cap
+  SLOT_COOLDOWN_MS: 15 * 60 * 1000,
+  STRAGGLER_GRACE_MS: 3 * 60 * 1000,
+  DEFAULT_MAX_CALLS_PER_JOB: 10,
+  ULTRA_MAX_CALLS_PER_JOB: 12,
   EST_QUOTA_PCT_PER_CALL_A: 4.5,
   EST_QUOTA_PCT_PER_CALL_B: 3.5,
 
-  COOLDOWN_MS: 0,
-
   // Stage Timeouts & Self-Healing Auto-Nudge (minutes)
   AUTO_NUDGE_MIN: 10,
-  PARALLEL_PARTIAL_TIMEOUT_MIN: 18,
   STAGE_HARD_TIMEOUT_MIN: 24,
 
   // Quality Gate & Flash-Lite Canary Thresholds
   MIN_FINAL_CHARS: 5500,
+  MIN_QUICK_CHARS: 3200,
+  MIN_RAW_CHARS: 2200,
   MIN_FINAL_URLS: 6,
+  MIN_QUICK_URLS: 4,
   MIN_STAGE_BODY_CHARS: 200,
   ENABLE_CANARY_GATE: true,
-  CANARY_MIN_CHARS: 1800,
-  CANARY_MIN_QUOTES: 3,
-  CANARY_MIN_URLS: 3,
+  CANARY_MIN_CHARS: 1400,
+  CANARY_MIN_QUOTES: 2,
+  CANARY_MIN_URLS: 2,
 
-  HANDOFF_MAX_CHARS: 7500,
+  HANDOFF_MAX_CHARS: 7800,
   MAX_EMAIL_BODY_CHARS: 145000,
   MAX_DAILY_SENDS: 92,
 
   ENABLE_URL_HEALTH_CHECK: true,
-  MAX_URLS_TO_CHECK: 24,
+  MAX_URLS_TO_CHECK: 40,
 
   LABEL_PROCESSED: 'UR/Processed',
   RETENTION_DAYS: 30,
@@ -82,19 +82,31 @@ const MASTER_KEYS = {
   JOB_PREFIX: 'UR_JOB_',
   QUOTA_LOG: 'UR_QUOTA_LOG',
   TRIGGER_MODE: 'UR_MASTER_TRIGGER_MODE',
+  BRIDGE_SECRET: 'UR_BRIDGE_SECRET',
+  SLOT_TIMESTAMPS: 'UR_V7_SLOT_TIMESTAMPS',
 };
 
-const RES_RE = /^\[UR\]\[RES\]\[([A-Z0-9-]+)\]\[([A-Z0-9_-]+)\]\s*(.*)$/i;
-const PLAN_RE = /^\[UR-PLAN(?:-(MAX|RAW))?\]\s*(.*)$/i;
-const START_RE = /^\[UR-(START|MAX|RAW|RAW-MAX)\]\s*(.*)$/i;
+const RES_RE = /^\[UR(?:-(?:S\d+|L6-S\d+))?\]\[RES\]\[([A-Z0-9-]+)\]\[([A-Z0-9_-]+)\]\s*(.*)$/i;
+const PLAN_RE = /^\[UR-PLAN(?:-(QUICK|FAST|SUPER|MAX|ULTRA|RAW|RAW-QUICK|RAW-MAX|RAW-ULTRA))?\]\s*(.*)$/i;
+const START_RE = /^\[UR-(START|QUICK|FAST|SUPER|MAX|ULTRA|RAW|RAW-QUICK|RAW-MAX|RAW-ULTRA)\]\s*(.*)$/i;
 
 const PINNED_CONSTRAINTS_BLOCK = [
   '## PINNED_CONSTRAINTS (IMMUTABLE — DO NOT COMPRESS OR VIOLATE)',
   '- NO_SHELL_OR_PYTHON_EXEC: Never run bash/python/terminal commands.',
   '- GMAIL_DRAFT_ONLY_NEVER_SEND: Save output ONLY to Gmail Drafts with exact REPLY_SUBJECT.',
   '- SOFT_DEADLINE_CIRCUIT_BREAKER: Stop searching at 4 min elapsed OR 24 lookups and save Draft immediately.',
-  '- CANARY_MINIMUM: Intermediate waves MUST include >=2500 chars, >=5 unique https:// URLs, and >=5 verbatim 5+ word QUOTE:"..." entries.',
+  '- VERBATIM_EVIDENCE: Include exact URLs and verbatim 5+ word QUOTE:"..." entries from primary sources.',
+  '- ZERO_FABRICATION: Never invent metrics, URLs, API flags, prices, or CLI flags. Tag unverified claims [UNKNOWN].',
 ].join('\n');
+
+const KILLED_STOPWORDS = new Set([
+  'sqlite3', 'sqlite', 'python', 'nodejs', 'docker', 'linux', 'windows', 'macos',
+  'https', 'http', 'localhost', 'gmail', 'google', 'gemini', 'github', 'script',
+  'async', 'await', 'config', 'server', 'client', 'worker', 'master', 'lifespan',
+  'thinking_level', 'sqlite_busy_snapshot', 'sigterm', 'sigkill', 'timeout', 'status',
+  'system', 'method', 'service', 'default', 'option', 'enable', 'disable', 'Manual',
+  'manual', 'bridge', 'python3', 'apps', 'drive', 'docs', 'json', 'yaml', 'markdown',
+]);
 
 // ============================================================================
 // Main Adaptive Trigger Loop
@@ -159,8 +171,17 @@ function syncAdaptiveMasterTrigger_(hasActiveJobs) {
 }
 
 // ============================================================================
-// Step 1: Job Start Triggers (Chat Draft, Email, AGY/Claude Code CLI)
+// Mode Resolution & Step 1 Trigger Detection
 // ============================================================================
+
+function resolveRunProfile_(rawTag) {
+  const t = String(rawTag || '').toUpperCase().trim();
+  const rawA2A = t.indexOf('RAW') !== -1;
+  let mode = 'super';
+  if (t.indexOf('QUICK') !== -1 || t === 'FAST') mode = 'quick';
+  else if (t.indexOf('MAX') !== -1 || t.indexOf('ULTRA') !== -1) mode = 'ultra';
+  return { mode: mode, rawA2A: rawA2A, allowUltra: mode === 'ultra' };
+}
 
 function detectPlanDraftTriggers_(now) {
   const drafts = GmailApp.getDrafts() || [];
@@ -175,41 +196,44 @@ function detectPlanDraftTriggers_(now) {
     const hasEndMarker = rawBody.indexOf('===END_UR_PLAN===') !== -1;
     const hasProblemAndDirection =
       /##\s*(?:PROBLEM|문제)/i.test(rawBody) &&
-      (/##\s*(?:SCOUT|DIRECTIONS|SCOUT_A)/i.test(rawBody) || rawBody.length >= 250);
+      (/##\s*(?:SCOUT|DIRECTIONS|SCOUT_A)/i.test(rawBody) || rawBody.length >= 220);
 
     if (!hasEndMarker && !hasProblemAndDirection) {
       logM_('Skipping incomplete [UR-PLAN] draft "' + subject + '"');
       continue;
     }
 
-    const flag = (match[1] || '').toUpperCase();
-    const allowMax = flag === 'MAX';
-    const rawA2A = flag === 'RAW';
+    const prof = resolveRunProfile_(match[1] || '');
     const title = (match[2] || 'Untitled Research').trim();
     const cleaned = rawBody.replace(/===END_UR_PLAN===/g, '').trim();
     const parsed = parsePlanDocument_(cleaned, title);
 
-    const job = createAndLaunchJob_(
+    const job = createAndLaunchJobV7_(
       title,
       parsed.problemBrief,
       parsed.scoutFocus,
       parsed.trackAFocus,
       parsed.trackBFocus,
       'CHAT_PLAN_DRAFT',
-      allowMax,
-      rawA2A,
+      prof,
       '',
       now
     );
 
     draft.deleteDraft();
-    logM_('Launched Pure-Google v5 job ' + job.jobId + ' from [UR-PLAN] draft.');
+    logM_('Launched Cloud v7 job ' + job.jobId + ' (' + prof.mode + ', rawA2A=' + prof.rawA2A + ') from draft.');
   }
 }
 
 function detectEmailStartTriggers_(now) {
+  const subjects = [
+    '[UR-START]', '[UR-QUICK]', '[UR-FAST]', '[UR-SUPER]', '[UR-MAX]',
+    '[UR-ULTRA]', '[UR-RAW]', '[UR-RAW-QUICK]', '[UR-RAW-MAX]', '[UR-RAW-ULTRA]'
+  ];
   const query =
-    'in:inbox is:unread (subject:"[UR-START]" OR subject:"[UR-MAX]" OR subject:"[UR-RAW]" OR subject:"[UR-RAW-MAX]")';
+    'in:inbox is:unread (' +
+    subjects.map(function (s) { return 'subject:"' + s + '"'; }).join(' OR ') +
+    ')';
   const threads = GmailApp.search(query, 0, 10);
   if (!threads || threads.length === 0) return;
 
@@ -230,9 +254,7 @@ function detectEmailStartTriggers_(now) {
     const match = subject.match(START_RE);
     if (!match) continue;
 
-    const modeTag = match[1].toUpperCase();
-    const allowMax = modeTag === 'MAX' || modeTag === 'RAW-MAX';
-    const rawA2A = modeTag === 'RAW' || modeTag === 'RAW-MAX';
+    const prof = resolveRunProfile_(match[1]);
     const title = (match[2] || 'Untitled Problem').trim();
     const rawBody = sanitizeText_(getMsgPlain_(msg));
 
@@ -243,15 +265,14 @@ function detectEmailStartTriggers_(now) {
     const parsed = parsePlanDocument_(userBody, title);
     const sourceTag = clientReqId ? 'AGENT_CLI_START' : 'EMAIL_START';
 
-    const job = createAndLaunchJob_(
+    const job = createAndLaunchJobV7_(
       title,
       parsed.problemBrief,
       parsed.scoutFocus,
       parsed.trackAFocus,
       parsed.trackBFocus,
       sourceTag,
-      allowMax,
-      rawA2A,
+      prof,
       clientReqId,
       now
     );
@@ -259,32 +280,218 @@ function detectEmailStartTriggers_(now) {
     thread.markRead();
     if (processedLabel) thread.addLabel(processedLabel);
     thread.moveToArchive();
-    logM_('Launched Pure-Google v5 job ' + job.jobId + ' from ' + sourceTag + ' (' + sender + ', rawA2A=' + rawA2A + ').');
+    logM_('Launched Cloud v7 job ' + job.jobId + ' (' + prof.mode + ') from ' + sourceTag + ' (' + sender + ').');
   }
 }
 
-function makeParallelWave_(roleA, roleB) {
-  return {
-    roleA: roleA,
-    roleB: roleB,
-    dispatchedA: false,
-    dispatchedB: false,
-    receivedA: false,
-    receivedB: false,
-    nudgedA: false,
-    nudgedB: false,
-  };
+// ============================================================================
+// Wave 0 Zero-Cost Intelligence: Pre-Scout, Aspect Extractor, STORM Personas
+// ============================================================================
+
+function extractRequiredAspects_(problemText, title) {
+  const src = String(problemText || '') + '\n' + String(title || '');
+  const aspects = [];
+  const seen = new Set();
+
+  function addAspect(raw) {
+    const cleaned = String(raw || '')
+      .replace(/^[-*•\d.)\s]+/, '')
+      .replace(/[`*_#]/g, '')
+      .trim();
+    if (cleaned.length < 6) return;
+    const key = cleaned.toLowerCase().slice(0, 64);
+    if (!seen.has(key)) {
+      seen.add(key);
+      aspects.push(cleaned.slice(0, 140));
+    }
+  }
+
+  const lines = src.replace(/\r\n/g, '\n').split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line || /^#{1,4}\s/.test(line)) continue;
+    if (/^(?:\d+[.)]\s+|[-*•]\s+)/.test(line) || /[?？]$/.test(line)) {
+      addAspect(line);
+    } else if (/(?:비교|차이|한계|비용|보안|성능|아키텍처|장단점|마이그레이션|해결|전략)/.test(line) && line.length <= 160) {
+      addAspect(line);
+    }
+  }
+
+  // Fallback: split sentences with safe comma boundaries (avoid splitting "1,000원" -> "000원")
+  if (aspects.length === 0) {
+    const chunks = String(problemText || title || '')
+      .split(/(?<![0-9]),(?!\d)|[;\n.?!]+/)
+      .map(function (c) { return c.trim(); })
+      .filter(function (c) { return c.length >= 6; });
+    for (let i = 0; i < Math.min(4, chunks.length); i++) {
+      addAspect(chunks[i]);
+    }
+  }
+
+  return aspects.slice(0, 12);
 }
 
-function createAndLaunchJob_(
+function extractAspectKeywords_(aspectText) {
+  const words = String(aspectText || '').match(/[A-Za-z][A-Za-z0-9._-]{2,}|[가-힣]{2,}|(?<![A-Za-z0-9가-힣])\d{1,3}(?:,\d{3})*(?:\.\d+)?(?![A-Za-z0-9가-힣])/g) || [];
+  const res = [];
+  const seen = new Set();
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i].toLowerCase();
+    if (w.length < 2 || seen.has(w)) continue;
+    seen.add(w);
+    res.push(w);
+  }
+  return res.slice(0, 6);
+}
+
+function pickStormPersonas_(problemText, title) {
+  const txt = (String(title || '') + ' ' + String(problemText || '')).toLowerCase();
+  const personas = [
+    {
+      id: 'SYSTEMS_ARCH',
+      name: 'Systems & Protocol Architect',
+      lens: 'Official specs, hard platform limits, execution lifecycles, and minimum viable architecture.',
+    },
+    {
+      id: 'FAILURE_ARCHAEOLOGIST',
+      name: 'Production Failure Archaeologist',
+      lens: 'GitHub issues, race conditions, silent downgrades, edge-case bugs, and production failure postmortems.',
+    },
+  ];
+
+  if (/(security|auth|oauth|secret|token|policy|compliance|보안|약관|권한|개인정보|규제)/.test(txt)) {
+    personas.push({
+      id: 'SECURITY_POLICY',
+      name: 'Security & Platform Compliance Auditor',
+      lens: 'Privilege boundaries, ToS/policy cliff risks, token leaks, and safe blast-radius containment.',
+    });
+  } else if (/(cost|price|pricing|quota|billing|latency|throughput|speed|비용|단가|쿼터|속도|토큰)/.test(txt)) {
+    personas.push({
+      id: 'FINOPS_PERF',
+      name: 'FinOps & Latency Engineer',
+      lens: 'Exact unit pricing, free-tier quotas, p95 latency bottlenecks, and zero-cost kill tests.',
+    });
+  } else {
+    personas.push({
+      id: 'ALT_STRATEGIST',
+      name: 'Zero-Shared-SPOF Strategist',
+      lens: 'XY-problem deconstruction, orthogonal fallback designs sharing zero failure modes with primary.',
+    });
+  }
+
+  personas.push({
+    id: 'DEVEX_VERIFIER',
+    name: 'Reproducibility & Operations Reviewer',
+    lens: 'Exact CLI/config/code snippets, rollback paths, and falsifiable 5-minute verification checks.',
+  });
+
+  return personas;
+}
+
+function runPreScoutZeroCost_(text) {
+  const src = String(text || '');
+  const notes = [];
+  const urls = [];
+  const seen = new Set();
+
+  // Extract explicit URLs from brief
+  const urlMatches = src.match(/https?:\/\/[^\s)>\]"',;`]+/gi) || [];
+  for (let i = 0; i < urlMatches.length; i++) {
+    const u = urlMatches[i].replace(/[.,;:]+$/, '');
+    if (!seen.has(u) && !isPlaceholderUrl_(u)) {
+      seen.add(u);
+      urls.push(u);
+    }
+  }
+
+  // Extract owner/repo patterns
+  const repoMatches = src.match(/\b([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\b/g) || [];
+  const ghRepos = [];
+  for (let i = 0; i < Math.min(4, repoMatches.length); i++) {
+    const r = repoMatches[i];
+    if (r.indexOf('v7/') === -1 && r.indexOf('apps-script/') === -1 && !/^\d+\/\d+$/.test(r)) {
+      ghRepos.push(r);
+    }
+  }
+
+  const reqs = [];
+  const labels = [];
+
+  for (let i = 0; i < Math.min(4, urls.length); i++) {
+    reqs.push({
+      url: urls[i],
+      method: 'get',
+      muteHttpExceptions: true,
+      followRedirects: true,
+      headers: { 'User-Agent': 'URSolver-PreScout/7.0' },
+    });
+    labels.push({ type: 'url', target: urls[i] });
+  }
+
+  for (let i = 0; i < Math.min(2, ghRepos.length); i++) {
+    const apiUrl = 'https://api.github.com/repos/' + ghRepos[i];
+    reqs.push({
+      url: apiUrl,
+      method: 'get',
+      muteHttpExceptions: true,
+      headers: { 'User-Agent': 'URSolver-PreScout/7.0', Accept: 'application/vnd.github+json' },
+    });
+    labels.push({ type: 'github', target: ghRepos[i] });
+  }
+
+  if (reqs.length === 0 || typeof UrlFetchApp === 'undefined') {
+    return { checked: 0, lines: [], urls: [] };
+  }
+
+  try {
+    const resps = UrlFetchApp.fetchAll(reqs);
+    for (let i = 0; i < resps.length; i++) {
+      const code = resps[i].getResponseCode();
+      const meta = labels[i];
+      if (meta.type === 'url') {
+        notes.push('- [URL ' + code + '] ' + meta.target);
+      } else if (meta.type === 'github' && code === 200) {
+        try {
+          const data = JSON.parse(resps[i].getContentText());
+          notes.push('- [GitHub ' + meta.target + '] stars=' + (data.stargazers_count || 0) + ', archived=' + Boolean(data.archived));
+        } catch (parseErr) {
+          notes.push('- [GitHub ' + meta.target + '] HTTP ' + code);
+        }
+      }
+    }
+  } catch (e) {
+    notes.push('- Pre-scout partial error: ' + String(e).slice(0, 80));
+  }
+
+  return { checked: reqs.length, lines: notes, urls: urls };
+}
+
+// ============================================================================
+// Wave 1..3.5 Job Creation & 12-Slot Cooldown Dispatch
+// ============================================================================
+
+function getWave1RoleList_(mode) {
+  if (mode === 'ultra') {
+    return [
+      'W1_BONE_SPEC',
+      'W1_FLESH_ISSUES',
+      'W1_PLANB_SPOF',
+      'W1_CONTRADICTION',
+      'W1_SECURITY_POLICY',
+      'W1_COST_LATENCY',
+    ];
+  }
+  return ['W1_BONE_SPEC', 'W1_FLESH_ISSUES', 'W1_PLANB_SPOF', 'W1_CONTRADICTION'];
+}
+
+function createAndLaunchJobV7_(
   title,
   problemBrief,
   scoutFocus,
   trackAFocus,
   trackBFocus,
   source,
-  allowMax,
-  rawA2A,
+  prof,
   clientReqId,
   now
 ) {
@@ -293,65 +500,69 @@ function createAndLaunchJob_(
   const safeFolderName = jobId + '_' + sanitizeFilename_(title).slice(0, 48);
   const jobFolder = rootFolder.createFolder(safeFolderName);
 
-  const briefFile = jobFolder.createFile(
-    '00_input_brief.md',
-    '# Input Brief: ' +
-      title +
-      '\n\n- Job ID: `' + jobId + '`' +
-      '\n- Client Request ID: `' + (clientReqId || 'N/A') + '`' +
-      '\n- Trigger Source: `' + source + '`' +
-      '\n- Topology: `Pure-Google v5 (Wave 0 SPEC_ROUTER + 6-Wave + Conditional Wave 4.5 Discard-All Re-Evolution + Flash-Lite Canary)`' +
-      '\n- Output Mode: `' + (rawA2A ? 'RAW_A2A_V5' : 'HUMAN_PLAYBOOK_DOCS_V5') + '`' +
-      '\n- Emergency 8th Slot Allowed: `' + Boolean(allowMax || CONFIG.ALLOW_EMERGENCY_EXTRA_CALL) + '`' +
-      '\n- Created: `' + formatKst_(now) + '`' +
-      '\n\n## Problem & Criteria\n\n' + problemBrief +
-      '\n\n## Initial Scout Focus\n\n' + scoutFocus +
-      '\n\n## Track A Focus (Bone / Frontal)\n\n' + trackAFocus +
-      '\n\n## Track B Focus (Flesh / Lateral)\n\n' + trackBFocus + '\n',
-    MimeType.PLAIN_TEXT
-  );
+  const requiredAspects = extractRequiredAspects_(problemBrief, title);
+  const personas = pickStormPersonas_(problemBrief, title);
+  const preScout = runPreScoutZeroCost_(problemBrief);
 
-  const urlMemFile = jobFolder.createFile(
-    '00_a2a_url_memory.json',
-    JSON.stringify({ visited: [], blocked: [] }, null, 2),
-    MimeType.PLAIN_TEXT
-  );
+  const briefContent =
+    '# Cloud v7 Input Brief: ' + title +
+    '\n\n- Job ID: `' + jobId + '`' +
+    '\n- Client Request ID: `' + (clientReqId || 'N/A') + '`' +
+    '\n- Trigger Source: `' + source + '`' +
+    '\n- Mode: `' + prof.mode.toUpperCase() + '` | RAW_A2A: `' + Boolean(prof.rawA2A) + '`' +
+    '\n- Architecture: `Cloud v7 (Pre-Scout + Wave 1 Hyper-Parallel -> Markov Barrier -> Conditional Wave 2 Duel -> Wave 3 Synth -> Conditional Wave 3.5 QA)`' +
+    '\n- Created: `' + formatKst_(now) + '`' +
+    '\n\n## Required Aspects (8-Gate Tracked)\n' +
+    requiredAspects.map(function (a, idx) { return (idx + 1) + '. ' + a; }).join('\n') +
+    '\n\n## STORM Personas\n' +
+    personas.map(function (p) { return '- `' + p.id + '` (' + p.name + '): ' + p.lens; }).join('\n') +
+    (preScout.lines.length ? '\n\n## Wave 0 Zero-Cost Pre-Scout\n' + preScout.lines.join('\n') : '') +
+    '\n\n## Problem & Criteria\n\n' + problemBrief +
+    '\n\n## Scout & Focus\n\n' + scoutFocus + '\n\n- Track A: ' + trackAFocus + '\n- Track B: ' + trackBFocus + '\n';
 
-  const stateGraphFile = jobFolder.createFile(
-    '00_state_graph.json',
-    JSON.stringify({ lockedAxioms: [], killedGraveyard: [], activeWalls: [] }, null, 2),
-    MimeType.PLAIN_TEXT
-  );
+  const briefFile = jobFolder.createFile('00_input_brief.md', briefContent, MimeType.PLAIN_TEXT);
+  const urlMemFile = jobFolder.createFile('00_a2a_url_memory.json', JSON.stringify({ visited: preScout.urls || [], blocked: [] }, null, 2), MimeType.PLAIN_TEXT);
+  const stateGraphFile = jobFolder.createFile('00_state_graph.json', JSON.stringify({ lockedAxioms: [], killedGraveyard: [], activeWalls: [] }, null, 2), MimeType.PLAIN_TEXT);
+  const ledgerFile = jobFolder.createFile('00_evidence_ledger.json', JSON.stringify({ entries: [], unknownUnknowns: [] }, null, 2), MimeType.PLAIN_TEXT);
+  const reflectionFile = jobFolder.createFile('00_markov_reflection.json', JSON.stringify({ uncovered_aspects: [], active_disputes: [], source_confidence_summary: '' }, null, 2), MimeType.PLAIN_TEXT);
 
-  const ledgerFile = jobFolder.createFile(
-    '00_evidence_ledger.json',
-    JSON.stringify({ entries: [], unknownUnknowns: [] }, null, 2),
-    MimeType.PLAIN_TEXT
-  );
-
-  const metaReviewFile = jobFolder.createFile(
-    '00_meta_review.json',
-    JSON.stringify({ rules: [] }, null, 2),
-    MimeType.PLAIN_TEXT
-  );
+  const w1Roles = getWave1RoleList_(prof.mode);
+  const w1Status = {};
+  for (let i = 0; i < w1Roles.length; i++) {
+    w1Status[w1Roles[i]] = { dispatched: false, received: false, fileId: '', acct: '', slot: -1 };
+  }
 
   const job = {
-    version: 'v5-pure-google',
+    version: 'v7-cloud-3wave',
     jobId: jobId,
     clientReqId: clientReqId || '',
     title: title,
     source: source,
-    rawA2A: Boolean(rawA2A),
-    allowEmergencyExtra: Boolean(allowMax || CONFIG.ALLOW_EMERGENCY_EXTRA_CALL),
-    state: 'WAVE0_SPEC_RUNNING',
-    branch: 'PURE_GOOGLE_V5',
-    executionMode: 'MODE_P', // updated by Wave 0 SPEC_ROUTER ('MODE_S' | 'MODE_P')
-    verdictFrontal: '',
-    verdictLateral: '',
-    reevolveTriggered: false,
-    qaVerdict: '',
+    mode: prof.mode,
+    rawA2A: Boolean(prof.rawA2A),
+    allowUltra: Boolean(prof.allowUltra),
+    state: 'WAVE1_DISCOVERY',
+    branch: 'CLOUD_V7_' + prof.mode.toUpperCase(),
+    requiredAspects: requiredAspects,
+    personas: personas,
+    preScoutLines: preScout.lines,
+    w1Roles: w1Roles,
+    w1Status: w1Status,
+    w1QuorumTarget: w1Roles.length >= 6 ? 4 : 3,
+    w1QuorumReachedAt: 0,
+    w2Roles: ['W2_PRIMARY_CRITIC', 'W2_PLANB_VERIFIER'],
+    w2Status: {
+      W2_PRIMARY_CRITIC: { dispatched: false, received: false, fileId: '' },
+      W2_PLANB_VERIFIER: { dispatched: false, received: false, fileId: '' },
+    },
+    w2Skipped: false,
+    w3Dispatched: false,
+    w3Received: false,
+    w35Dispatched: false,
+    w35Received: false,
     canaryRetried: {},
     canaryAlertsCount: 0,
+    quarantinedLate: [],
     folderId: jobFolder.getId(),
     folderUrl: jobFolder.getUrl(),
     files: {
@@ -359,34 +570,36 @@ function createAndLaunchJob_(
       urlMemory: urlMemFile.getId(),
       stateGraph: stateGraphFile.getId(),
       evidenceLedger: ledgerFile.getId(),
-      metaReview: metaReviewFile.getId(),
+      reflection: reflectionFile.getId(),
+      w3Judge: '',
+      w35Qa: '',
     },
-    waves: {
-      w1: makeParallelWave_('BONE_SCOUT', 'FLESH_SCOUT'),
-      w2: makeParallelWave_('ADVERSARIAL_KILLER', 'CONSTRAINED_REFRAMER'),
-      w3: makeParallelWave_('BREAK_FRONTAL', 'BREAK_LATERAL'),
-      w4: makeParallelWave_('CROSS_AUDIT_LATERAL', 'CROSS_AUDIT_FRONTAL'),
-      w45: makeParallelWave_('REEVOLVE_PRIMARY', 'REEVOLVE_PLANB_SPOF'),
-    },
+    slotIdxA: 0,
+    slotIdxB: 0,
     callsA: 0,
     callsB: 0,
     createdAt: now,
     stageStartedAt: now,
-    lastSentA: 0,
-    lastSentB: 0,
     lastFinishedA: 0,
     lastFinishedB: 0,
     nudgeSentStage: '',
-    qualityRetryCount: 0,
     qualityReport: null,
     urlAudit: null,
     warnings: [],
-    timeline: ['[' + formatKst_(now) + '] Job started (' + source + ', Pure-Google v5, rawA2A=' + Boolean(rawA2A) + ')'],
+    timeline: ['[' + formatKst_(now) + '] Cloud v7 Job started (mode=' + prof.mode + ', rawA2A=' + Boolean(prof.rawA2A) + ')'],
     completedAt: 0,
   };
 
-  // Wave 0: Dispatch SPEC_ROUTER to Account A (A#1) to lock SPEC_CONTRACT & MODE_S/MODE_P
-  dispatchStageEmail_(job, 'A', 'SPEC_ROUTER', buildWave0SpecRouterPayload_(job, problemBrief, trackAFocus, trackBFocus), now);
+  // Wave 1: Dispatch all Wave 1 roles concurrently across cold slots (A/B alternating)
+  for (let i = 0; i < w1Roles.length; i++) {
+    const role = w1Roles[i];
+    const preferredAcct = i % 2 === 0 ? 'A' : 'B';
+    const payload = buildWave1RolePayload_(job, role, i);
+    const sentInfo = dispatchStageEmailV7_(job, preferredAcct, role, payload, now, { isNudge: false });
+    job.w1Status[role].dispatched = true;
+    job.w1Status[role].acct = sentInfo.acct;
+    job.w1Status[role].slot = sentInfo.slot;
+  }
 
   saveJob_(job);
   registerJobId_(jobId);
@@ -407,6 +620,8 @@ function collectAccountADraftResults_(now) {
     if (!match) continue;
 
     const jobId = match[1].toUpperCase();
+    if (jobId.indexOf('URL6-') === 0) continue; // Local PC v7 engine handles URL6- directly
+
     const stage = match[2].toUpperCase();
     const body = sanitizeText_(getMsgPlain_(msg));
 
@@ -415,7 +630,7 @@ function collectAccountADraftResults_(now) {
       continue;
     }
 
-    if (ingestStageResult_(jobId, stage, 'A', body, now)) {
+    if (ingestStageResultV7_(jobId, stage, 'A', body, now)) {
       draft.deleteDraft();
       archiveMasterRequestThread_(jobId, stage);
     }
@@ -423,8 +638,8 @@ function collectAccountADraftResults_(now) {
 }
 
 function collectAccountBInboxResults_(now) {
-  const query = 'in:inbox is:unread subject:"[UR][RES]"';
-  const threads = GmailApp.search(query, 0, 20);
+  const query = 'in:inbox is:unread (subject:"[UR][RES]" OR subject:"[UR-S")';
+  const threads = GmailApp.search(query, 0, 25);
   if (!threads || threads.length === 0) return;
 
   const processedLabel = getOrCreateLabel_(CONFIG.LABEL_PROCESSED);
@@ -445,6 +660,8 @@ function collectAccountBInboxResults_(now) {
     if (!match) continue;
 
     const jobId = match[1].toUpperCase();
+    if (jobId.indexOf('URL6-') === 0) continue; // Local PC v7 engine handles URL6- directly
+
     const stage = match[2].toUpperCase();
     const body = sanitizeText_(getMsgPlain_(msg));
 
@@ -453,7 +670,7 @@ function collectAccountBInboxResults_(now) {
       continue;
     }
 
-    if (ingestStageResult_(jobId, stage, 'B', body, now)) {
+    if (ingestStageResultV7_(jobId, stage, 'B', body, now)) {
       thread.markRead();
       if (processedLabel) thread.addLabel(processedLabel);
       thread.moveToArchive();
@@ -464,23 +681,23 @@ function collectAccountBInboxResults_(now) {
 function pushTimeline_(job, entry) {
   job.timeline = job.timeline || [];
   job.timeline.push(entry);
-  if (job.timeline.length > 55) job.timeline = job.timeline.slice(-55);
+  if (job.timeline.length > 60) job.timeline = job.timeline.slice(-60);
 }
 
 function pushWarning_(job, entry) {
   job.warnings = job.warnings || [];
   job.warnings.push(entry);
-  if (job.warnings.length > 20) job.warnings = job.warnings.slice(-20);
+  if (job.warnings.length > 25) job.warnings = job.warnings.slice(-25);
 }
 
-/**
- * Flash-Lite Silent Downgrade Canary Gate (0% AI quota)
- * Checks length, unique 5+ word QUOTE:"...", and unique https:// URLs on intermediate A2A waves.
- */
-function validateDraftCanaryV5_(stage, text) {
+// ============================================================================
+// Flash-Lite Canary Gate + Ingest + Late-Arrival Quarantine
+// ============================================================================
+
+function validateDraftCanaryV7_(stage, text) {
   if (!CONFIG.ENABLE_CANARY_GATE) return { ok: true };
-  const skipStages = { SPEC_ROUTER: 1, CLEAN_JUDGE: 1, JUDGE: 1, JUDGE_REWRITE: 1, TRIAGE_QA: 1, DEEP_BREAK_FINAL: 1 };
-  if (skipStages[stage]) return { ok: true };
+  const skip = { SYNTH_JUDGE: 1, DEEP_BREAK_FINAL: 1, QA_PATCH_MERGE: 1 };
+  if (skip[stage]) return { ok: true };
 
   const body = String(text || '');
   if (body.length < CONFIG.CANARY_MIN_CHARS) {
@@ -497,15 +714,16 @@ function validateDraftCanaryV5_(stage, text) {
     return { ok: false, reason: 'VERBATIM_5WORD_QUOTES_LOW (' + validQuotes.size + '<' + CONFIG.CANARY_MIN_QUOTES + ')' };
   }
 
-  const urls = new Set((body.match(/https:\/\/[^\s|)>\]"',;`]+/gi) || []).map(function (u) { return u.replace(/[.,;:]+$/, ''); }));
+  const urls = new Set(
+    (body.match(/https:\/\/[^\s|)>\]"',;`]+/gi) || []).map(function (u) { return u.replace(/[.,;:]+$/, ''); })
+  );
   if (urls.size < CONFIG.CANARY_MIN_URLS) {
     return { ok: false, reason: 'UNIQUE_URLS_LOW (' + urls.size + '<' + CONFIG.CANARY_MIN_URLS + ')' };
   }
-
   return { ok: true };
 }
 
-function ingestStageResult_(jobId, stage, account, body, now) {
+function ingestStageResultV7_(jobId, stage, account, body, now) {
   const job = loadJob_(jobId);
   if (!job) {
     logM_('Received result for unknown job ' + jobId + ':' + stage);
@@ -518,432 +736,830 @@ function ingestStageResult_(jobId, stage, account, body, now) {
   if (account === 'A') job.lastFinishedA = now;
   if (account === 'B') job.lastFinishedB = now;
 
-  // Flash-Lite Silent Downgrade Canary Gate (1x auto-retry per stage, never deadlocks!)
-  const canary = validateDraftCanaryV5_(stage, body);
+  // Canary gate on Wave 1 / Wave 2 intermediate drafts (1x retry max)
+  const canary = validateDraftCanaryV7_(stage, body);
   if (!canary.ok) {
     job.canaryAlertsCount = (job.canaryAlertsCount || 0) + 1;
     job.canaryRetried = job.canaryRetried || {};
     if (!job.canaryRetried[stage]) {
       job.canaryRetried[stage] = true;
-      pushWarning_(job, '[CANARY_RETRY] ' + stage + ' 무음 강등/부실 의심(' + canary.reason + ') -> 1회 자동 재요청');
-      pushTimeline_(job, '[' + formatKst_(now) + '] CANARY REJECT ' + stage + ' (' + canary.reason + ') -> auto-retrying');
-      reDispatchCanaryStage_(job, account, stage, canary.reason, now);
+      pushWarning_(job, '[CANARY_RETRY] ' + stage + ' 품질 미달(' + canary.reason + ') -> 1회 자동 재요청');
+      pushTimeline_(job, '[' + formatKst_(now) + '] CANARY REJECT ' + stage + ' -> retrying');
+      reDispatchCanaryStageV7_(job, account, stage, canary.reason, now);
       saveJob_(job);
-      return true; // consume degraded draft so it is deleted/archived cleanly
-    } else {
-      pushWarning_(job, '[CANARY_PASS_2ND] ' + stage + ' 재시도 후에도 미달(' + canary.reason + ') -> 교착 방지로 통과');
+      return true;
     }
-  }
-
-  // Code-managed zero-quota memory updates (Diff-Gated Drive writes)
-  if (stage !== 'CLEAN_JUDGE' && stage !== 'JUDGE' && stage !== 'JUDGE_REWRITE' && stage !== 'TRIAGE_QA') {
-    updateA2AUrlMemory_(job, body);
-    updateStateGraph_(job, body);
-    updateEvidenceLedger_(job, body, stage);
-    updateMetaReview_(job, body, stage);
+    pushWarning_(job, '[CANARY_PASS_2ND] ' + stage + ' 재시도 후 미달(' + canary.reason + ') -> 교착 방지로 통과');
   }
 
   const folder = DriveApp.getFolderById(job.folderId);
 
-  // --- Wave 0: SPEC_ROUTER (A#1) -> Locks SPEC_CONTRACT + MODE_S/MODE_P -> Wave 1 ---
-  if (stage === 'SPEC_ROUTER' && job.state === 'WAVE0_SPEC_RUNNING') {
-    job.files.specContract = saveTextFile_(folder, '00_spec_contract.md', body);
-    job.executionMode = parseExecutionMode_(body);
-    job.branch = 'PURE_GOOGLE_V5_' + job.executionMode;
-    pushTimeline_(job, '[' + formatKst_(now) + '] Wave 0 SPEC_ROUTER arrived -> mode=' + job.executionMode + ' (' + body.length + ' chars)');
-    job.state = 'WAVE1_PARALLEL_ACTIVE';
-    job.stageStartedAt = now;
-    job.nudgeSentStage = '';
+  // Late-arrival quarantine if Wave 1 already moved on!
+  if (stage.indexOf('W1_') === 0 && job.state !== 'WAVE1_DISCOVERY') {
+    job.quarantinedLate = job.quarantinedLate || [];
+    job.quarantinedLate.push(stage);
+    saveTextFile_(folder, 'late_quarantine_' + stage.toLowerCase() + '.md', body);
+    pushTimeline_(job, '[' + formatKst_(now) + '] Quarantined late Wave 1 straggler ' + stage + ' (state=' + job.state + ')');
     saveJob_(job);
     return true;
   }
 
-  // --- Wave 1: BONE_SCOUT || FLESH_SCOUT ---
-  if (job.state === 'WAVE1_PARALLEL_ACTIVE') {
-    return ingestParallelSlot_(job, folder, 'w1', stage, body, now, {
-      fileA: '01a_wave1_bone_scout_a.md',
-      keyA: 'w1Bone',
-      fileB: '01b_wave1_flesh_scout_b.md',
-      keyB: 'w1Flesh',
-      nextState: 'WAVE2_PARALLEL_ACTIVE',
-    });
+  // Update code-managed memory for Wave 1 & Wave 2 results
+  if (stage.indexOf('W1_') === 0 || stage.indexOf('W2_') === 0) {
+    updateA2AUrlMemory_(job, body);
+    updateStateGraph_(job, body);
+    updateEvidenceLedger_(job, body, stage);
   }
 
-  // --- Wave 2: ADVERSARIAL_KILLER || CONSTRAINED_REFRAMER ---
-  if (job.state === 'WAVE2_PARALLEL_ACTIVE') {
-    return ingestParallelSlot_(job, folder, 'w2', stage, body, now, {
-      fileA: '02a_wave2_killer_a.md',
-      keyA: 'w2Killer',
-      fileB: '02b_wave2_reframer_b.md',
-      keyB: 'w2Reframer',
-      nextState: 'WAVE3_PARALLEL_ACTIVE',
-    });
-  }
-
-  // --- Wave 3: BREAK_FRONTAL || BREAK_LATERAL ---
-  if (job.state === 'WAVE3_PARALLEL_ACTIVE') {
-    return ingestParallelSlot_(job, folder, 'w3', stage, body, now, {
-      fileA: '03a_wave3_break_frontal_a.md',
-      keyA: 'w3Frontal',
-      fileB: '03b_wave3_break_lateral_b.md',
-      keyB: 'w3Lateral',
-      nextState: 'WAVE4_PARALLEL_ACTIVE',
-    });
-  }
-
-  // --- Wave 4: CROSS_AUDIT_LATERAL (A) || CROSS_AUDIT_FRONTAL (B) -> Conditional Wave 4.5 Gate! ---
-  if (job.state === 'WAVE4_PARALLEL_ACTIVE') {
-    if (stage === 'CROSS_AUDIT_LATERAL') job.verdictLateral = parseTargetVerdict_(body);
-    if (stage === 'CROSS_AUDIT_FRONTAL') job.verdictFrontal = parseTargetVerdict_(body);
-
-    const w4 = job.waves.w4;
-    let ingested = false;
-    if (stage === w4.roleA && !w4.receivedA) {
-      job.files.w4AuditLateral = saveTextFile_(folder, '04a_wave4_audit_lateral_a.md', body);
-      w4.receivedA = true;
-      pushTimeline_(job, '[' + formatKst_(now) + '] W4-A CROSS_AUDIT_LATERAL arrived -> verdict=' + job.verdictLateral);
-      ingested = true;
-    } else if (stage === w4.roleB && !w4.receivedB) {
-      job.files.w4AuditFrontal = saveTextFile_(folder, '04b_wave4_audit_frontal_b.md', body);
-      w4.receivedB = true;
-      pushTimeline_(job, '[' + formatKst_(now) + '] W4-B CROSS_AUDIT_FRONTAL arrived -> verdict=' + job.verdictFrontal);
-      ingested = true;
+  // Wave 1 ingestion
+  if (job.state === 'WAVE1_DISCOVERY' && job.w1Status && job.w1Status[stage]) {
+    const fid = saveTextFile_(folder, 'w1_' + stage.toLowerCase() + '.md', body);
+    job.w1Status[stage].received = true;
+    job.w1Status[stage].fileId = fid;
+    const gotCount = countReceived_(job.w1Status);
+    if (!job.w1QuorumReachedAt && gotCount >= (job.w1QuorumTarget || 3)) {
+      job.w1QuorumReachedAt = now;
     }
+    pushTimeline_(job, '[' + formatKst_(now) + '] Wave 1 ' + stage + ' arrived (' + gotCount + '/' + job.w1Roles.length + ', ' + body.length + ' chars)');
+    saveJob_(job);
+    return true;
+  }
 
-    if (ingested) {
-      if (w4.receivedA && w4.receivedB) {
-        routeAfterWave4_(job, now);
-      }
+  // Wave 2 ingestion
+  if (job.state === 'WAVE2_DUEL_AND_VERIFY' && job.w2Status && job.w2Status[stage]) {
+    const fid = saveTextFile_(folder, 'w2_' + stage.toLowerCase() + '.md', body);
+    job.w2Status[stage].received = true;
+    job.w2Status[stage].fileId = fid;
+    const gotCount = countReceived_(job.w2Status);
+    pushTimeline_(job, '[' + formatKst_(now) + '] Wave 2 ' + stage + ' arrived (' + gotCount + '/2, ' + body.length + ' chars)');
+    saveJob_(job);
+    return true;
+  }
+
+  // Wave 3 synthesis ingestion
+  if (job.state === 'WAVE3_JUDGE' && (stage === 'SYNTH_JUDGE' || stage === 'DEEP_BREAK_FINAL')) {
+    job.w3Received = true;
+    job.files.w3Judge = saveTextFile_(folder, 'w3_synth_judge.md', body);
+    pushTimeline_(job, '[' + formatKst_(now) + '] Wave 3 ' + stage + ' arrived (' + body.length + ' chars)');
+
+    if (job.rawA2A) {
+      finalizeRawA2AJobV7_(job, body, now);
       saveJob_(job);
       return true;
     }
-    return false;
-  }
-
-  // --- Wave 4.5 (Conditional): REEVOLVE_PRIMARY (A) || REEVOLVE_PLANB_SPOF (B) ---
-  if (job.state === 'WAVE45_REEVOLVE_ACTIVE') {
-    return ingestParallelSlot_(job, folder, 'w45', stage, body, now, {
-      fileA: '045a_wave45_reevolve_primary_a.md',
-      keyA: 'w45Primary',
-      fileB: '045b_wave45_reevolve_planb_spof_b.md',
-      keyB: 'w45PlanB',
-      nextState: 'WAVE5_JUDGE_WAIT',
-    });
-  }
-
-  // --- Wave 5: RAW_A2A DEEP_BREAK_FINAL ---
-  if (stage === 'DEEP_BREAK_FINAL' && job.state === 'WAVE5_JUDGE_RUNNING') {
-    job.files.finalDraft = saveTextFile_(folder, '05_wave5_deep_break_final_a.md', body);
-    pushTimeline_(job, '[' + formatKst_(now) + '] Wave 5 DEEP_BREAK_FINAL (RAW_A2A) arrived (' + body.length + ' chars)');
-    finalizeRawA2AJob_(job, body, now);
-    saveJob_(job);
-    return true;
-  }
-
-  // --- Wave 5: CLEAN_JUDGE or Emergency JUDGE_REWRITE ---
-  if (
-    (stage === 'CLEAN_JUDGE' || stage === 'JUDGE' || stage === 'JUDGE_REWRITE') &&
-    (job.state === 'WAVE5_JUDGE_RUNNING' || job.state === 'QUALITY_RETRY_RUNNING')
-  ) {
-    const fname = stage === 'JUDGE_REWRITE' ? '05_wave5_clean_judge_v2_rewrite.md' : '05_wave5_clean_judge_v1.md';
-    job.files.finalDraft = saveTextFile_(folder, fname, body);
 
     const urlAudit = CONFIG.ENABLE_URL_HEALTH_CHECK ? verifyUrlsHttp_(body) : null;
     job.urlAudit = urlAudit;
+    const gate = evaluateEightGateAudit_(job, body, urlAudit, { isWave35: false });
+    job.qualityReport = gate;
 
-    const qResult = evaluateQualityGate_(body, urlAudit);
-    job.qualityReport = qResult;
-    pushTimeline_(
-      job,
-      '[' + formatKst_(now) + '] Wave 5 ' + stage + ' arrived -> QualityGate ' +
-        (qResult.passed ? 'PASS' : 'FAIL') + ' (' + qResult.score + '/' + qResult.maxScore + ')' +
-        (urlAudit ? ' | URLs ok=' + urlAudit.ok + ' restricted=' + urlAudit.restricted + ' dead404=' + urlAudit.dead.length : '')
-    );
-
-    if (!qResult.passed && job.qualityRetryCount < 1 && job.allowEmergencyExtra) {
-      const retryAcct = pickQualityRetryAccount_(job);
-      if (retryAcct) {
-        job.qualityRetryCount += 1;
-        job.retryTargetAccount = retryAcct;
-        pushWarning_(job, '품질 게이트 미달(' + qResult.failedReasons.join(', ') + ') -> Account ' + retryAcct + ' 비상 재작성 1회');
-        job.state = 'QUALITY_RETRY_WAIT';
-        job.stageStartedAt = now;
-        saveJob_(job);
-        return true;
-      }
-    }
-
-    job.state = 'WAVE6_QA_WAIT';
-    job.stageStartedAt = now;
-    saveJob_(job);
-    return true;
-  }
-
-  // --- Wave 6: Independent 3-Tier TRIAGE_QA ---
-  if (stage === 'TRIAGE_QA' && job.state === 'WAVE6_QA_RUNNING') {
-    job.files.triageQa = saveTextFile_(folder, '06_wave6_triage_qa_b.md', body);
-    job.qaVerdict = parseQaVerdict_(body);
-    pushTimeline_(job, '[' + formatKst_(now) + '] Wave 6 TRIAGE_QA arrived -> verdict=' + job.qaVerdict);
-    const judgeBody = readDriveFile_(job.files.finalDraft);
-    finalizeHumanJob_(job, judgeBody, body, now);
-    saveJob_(job);
-    return true;
-  }
-
-  logM_('Unexpected stage ' + stage + ' while job ' + jobId + ' is in state ' + job.state);
-  return false;
-}
-
-function routeAfterWave4_(job, now) {
-  const needReevolve = job.verdictFrontal !== 'SURVIVED' || job.verdictLateral !== 'SURVIVED';
-  if (needReevolve) {
-    job.reevolveTriggered = true;
-    job.state = 'WAVE45_REEVOLVE_ACTIVE';
-    pushTimeline_(
-      job,
-      '[' + formatKst_(now) + '] Wave 4 Gate -> TRIGGERING Wave 4.5 Discard-All Re-Evolution (Frontal=' +
-        (job.verdictFrontal || 'UNKNOWN') + ', Lateral=' + (job.verdictLateral || 'UNKNOWN') + ')'
-    );
-  } else {
-    job.reevolveTriggered = false;
-    job.state = 'WAVE5_JUDGE_WAIT';
-    pushTimeline_(job, '[' + formatKst_(now) + '] Wave 4 Gate -> Both SURVIVED! Skipping Wave 4.5 -> Wave 5 Clean Judge');
-  }
-  job.stageStartedAt = now;
-  job.nudgeSentStage = '';
-}
-
-function ingestParallelSlot_(job, folder, waveKey, stage, body, now, spec) {
-  const w = job.waves[waveKey];
-  if (stage === w.roleA && !w.receivedA) {
-    job.files[spec.keyA] = saveTextFile_(folder, spec.fileA, body);
-    w.receivedA = true;
-    pushTimeline_(job, '[' + formatKst_(now) + '] ' + waveKey.toUpperCase() + '-A ' + stage + ' arrived (' + body.length + ' chars)');
-    if (w.receivedA && w.receivedB) {
-      job.state = spec.nextState;
+    if (gate.passed && gate.score >= 8) {
+      finalizeHumanJobV7_(job, body, '', now);
+    } else {
+      job.state = 'WAVE35_CLOSED_LOOP_QA';
       job.stageStartedAt = now;
       job.nudgeSentStage = '';
+      pushWarning_(job, '[WAVE3.5_TRIGGER] 8-Gate 점수 ' + gate.score + '/8 (' + gate.failedReasons.join('; ') + ') -> Closed-Loop QA 패치 실행');
+      const qaPayload = buildWave35QaPayload_(job, body, gate, urlAudit);
+      dispatchStageEmailV7_(job, 'B', 'QA_PATCH_MERGE', qaPayload, now, { isNudge: false });
+      job.w35Dispatched = true;
     }
     saveJob_(job);
     return true;
   }
-  if (stage === w.roleB && !w.receivedB) {
-    job.files[spec.keyB] = saveTextFile_(folder, spec.fileB, body);
-    w.receivedB = true;
-    pushTimeline_(job, '[' + formatKst_(now) + '] ' + waveKey.toUpperCase() + '-B ' + stage + ' arrived (' + body.length + ' chars)');
-    if (w.receivedA && w.receivedB) {
-      job.state = spec.nextState;
-      job.stageStartedAt = now;
-      job.nudgeSentStage = '';
-    }
+
+  // Wave 3.5 closed-loop QA ingestion
+  if (job.state === 'WAVE35_CLOSED_LOOP_QA' && stage === 'QA_PATCH_MERGE') {
+    job.w35Received = true;
+    job.files.w35Qa = saveTextFile_(folder, 'w35_qa_patch.md', body);
+    const w3Body = readDriveFile_(job.files.w3Judge);
+    const mergedBody = applyAntiShrinkAndErrataMerge_(w3Body, body);
+    const urlAudit = CONFIG.ENABLE_URL_HEALTH_CHECK ? verifyUrlsHttp_(mergedBody) : null;
+    job.urlAudit = urlAudit;
+    job.qualityReport = evaluateEightGateAudit_(job, mergedBody, urlAudit, { isWave35: true });
+    pushTimeline_(job, '[' + formatKst_(now) + '] Wave 3.5 QA_PATCH_MERGE arrived -> 8-Gate=' + job.qualityReport.score + '/8');
+    finalizeHumanJobV7_(job, mergedBody, '', now);
     saveJob_(job);
     return true;
   }
-  return false;
+
+  logM_('Ignored unexpected/out-of-state stage ' + stage + ' for job ' + jobId + ' (state=' + job.state + ')');
+  return true;
 }
 
 // ============================================================================
-// Step 3: State Machine Advancement (Wave 0 + Parallel Waves 1~4.5 + Wave 5~6)
+// Step 3: State Machine Progression & Markov Barrier Reflection
 // ============================================================================
+
+function countReceived_(statusMap) {
+  let c = 0;
+  const keys = Object.keys(statusMap || {});
+  for (let i = 0; i < keys.length; i++) {
+    if (statusMap[keys[i]].received) c++;
+  }
+  return c;
+}
 
 function advanceActiveJobs_(now) {
-  const jobIds = loadJobIndex_();
+  const idx = loadJobIndex_();
   let activeCount = 0;
 
-  for (let i = 0; i < jobIds.length; i++) {
-    const job = loadJob_(jobIds[i]);
+  for (let i = 0; i < idx.length; i++) {
+    const job = loadJob_(idx[i]);
     if (!job || job.state === 'COMPLETED' || job.state === 'FAILED') continue;
-
-    // Parallel Waves 1, 2, 3, 4, 4.5
-    const parallelSpecs = [
-      { state: 'WAVE1_PARALLEL_ACTIVE', waveKey: 'w1', nextState: 'WAVE2_PARALLEL_ACTIVE' },
-      { state: 'WAVE2_PARALLEL_ACTIVE', waveKey: 'w2', nextState: 'WAVE3_PARALLEL_ACTIVE' },
-      { state: 'WAVE3_PARALLEL_ACTIVE', waveKey: 'w3', nextState: 'WAVE4_PARALLEL_ACTIVE' },
-      { state: 'WAVE4_PARALLEL_ACTIVE', waveKey: 'w4', nextState: '__AFTER_WAVE4__' },
-      { state: 'WAVE45_REEVOLVE_ACTIVE', waveKey: 'w45', nextState: 'WAVE5_JUDGE_WAIT' },
-    ];
-
-    let handledParallel = false;
-    for (let p = 0; p < parallelSpecs.length; p++) {
-      const ps = parallelSpecs[p];
-      if (job.state === ps.state) {
-        advanceParallelWave_(job, ps.waveKey, ps.nextState, now);
-        handledParallel = true;
-        if (job.state === 'COMPLETED' || job.state === 'FAILED') break;
-      }
-    }
-    if (job.state === 'COMPLETED' || job.state === 'FAILED') continue;
-    if (handledParallel && job.state !== 'WAVE5_JUDGE_WAIT') {
-      activeCount++;
-      continue;
-    }
-
-    const elapsedMin = (now - job.stageStartedAt) / 60000;
-
-    // --- Wave 5 Dispatch: CLEAN_JUDGE or DEEP_BREAK_FINAL -> Account A ---
-    if (job.state === 'WAVE5_JUDGE_WAIT') {
-      if (isCooledDown_(job, 'A', now)) {
-        const role = job.rawA2A ? 'DEEP_BREAK_FINAL' : 'CLEAN_JUDGE';
-        const payload = job.rawA2A ? buildWave5RawFinalPayload_(job) : buildWave5CleanJudgePayload_(job, null);
-        dispatchStageEmail_(job, 'A', role, payload, now);
-        job.state = 'WAVE5_JUDGE_RUNNING';
-        job.stageStartedAt = now;
-        job.nudgeSentStage = '';
-        saveJob_(job);
-      }
-      activeCount++;
-      continue;
-    }
-
-    // --- Optional Emergency Quality Retry Dispatch ---
-    if (job.state === 'QUALITY_RETRY_WAIT') {
-      const retryAcct = job.retryTargetAccount || 'A';
-      if (isCooledDown_(job, retryAcct, now)) {
-        dispatchStageEmail_(job, retryAcct, 'JUDGE_REWRITE', buildWave5CleanJudgePayload_(job, job.qualityReport), now);
-        job.state = 'QUALITY_RETRY_RUNNING';
-        job.stageStartedAt = now;
-        job.nudgeSentStage = '';
-        saveJob_(job);
-      }
-      activeCount++;
-      continue;
-    }
-
-    // --- Wave 6 Dispatch: Independent 3-Tier TRIAGE_QA -> Account B ---
-    if (job.state === 'WAVE6_QA_WAIT') {
-      if (isCooledDown_(job, 'B', now)) {
-        dispatchStageEmail_(job, 'B', 'TRIAGE_QA', buildWave6TriageQaPayload_(job), now);
-        job.state = 'WAVE6_QA_RUNNING';
-        job.stageStartedAt = now;
-        job.nudgeSentStage = '';
-        saveJob_(job);
-      }
-      activeCount++;
-      continue;
-    }
-
-    // --- Auto-Nudge for Sequential Running States (Wave 0, 5, 6, Retry) ---
-    if (
-      /_RUNNING$/.test(job.state) &&
-      CONFIG.AUTO_NUDGE_MIN > 0 &&
-      elapsedMin >= CONFIG.AUTO_NUDGE_MIN &&
-      elapsedMin < CONFIG.STAGE_HARD_TIMEOUT_MIN &&
-      job.nudgeSentStage !== job.state
-    ) {
-      nudgeStalledSequentialStage_(job, now);
-      saveJob_(job);
-      activeCount++;
-      continue;
-    }
-
-    // --- Hard Timeout Guard for Sequential Running States ---
-    if (/_RUNNING$/.test(job.state) && elapsedMin >= CONFIG.STAGE_HARD_TIMEOUT_MIN) {
-      handleStageHardTimeout_(job, now);
-      saveJob_(job);
-      if (job.state !== 'COMPLETED' && job.state !== 'FAILED') activeCount++;
-      continue;
-    }
-
     activeCount++;
+    advanceSingleJobV7_(job, now);
   }
-
   return activeCount;
 }
 
-function advanceParallelWave_(job, waveKey, nextState, now) {
-  const w = job.waves[waveKey];
-  const elapsedMin = (now - job.stageStartedAt) / 60000;
+function advanceSingleJobV7_(job, now) {
   let changed = false;
+  const elapsedMin = (now - (job.stageStartedAt || job.createdAt)) / 60000;
 
-  if (!w.dispatchedA && isCooledDown_(job, 'A', now)) {
-    dispatchStageEmail_(job, 'A', w.roleA, buildPayloadForWaveRole_(job, waveKey, 'A'), now);
-    w.dispatchedA = true;
-    changed = true;
-  }
-  if (!w.dispatchedB && isCooledDown_(job, 'B', now)) {
-    dispatchStageEmail_(job, 'B', w.roleB, buildPayloadForWaveRole_(job, waveKey, 'B'), now);
-    w.dispatchedB = true;
-    changed = true;
-  }
+  if (job.state === 'WAVE1_DISCOVERY') {
+    const total = job.w1Roles.length;
+    const got = countReceived_(job.w1Status);
+    const quorumGraceReady =
+      job.w1QuorumReachedAt > 0 && (now - job.w1QuorumReachedAt) >= CONFIG.STRAGGLER_GRACE_MS;
 
-  if (CONFIG.AUTO_NUDGE_MIN > 0 && elapsedMin >= CONFIG.AUTO_NUDGE_MIN && elapsedMin < CONFIG.PARALLEL_PARTIAL_TIMEOUT_MIN) {
-    if (w.dispatchedA && !w.receivedA && !w.nudgedA) {
-      dispatchStageEmail_(job, 'A', w.roleA, buildPayloadForWaveRole_(job, waveKey, 'A'), now, { isNudge: true });
-      w.nudgedA = true;
+    if (got >= total || quorumGraceReady) {
+      if (got < total) {
+        pushWarning_(job, 'Wave 1 Quorum Grace(' + got + '/' + total + ') 도달 -> 지각 슬롯 격리 후 다음 단계 진행');
+      }
+      reflectWave1AndRoute_(job, now);
+      changed = true;
+    } else if (elapsedMin >= CONFIG.AUTO_NUDGE_MIN && job.nudgeSentStage !== 'WAVE1_DISCOVERY') {
+      job.nudgeSentStage = 'WAVE1_DISCOVERY';
+      for (let i = 0; i < job.w1Roles.length; i++) {
+        const r = job.w1Roles[i];
+        if (!job.w1Status[r].received) {
+          dispatchStageEmailV7_(job, job.w1Status[r].acct || 'A', r, buildWave1RolePayload_(job, r, i), now, { isNudge: true });
+        }
+      }
+      pushTimeline_(job, '[' + formatKst_(now) + '] Auto-nudge sent for missing Wave 1 roles');
+      changed = true;
+    } else if (got === 0 && elapsedMin >= CONFIG.STAGE_HARD_TIMEOUT_MIN) {
+      failJob_(job, 'Wave 1 응답 타임아웃(' + CONFIG.STAGE_HARD_TIMEOUT_MIN + 'm)으로 중단되었습니다.', now);
       changed = true;
     }
-    if (w.dispatchedB && !w.receivedB && !w.nudgedB) {
-      dispatchStageEmail_(job, 'B', w.roleB, buildPayloadForWaveRole_(job, waveKey, 'B'), now, { isNudge: true });
-      w.nudgedB = true;
+  } else if (job.state === 'WAVE2_DUEL_AND_VERIFY') {
+    const got = countReceived_(job.w2Status);
+    if (got >= 2 || (got >= 1 && elapsedMin >= CONFIG.STAGE_HARD_TIMEOUT_MIN)) {
+      if (got < 2) pushWarning_(job, 'Wave 2 부분 타임아웃(' + got + '/2) -> Wave 3 진행');
+      transitionToWave3_(job, now);
+      changed = true;
+    } else if (elapsedMin >= CONFIG.AUTO_NUDGE_MIN && job.nudgeSentStage !== 'WAVE2_DUEL_AND_VERIFY') {
+      job.nudgeSentStage = 'WAVE2_DUEL_AND_VERIFY';
+      if (!job.w2Status.W2_PRIMARY_CRITIC.received) {
+        dispatchStageEmailV7_(job, 'A', 'W2_PRIMARY_CRITIC', buildWave2Payload_(job, 'W2_PRIMARY_CRITIC'), now, { isNudge: true });
+      }
+      if (!job.w2Status.W2_PLANB_VERIFIER.received) {
+        dispatchStageEmailV7_(job, 'B', 'W2_PLANB_VERIFIER', buildWave2Payload_(job, 'W2_PLANB_VERIFIER'), now, { isNudge: true });
+      }
+      pushTimeline_(job, '[' + formatKst_(now) + '] Auto-nudge sent for Wave 2 duel');
+      changed = true;
+    } else if (got === 0 && elapsedMin >= CONFIG.STAGE_HARD_TIMEOUT_MIN) {
+      pushWarning_(job, 'Wave 2 전체 타임아웃 -> Wave 1 원장으로 Wave 3 직행');
+      transitionToWave3_(job, now);
       changed = true;
     }
-  }
-
-  const gotCount = (w.receivedA ? 1 : 0) + (w.receivedB ? 1 : 0);
-  if (gotCount === 1 && elapsedMin >= CONFIG.PARALLEL_PARTIAL_TIMEOUT_MIN) {
-    const missing = w.receivedA ? w.roleB : w.roleA;
-    pushWarning_(job, waveKey.toUpperCase() + ' 병렬 트랙 중 ' + missing + '이 18분 지연되어 도착한 트랙만으로 다음 단계 진행');
-    pushTimeline_(job, '[' + formatKst_(now) + '] ' + waveKey.toUpperCase() + ' partial timeout: proceeding without ' + missing);
-    if (nextState === '__AFTER_WAVE4__') {
-      routeAfterWave4_(job, now);
-    } else {
-      job.state = nextState;
-      job.stageStartedAt = now;
-      job.nudgeSentStage = '';
+  } else if (job.state === 'WAVE3_JUDGE') {
+    if (elapsedMin >= CONFIG.AUTO_NUDGE_MIN && job.nudgeSentStage !== 'WAVE3_JUDGE') {
+      job.nudgeSentStage = 'WAVE3_JUDGE';
+      const role = job.rawA2A ? 'DEEP_BREAK_FINAL' : 'SYNTH_JUDGE';
+      dispatchStageEmailV7_(job, 'A', role, buildWave3JudgePayload_(job), now, { isNudge: true });
+      pushTimeline_(job, '[' + formatKst_(now) + '] Auto-nudge sent for Wave 3 ' + role);
+      changed = true;
+    } else if (elapsedMin >= CONFIG.STAGE_HARD_TIMEOUT_MIN) {
+      failJob_(job, 'Wave 3 Synthesis Judge 응답 타임아웃으로 중단되었습니다.', now);
+      changed = true;
     }
-    changed = true;
-  } else if (gotCount === 0 && elapsedMin >= CONFIG.STAGE_HARD_TIMEOUT_MIN) {
-    handleStageHardTimeout_(job, now);
-    changed = true;
+  } else if (job.state === 'WAVE35_CLOSED_LOOP_QA') {
+    if (elapsedMin >= CONFIG.AUTO_NUDGE_MIN && job.nudgeSentStage !== 'WAVE35_CLOSED_LOOP_QA' && job.files.w3Judge) {
+      job.nudgeSentStage = 'WAVE35_CLOSED_LOOP_QA';
+      const w3Body = readDriveFile_(job.files.w3Judge);
+      dispatchStageEmailV7_(job, 'B', 'QA_PATCH_MERGE', buildWave35QaPayload_(job, w3Body, job.qualityReport, job.urlAudit), now, { isNudge: true });
+      changed = true;
+    } else if (elapsedMin >= CONFIG.STAGE_HARD_TIMEOUT_MIN && job.files.w3Judge) {
+      pushWarning_(job, 'Wave 3.5 QA 타임아웃 -> Wave 3 보고서로 최종 마감');
+      finalizeHumanJobV7_(job, readDriveFile_(job.files.w3Judge), '', now);
+      changed = true;
+    }
   }
 
   if (changed) saveJob_(job);
 }
 
-function handleStageHardTimeout_(job, now) {
-  const stalled = job.state;
-  pushWarning_(job, stalled + ' 단계가 ' + CONFIG.STAGE_HARD_TIMEOUT_MIN + '분 타임아웃에 걸렸습니다.');
-  pushTimeline_(job, '[' + formatKst_(now) + '] Hard timeout at ' + stalled);
+function reflectWave1AndRoute_(job, now) {
+  const combinedTexts = [];
+  for (let i = 0; i < job.w1Roles.length; i++) {
+    const r = job.w1Roles[i];
+    if (job.w1Status[r] && job.w1Status[r].fileId) {
+      combinedTexts.push(readDriveFile_(job.w1Status[r].fileId));
+    }
+  }
+  const mergedW1 = combinedTexts.join('\n\n');
 
-  // Wave 0 timeout -> fall back cleanly to Wave 1 with default MODE_P
-  if (stalled === 'WAVE0_SPEC_RUNNING') {
-    job.executionMode = 'MODE_P';
-    job.state = 'WAVE1_PARALLEL_ACTIVE';
-    job.stageStartedAt = now;
-    return;
+  // Parallel URL audit on Wave 1 outputs before Markov transition so 404s are flagged early
+  const w1UrlAudit = CONFIG.ENABLE_URL_HEALTH_CHECK ? verifyUrlsHttp_(mergedW1) : null;
+
+  // Aspect coverage check
+  const uncovered = findUncoveredAspects_(job.requiredAspects || [], mergedW1);
+
+  // Extract active disputes / unresolved walls
+  const disputes = [];
+  const disputeLines = mergedW1.match(/^(?:DISPUTE|CONFLICT|WALL|UNKNOWN_UNKNOWN)\s*:\s*(.+)$/gim) || [];
+  for (let i = 0; i < Math.min(8, disputeLines.length); i++) {
+    disputes.push(disputeLines[i].trim());
   }
-  if (stalled === 'WAVE6_QA_RUNNING' && job.files.finalDraft) {
-    finalizeHumanJob_(job, readDriveFile_(job.files.finalDraft), '', now);
-    return;
-  }
-  if ((stalled === 'WAVE5_JUDGE_RUNNING' || stalled === 'QUALITY_RETRY_RUNNING') && job.files.finalDraft) {
-    finalizeHumanJob_(job, readDriveFile_(job.files.finalDraft), '', now);
-    return;
-  }
-  if (
-    (stalled === 'WAVE2_PARALLEL_ACTIVE' ||
-      stalled === 'WAVE3_PARALLEL_ACTIVE' ||
-      stalled === 'WAVE4_PARALLEL_ACTIVE' ||
-      stalled === 'WAVE45_REEVOLVE_ACTIVE') &&
-    (job.files.w1Bone || job.files.w1Flesh)
-  ) {
-    job.state = 'WAVE5_JUDGE_WAIT';
-    job.stageStartedAt = now;
-    return;
+  if (w1UrlAudit && w1UrlAudit.dead && w1UrlAudit.dead.length > 0) {
+    disputes.push('DEAD_404_IN_W1: ' + w1UrlAudit.dead.map(function (d) { return d.url; }).join(', '));
   }
 
-  failJob_(job, stalled + ' 단계 응답 타임아웃으로 중단되었습니다. Drive 아카이브를 확인하세요.', now);
+  const totalAspects = (job.requiredAspects || []).length;
+  const coveredCount = Math.max(0, totalAspects - uncovered.length);
+  const coverageRatio = totalAspects > 0 ? coveredCount / totalAspects : 1.0;
+
+  const reflectionObj = {
+    coverage_ratio: Math.round(coverageRatio * 100) + '%',
+    uncovered_aspects: uncovered,
+    active_disputes: disputes,
+    source_confidence_summary: w1UrlAudit
+      ? 'W1 live=' + w1UrlAudit.ok + ', restricted=' + w1UrlAudit.restricted + ', dead404=' + w1UrlAudit.dead.length
+      : 'URL check disabled',
+  };
+  writeDriveContentIfChanged_(job.files.reflection, JSON.stringify(reflectionObj, null, 2));
+
+  // Decide Wave 2 necessity:
+  // Skip in quick mode; OR in super when >=90% coverage AND zero disputes/dead404
+  const needWave2 =
+    job.mode === 'ultra' ||
+    (job.mode !== 'quick' && (coverageRatio < 0.9 || disputes.length > 0));
+
+  if (!needWave2) {
+    job.w2Skipped = true;
+    pushTimeline_(job, '[' + formatKst_(now) + '] Markov Reflection: ' + reflectionObj.coverage_ratio + ' covered -> skipping Wave 2 directly to Wave 3');
+    transitionToWave3_(job, now);
+    return;
+  }
+
+  job.state = 'WAVE2_DUEL_AND_VERIFY';
+  job.stageStartedAt = now;
+  job.nudgeSentStage = '';
+  dispatchStageEmailV7_(job, 'A', 'W2_PRIMARY_CRITIC', buildWave2Payload_(job, 'W2_PRIMARY_CRITIC'), now, { isNudge: false });
+  job.w2Status.W2_PRIMARY_CRITIC.dispatched = true;
+  dispatchStageEmailV7_(job, 'B', 'W2_PLANB_VERIFIER', buildWave2Payload_(job, 'W2_PLANB_VERIFIER'), now, { isNudge: false });
+  job.w2Status.W2_PLANB_VERIFIER.dispatched = true;
+  pushTimeline_(job, '[' + formatKst_(now) + '] Markov Reflection -> Wave 2 Adversarial Duel & SPOF Verification');
+}
+
+function transitionToWave3_(job, now) {
+  job.state = 'WAVE3_JUDGE';
+  job.stageStartedAt = now;
+  job.nudgeSentStage = '';
+  const role = job.rawA2A ? 'DEEP_BREAK_FINAL' : 'SYNTH_JUDGE';
+  dispatchStageEmailV7_(job, 'A', role, buildWave3JudgePayload_(job), now, { isNudge: false });
+  job.w3Dispatched = true;
+  pushTimeline_(job, '[' + formatKst_(now) + '] Dispatched Wave 3 ' + role);
 }
 
 // ============================================================================
-// Account Cooldown, Canary Retry & Safe Dispatch Helpers
+// Prompt Builders (9 Verified Benchmark Techniques)
 // ============================================================================
 
-function isCooledDown_(job, acct, now) {
-  if (!CONFIG.COOLDOWN_MS || CONFIG.COOLDOWN_MS <= 0) return true;
-  const lastFinished = acct === 'A' ? job.lastFinishedA : job.lastFinishedB;
-  if (!lastFinished) return true;
-  return now - lastFinished >= CONFIG.COOLDOWN_MS;
+function buildWave1RolePayload_(job, role, idx) {
+  const brief = readDriveFile_(job.files.brief);
+  const personas = job.personas || [];
+  const p = personas.length ? personas[idx % personas.length] : { id: 'GENERAL', name: 'Lead Researcher', lens: 'Primary evidence' };
+
+  const instructionsMap = {
+    W1_BONE_SPEC:
+      'Focus ONLY on official primary specs, API/SDK contracts, hard quotas, platform boundaries, and exact version requirements. Reject stale blog posts; prefer primary vendor docs.',
+    W1_FLESH_ISSUES:
+      'Focus ONLY on real-world failures, GitHub issues, breaking deprecations, silent quota/model downgrades, and production traps that contradict happy-path docs.',
+    W1_PLANB_SPOF:
+      'Deconstruct XY assumptions (Inherited vs Real Limits) and design an independent Zero-Shared-SPOF Plan B sharing ZERO failure points with the primary stack.',
+    W1_CONTRADICTION:
+      'Hunt contradictions, uncovered edge aspects, 5-minute cheapest kill-tests, and falsifiable evidence. Apply Reject-First verification to every claim.',
+    W1_SECURITY_POLICY:
+      'Audit OAuth scopes, credential boundaries, platform ToS cliffs, spam/abuse guardrails, and blast-radius isolation.',
+    W1_COST_LATENCY:
+      'Quantify exact latency (TTFT, e2e), token/dollar cost formulas, and benchmark alternatives using primary pricing pages.',
+  };
+
+  return (
+    '## CLOUD V7 WAVE 1: ' + role + ' (BLIND HYPER-PARALLEL WORKER)\n' +
+    '- Assigned STORM Persona: `' + p.name + '` (`' + p.id + '`)\n' +
+    '- Orthogonality Lens: ' + p.lens + '\n' +
+    '- Role Mandate: ' + (instructionsMap[role] || instructionsMap.W1_BONE_SPEC) + '\n' +
+    '- Beast Mode & Reject-First Rule: Do NOT trust memory or surface summaries; verify exact quotes (`QUOTE:"..."` >= 5 words) + live `https://` URLs.\n' +
+    '- Minimum Output: >= 2,000 chars, structured `LOCK:`, `KILL:`, `WALL:`, `DISPUTE:`, and ledger rows `[E#] | Claim | QUOTE:"..." | https://...`.\n\n' +
+    boundText_(brief, 9000)
+  );
+}
+
+function buildWave2Payload_(job, role) {
+  const reflectionRaw = readDriveFile_(job.files.reflection);
+  const ledgerBlock = buildEvidenceLedgerBlock_(job, 60);
+  const stateBlock = buildStateGraphBlock_(job);
+  const urlBlock = buildDoNotRevisitBlock_(job);
+
+  const mandate =
+    role === 'W2_PRIMARY_CRITIC'
+      ? 'Attack the strongest primary approach synthesized from Wave 1, close EVERY `uncovered_aspects` gap, resolve `active_disputes` with new primary URLs, and explicitly forbid reviving anything in `KILLED_GRAVEYARD`.'
+      : 'Verify an independent Zero-Shared-SPOF Plan B (`SPOF_DISJOINT_PROOF`), design the 5-minute Cheapest Kill-Test, and independently cross-check questionable Wave 1 citations.';
+
+  return (
+    '## CLOUD V7 WAVE 2: ' + role + ' (MARKOV BARRIER DUEL & GAP CLOSURE)\n' +
+    '- Mandate: ' + mandate + '\n' +
+    '- NEVER re-crawl `ALREADY_VISITED_URLS` unless resolving an active contradiction.\n\n' +
+    '## MARKOV REFLECTION STATE (COMPACTED W1 HANDOFF)\n```json\n' + reflectionRaw + '\n```\n\n' +
+    (stateBlock ? stateBlock + '\n\n' : '') +
+    (ledgerBlock ? ledgerBlock + '\n\n' : '') +
+    (urlBlock ? urlBlock + '\n\n' : '') +
+    '## REQUIRED OUTPUT\n1. Gap & Dispute Resolution (`LOCK:`, `KILL:`, `DISPUTE:`)\n2. Verbatim Evidence (`[E#] | Claim | QUOTE:"..." | https://...`)\n3. Actionable Architecture Delta\n'
+  );
+}
+
+function buildWave3JudgePayload_(job) {
+  const brief = readDriveFile_(job.files.brief);
+  const reflectionRaw = readDriveFile_(job.files.reflection);
+  const stateBlock = buildStateGraphBlock_(job);
+  const ledgerBlock = buildEvidenceLedgerBlock_(job, 75);
+
+  const artifactSnippets = [];
+  for (let i = 0; i < job.w1Roles.length; i++) {
+    const r = job.w1Roles[i];
+    if (job.w1Status[r] && job.w1Status[r].fileId) {
+      artifactSnippets.push('### ' + r + '\n' + boundText_(readDriveFile_(job.w1Status[r].fileId), 3200));
+    }
+  }
+  const w2Keys = Object.keys(job.w2Status || {});
+  for (let i = 0; i < w2Keys.length; i++) {
+    const r = w2Keys[i];
+    if (job.w2Status[r] && job.w2Status[r].fileId) {
+      artifactSnippets.push('### ' + r + '\n' + boundText_(readDriveFile_(job.w2Status[r].fileId), 3500));
+    }
+  }
+
+  if (job.rawA2A) {
+    return (
+      '## CLOUD V7 WAVE 3: DEEP_BREAK_FINAL (RAW_A2A CODING-AGENT SPEC)\n' +
+      '- Compact technical specification in English/code with zero fluff.\n' +
+      '- Address ALL `Required Aspects`, cite live `https://` URLs, include `FINAL_WINNER_SPEC`, `VERIFIED_PLAN_B_SPEC`, `KILLED_AND_TRAP_SUMMARY`, `VERIFIED_URLS`, and `AUDIT_COUNTS`.\n\n' +
+      (stateBlock ? stateBlock + '\n\n' : '') +
+      (ledgerBlock ? ledgerBlock + '\n\n' : '') +
+      '## ORIGINAL PROBLEM\n' + boundText_(brief, 5500) +
+      '\n\n## WORKER EVIDENCE\n' + artifactSnippets.join('\n\n')
+    );
+  }
+
+  return (
+    '## CLOUD V7 WAVE 3: SYNTH_JUDGE (CLEAN PLAYBOOK SYNTHESIS)\n' +
+    '- Write a complete Korean executive engineering playbook (>= ' + (job.mode === 'quick' ? CONFIG.MIN_QUICK_CHARS : CONFIG.MIN_FINAL_CHARS) + ' chars) covering ALL Required Aspects.\n' +
+    '- Mandatory Top Section `## 0. 핵심 정정 및 전제 주의사항 (Top Errata)` summarizing key traps & unverified risks.\n' +
+    '- Required Sections:\n' +
+    '  - `## 0. 핵심 정정 및 전제 주의사항 (Top Errata)`\n' +
+    '  - `## 1. 최종 권장 해법 (Primary Solution)` with numbered `Step 1..N` actionable commands/steps\n' +
+    '  - `## 2. 돌파 및 기각 이력 (Breakthrough & Killed Graveyard)`\n' +
+    '  - `## 3. 독립 차선책 플랜 B (Zero-Shared-SPOF Plan B)`\n' +
+    '  - `## 4. 검증 근거 및 출처 원장 (Verified Sources & Ledger)` with `>= ' + (job.mode === 'quick' ? CONFIG.MIN_QUICK_URLS : CONFIG.MIN_FINAL_URLS) + '` live `https://` URLs + `[E#]` / `QUOTE:"..."`\n' +
+    '- STRICT RULE: NEVER revive items in `KILLED_GRAVEYARD` as primary recommendations.\n' +
+    '- End with `AUDIT_COUNTS: claims=N, verified_urls=N, killed_respected=N` and `AUDIT_SUMMARY: ...`.\n\n' +
+    '## MARKOV REFLECTION\n' + reflectionRaw + '\n\n' +
+    (stateBlock ? stateBlock + '\n\n' : '') +
+    (ledgerBlock ? ledgerBlock + '\n\n' : '') +
+    '## PROBLEM BRIEF\n' + boundText_(brief, 5500) +
+    '\n\n## COLLECTED WORKER REPORTS\n' + boundText_(artifactSnippets.join('\n\n'), 18000)
+  );
+}
+
+function buildWave35QaPayload_(job, wave3Body, gate, urlAudit) {
+  const deadList = urlAudit && urlAudit.dead && urlAudit.dead.length
+    ? urlAudit.dead.map(function (d) { return '- [' + d.code + '] ' + d.url; }).join('\n')
+    : '- None';
+  return (
+    '## CLOUD V7 WAVE 3.5: QA_PATCH_MERGE (CONDITIONAL CLOSED-LOOP FIX)\n' +
+    '- Wave 3 scored ' + (gate ? gate.score : 0) + '/8 on the automated 8-Gate Audit.\n' +
+    '- Failed Gates: ' + (gate && gate.failedReasons ? gate.failedReasons.join(' | ') : 'UNKNOWN') + '\n' +
+    '- Dead 404 URLs to remove/replace:\n' + deadList + '\n' +
+    '- ANTI-SHRINK RULE: Output the COMPLETE corrected Korean playbook (>= 95% length of Wave 3, keeping all valid sections and code blocks), update `## 0. 핵심 정정 및 전제 주의사항 (Top Errata)`, fill missing Required Aspects, fix any dead 404 URLs, and remove any leaked killed items.\n\n' +
+    '## WAVE 3 DRAFT TO PATCH\n' + boundText_(wave3Body, 28000)
+  );
+}
+
+// ============================================================================
+// 8-Gate Audit, Fixed Aspect/Package/Killed Linters & 0.95x Anti-Shrink
+// ============================================================================
+
+function findUncoveredAspects_(aspects, text) {
+  const body = String(text || '').toLowerCase();
+  const uncovered = [];
+  for (let i = 0; i < aspects.length; i++) {
+    const kws = extractAspectKeywords_(aspects[i]);
+    if (kws.length === 0) continue;
+    let hits = 0;
+    for (let j = 0; j < kws.length; j++) {
+      if (body.indexOf(kws[j]) !== -1) hits++;
+    }
+    const threshold = kws.length <= 2 ? 1 : Math.ceil(kws.length * 0.4);
+    if (hits < threshold) uncovered.push(aspects[i]);
+  }
+  return uncovered;
+}
+
+function splitKillEntry_(entry) {
+  const s = String(entry || '').trim();
+  const sep = s.match(/^(.*?)(?:\s*\(|\s+—\s+|\s+--\s+|:\s+)/);
+  return (sep ? sep[1] : s).trim();
+}
+
+function detectKilledLeaks_(job, text) {
+  if (!job.files || !job.files.stateGraph) return [];
+  let g = null;
+  try {
+    g = JSON.parse(readDriveFile_(job.files.stateGraph) || '{}');
+  } catch (e) {
+    return [];
+  }
+  if (!Array.isArray(g.killedGraveyard) || g.killedGraveyard.length === 0) return [];
+
+  // Only inspect primary recommendation section to allow mentioning killed items inside section 2 (Killed Graveyard)!
+  const primarySection = extractMarkdownSection_(text, /^##\s*.*(?:최종\s*권장\s*해법|Primary Solution)/im) || '';
+  if (!primarySection) return [];
+
+  const leaks = [];
+  for (let i = 0; i < g.killedGraveyard.length; i++) {
+    const term = splitKillEntry_(g.killedGraveyard[i]);
+    if (!term || term.length < 4) continue;
+    const lower = term.toLowerCase();
+    if (KILLED_STOPWORDS.has(lower)) continue;
+    if (primarySection.toLowerCase().indexOf(lower) !== -1) {
+      leaks.push(term);
+    }
+  }
+  return leaks.slice(0, 6);
+}
+
+function evaluateEightGateAudit_(job, text, urlAudit, opts) {
+  const clean = String(text || '').trim();
+  const minChars = job.rawA2A
+    ? CONFIG.MIN_RAW_CHARS
+    : (job.mode === 'quick' ? CONFIG.MIN_QUICK_CHARS : CONFIG.MIN_FINAL_CHARS);
+  const minUrls = (job.mode === 'quick' || job.rawA2A) ? CONFIG.MIN_QUICK_URLS : CONFIG.MIN_FINAL_URLS;
+
+  const checks = [];
+  const failedReasons = [];
+
+  // Gate 1: Min Length
+  const okLen = clean.length >= minChars;
+  checks.push({ name: 'min_chars', ok: okLen });
+  if (!okLen) failedReasons.push('분량 부족(' + clean.length + ' < ' + minChars + ')');
+
+  // Gate 2: Mandatory Sections
+  const hasSol = /##\s*.*(?:최종\s*권장\s*해법|결론|실행\s*해법|Primary|FINAL_WINNER_SPEC)/i.test(clean);
+  const hasTrace = /##\s*.*(?:돌파|기각|KILLED|Breakthrough)/i.test(clean);
+  const hasPlanB = /##\s*.*(?:플랜\s*B|차선책|대안|PLAN_B)/i.test(clean);
+  const hasEv = /##\s*.*(?:검증\s*근거|출처|Sources|VERIFIED_URLS)/i.test(clean);
+  const okSec = hasSol && hasTrace && hasPlanB && hasEv;
+  checks.push({ name: 'mandatory_sections', ok: okSec });
+  if (!okSec) failedReasons.push('필수 섹션 누락');
+
+  // Gate 3: Actionable Steps
+  const okSteps = /(?:Step\s*1|1단계|\n1\.\s)/i.test(clean);
+  checks.push({ name: 'actionable_steps', ok: okSteps });
+  if (!okSteps) failedReasons.push('실행 단계(Step 1~N) 부재');
+
+  // Gate 4: Live URLs + Zero Dead 404
+  const urlMatches = clean.match(/https?:\/\/[^\s)>\]"',;`]+/gi) || [];
+  const uniqueUrls = new Set(urlMatches).size;
+  const deadCount = urlAudit && urlAudit.dead ? urlAudit.dead.length : 0;
+  const liveUrls = Math.max(0, uniqueUrls - deadCount);
+  const okUrls = liveUrls >= minUrls && deadCount === 0;
+  checks.push({ name: 'live_urls', ok: okUrls });
+  if (!okUrls) failedReasons.push('유효 URL 부족/404 감지(live=' + liveUrls + ', dead=' + deadCount + ')');
+
+  // Gate 5: Required Aspect Completeness
+  const uncovered = findUncoveredAspects_(job.requiredAspects || [], clean);
+  const okAspects = uncovered.length === 0;
+  checks.push({ name: 'aspect_completeness', ok: okAspects });
+  if (!okAspects) failedReasons.push('누락 요구사항 ' + uncovered.length + '건');
+
+  // Gate 6: Citation Grounding (QUOTE / [E#])
+  const okGrounding = /(?:QUOTE\s*:\s*"[^"]{15,}"|\[E\d+\])/i.test(clean) || uniqueUrls >= minUrls;
+  checks.push({ name: 'citation_grounding', ok: okGrounding });
+  if (!okGrounding) failedReasons.push('근거 인용/QUOTE 부족');
+
+  // Gate 7: Killed Graveyard Leak Guard
+  const leaks = detectKilledLeaks_(job, clean);
+  const okNoLeak = leaks.length === 0;
+  checks.push({ name: 'killed_leak_guard', ok: okNoLeak });
+  if (!okNoLeak) failedReasons.push('기각 항목 재등장(' + leaks.join(', ') + ')');
+
+  // Gate 8: Audit Metadata & Top Errata
+  const hasTopErrata = /##\s*0\.\s*/.test(clean);
+  const hasAudit = /AUDIT_COUNTS\s*:/i.test(clean) && /AUDIT_SUMMARY\s*:/i.test(clean);
+  const okMeta = hasAudit && (job.rawA2A || hasTopErrata);
+  checks.push({ name: 'audit_receipt_and_errata', ok: okMeta });
+  if (!okMeta) failedReasons.push('Top Errata(## 0) 또는 AUDIT 영수증 누락');
+
+  const score = checks.filter(function (c) { return c.ok; }).length;
+  const passed = okLen && okSec && okSteps && liveUrls >= minUrls && okAspects && okNoLeak;
+
+  return {
+    passed: passed,
+    score: score,
+    maxScore: 8,
+    failedReasons: failedReasons,
+    uncoveredAspects: uncovered,
+    urlCount: uniqueUrls,
+    deadUrlCount: deadCount,
+    charCount: clean.length,
+    isWave35: Boolean(opts && opts.isWave35),
+  };
+}
+
+function applyAntiShrinkAndErrataMerge_(w3Body, w35Body) {
+  const base = String(w3Body || '').trim();
+  const patched = String(w35Body || '').trim();
+  if (!base) return patched;
+  if (patched.length >= Math.round(base.length * 0.95)) return patched;
+
+  // Anti-shrink fallback: preserve Wave 3 fullness and prepend Wave 3.5's ## 0. Top Errata!
+  const errataW35 = extractMarkdownSection_(patched, /^##\s*0\.\s*[^\n]*$/im);
+  if (!errataW35) return base;
+  return '## 0. 핵심 정정 및 전제 주의사항 (Top Errata · QA Patched)\n\n' + errataW35 + '\n\n---\n\n' + base;
+}
+
+// ============================================================================
+// HTTP URL Health Verification (Batched parallel fetchAll)
+// ============================================================================
+
+function isPlaceholderUrl_(url) {
+  const u = String(url || '');
+  if (!u || u.indexOf('<') !== -1 || u.indexOf('>') !== -1 || u.indexOf('{') !== -1 || u.indexOf('}') !== -1 || u.indexOf('...') !== -1) {
+    return true;
+  }
+  const m = u.match(/^https?:\/\/([^/:?#]+)/i);
+  if (!m) return true;
+  const host = m[1].toLowerCase();
+  if (!host || host.indexOf('.') === -1) return true;
+  if (/^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|example\.com|example\.org|example\.net|your[-_.]?domain)$/i.test(host)) {
+    return true;
+  }
+  return false;
+}
+
+function verifyUrlsHttp_(markdown) {
+  const matches = String(markdown || '').match(/https?:\/\/[^\s)>\]"',;`]+/gi) || [];
+  const unique = [];
+  const seen = new Set();
+  for (let i = 0; i < matches.length; i++) {
+    const u = matches[i].replace(/[.,;:]+$/, '');
+    if (!seen.has(u) && !isPlaceholderUrl_(u)) {
+      seen.add(u);
+      unique.push(u);
+    }
+  }
+
+  const targets = unique.slice(0, CONFIG.MAX_URLS_TO_CHECK);
+  let ok = 0;
+  let restricted = 0;
+  const dead = [];
+  const batchSize = 12;
+
+  for (let start = 0; start < targets.length; start += batchSize) {
+    const slice = targets.slice(start, start + batchSize);
+    const reqs = slice.map(function (url) {
+      return {
+        url: url,
+        method: 'get',
+        muteHttpExceptions: true,
+        followRedirects: true,
+        validateHttpsCertificates: true,
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; URSolverLinkAudit/7.0)' },
+      };
+    });
+    let resps = null;
+    try {
+      resps = UrlFetchApp.fetchAll(reqs);
+    } catch (batchErr) {
+      resps = null;
+    }
+    for (let i = 0; i < slice.length; i++) {
+      const url = slice[i];
+      try {
+        const resp = resps ? resps[i] : UrlFetchApp.fetch(url, reqs[i]);
+        const code = resp.getResponseCode();
+        if (code >= 200 && code < 400) ok++;
+        else if (code === 401 || code === 403 || code === 405 || code === 429 || code >= 500) restricted++;
+        else if (code === 404 || code === 410) dead.push({ url: url, code: code });
+        else restricted++;
+      } catch (e) {
+        const msg = String(e || '');
+        if (/SSL|certificate/i.test(msg)) restricted++;
+        else dead.push({ url: url, code: 'ERR:' + msg.slice(0, 60) });
+      }
+    }
+  }
+
+  return { checked: targets.length, totalUnique: unique.length, ok: ok, restricted: restricted, dead: dead };
+}
+
+// ============================================================================
+// Finalization (Google Docs + Drive Archive + Gmail Notification)
+// ============================================================================
+
+function finalizeRawA2AJobV7_(job, wave3Body, now) {
+  const folder = DriveApp.getFolderById(job.folderId);
+  const urlAudit = CONFIG.ENABLE_URL_HEALTH_CHECK ? verifyUrlsHttp_(wave3Body) : null;
+  job.urlAudit = urlAudit;
+
+  const stateBlock = buildStateGraphBlock_(job);
+  const ledgerBlock = buildEvidenceLedgerBlock_(job, 70);
+  const bundle =
+    '# RAW_A2A CLOUD V7 SOLVER BUNDLE: ' + job.title +
+    '\n\n- Job ID: `' + job.jobId + '` | Mode: `' + job.mode + '`' +
+    '\n- Calls: Account A `' + job.callsA + '`, Account B `' + job.callsB + '`' +
+    (urlAudit ? '\n- HTTP Audit: ok=' + urlAudit.ok + ', restricted=' + urlAudit.restricted + ', dead404=' + urlAudit.dead.length : '') +
+    '\n\n' + stateBlock + '\n\n' + ledgerBlock + '\n\n---\n\n' + wave3Body;
+
+  const bundleFileId = saveTextFile_(folder, '00_RAW_A2A_BUNDLE.md', bundle);
+  job.state = 'COMPLETED';
+  job.completedAt = now;
+  pushTimeline_(job, '[' + formatKst_(now) + '] RAW_A2A Cloud v7 bundle completed.');
+  writeAuditLogFile_(folder, job, now);
+
+  const mdBlob = DriveApp.getFileById(bundleFileId).getBlob().setName(job.jobId + '_RAW_A2A_BUNDLE.md');
+  GmailApp.sendEmail(
+    CONFIG.MASTER_EMAIL,
+    '[UR 완료][RAW_A2A] ' + job.title,
+    (job.clientReqId ? 'CLIENT_REQ_ID: ' + job.clientReqId + '\n' : '') +
+      'JOB_ID: ' + job.jobId + '\nOUTPUT_MODE: RAW_A2A_V7\nDRIVE_FOLDER_URL: ' + job.folderUrl + '\n---\n' +
+      boundText_(bundle, 1400),
+    { attachments: [mdBlob] }
+  );
+}
+
+function finalizeHumanJobV7_(job, finalMarkdown, extraNotes, now) {
+  const folder = DriveApp.getFolderById(job.folderId);
+  let enrichedMd = String(finalMarkdown || '');
+  if (extraNotes && extraNotes.trim()) enrichedMd += '\n\n' + extraNotes.trim();
+
+  if (job.urlAudit && job.urlAudit.dead && job.urlAudit.dead.length > 0) {
+    enrichedMd +=
+      '\n\n## [자동 HTTP 링크 검증 경고 (토큰 0% 기계 검사)]\n' +
+      job.urlAudit.dead.map(function (d) { return '- `[' + d.code + ']` ' + d.url; }).join('\n') + '\n';
+  }
+
+  const finalMdFileId = saveTextFile_(folder, '00_FINAL_REPORT.md', enrichedMd);
+  const docTitle = '[최종][v7] ' + job.title + ' (' + job.jobId + ')';
+  const docInfo = createFormattedGoogleDoc_(folder, docTitle, enrichedMd, job, now);
+
+  job.finalDocId = docInfo.id;
+  job.finalDocUrl = docInfo.url;
+  job.state = 'COMPLETED';
+  job.completedAt = now;
+  pushTimeline_(job, '[' + formatKst_(now) + '] Completed -> Google Doc: ' + docInfo.url);
+  writeAuditLogFile_(folder, job, now);
+
+  const gate = job.qualityReport;
+  const qBadge = gate
+    ? (gate.passed ? 'PASS (' + gate.score + '/8)' : 'WARN (' + gate.score + '/8: ' + gate.failedReasons.join(', ') + ')')
+    : 'N/A';
+  const linkBadge = job.urlAudit
+    ? 'checked=' + job.urlAudit.checked + ', ok=' + job.urlAudit.ok + ', restricted=' + job.urlAudit.restricted + ', dead404=' + job.urlAudit.dead.length
+    : 'disabled';
+
+  const mailSubject = '[UR 완료][' + (gate && gate.passed ? 'OK' : '품질확인') + '] ' + job.title;
+  const mailBody =
+    (job.clientReqId ? 'CLIENT_REQ_ID: ' + job.clientReqId + '\n' : '') +
+    'JOB_ID: ' + job.jobId + '\n' +
+    'GOOGLE_DOCS_URL: ' + docInfo.url + '\n' +
+    'DRIVE_FOLDER_URL: ' + job.folderUrl + '\n' +
+    'QUALITY_GATE: ' + qBadge + '\n' +
+    'URL_HEALTH_AUDIT: ' + linkBadge + '\n---\n' +
+    'Ultimate Gemini Solver v7 (Cloud Serverless) 작업이 완료되었습니다.\n\n' +
+    '■ Google Docs 최종 보고서:\n' + docInfo.url + '\n\n' +
+    '■ Google Drive 아카이브:\n' + job.folderUrl + '\n\n' +
+    '■ 실행 요약:\n' +
+    '- Mode: ' + (job.mode || 'super') + ' (W2_SKIPPED=' + Boolean(job.w2Skipped) + ', W35_QA=' + Boolean(job.w35Dispatched) + ')\n' +
+    '- 소요 시간: ' + formatDuration_(now - job.createdAt) + '\n' +
+    '- 호출: Account A ' + job.callsA + '회 / Account B ' + job.callsB + '회\n' +
+    '- 8-Gate 품질: ' + qBadge + '\n' +
+    '- HTTP 링크 검수: ' + linkBadge + '\n\n' +
+    boundText_(enrichedMd, 1400);
+
+  const mdBlob = DriveApp.getFileById(finalMdFileId).getBlob().setName(job.jobId + '_FINAL_REPORT.md');
+  GmailApp.sendEmail(CONFIG.MASTER_EMAIL, mailSubject, mailBody, { attachments: [mdBlob] });
+  if (CONFIG.NOTIFY_EMAIL && isValidEmail_(CONFIG.NOTIFY_EMAIL) && CONFIG.NOTIFY_EMAIL.toLowerCase() !== CONFIG.MASTER_EMAIL.toLowerCase()) {
+    try {
+      GmailApp.sendEmail(CONFIG.NOTIFY_EMAIL, mailSubject, mailBody, { attachments: [mdBlob] });
+    } catch (e) {
+      logM_('Non-fatal NOTIFY_EMAIL send error: ' + e);
+    }
+  }
+}
+
+function writeAuditLogFile_(folder, job, now) {
+  saveTextFile_(
+    folder,
+    '99_run_audit_log.md',
+    '# Run Audit Log (' + job.jobId + ')\n\n' +
+      '- Title: ' + job.title + '\n' +
+      '- Architecture: `Cloud v7 (3-Wave + Markov Reflection + 8-Gate)`\n' +
+      '- Mode: `' + (job.mode || 'super') + '` | W2_Skipped: `' + Boolean(job.w2Skipped) + '` | W35_QA: `' + Boolean(job.w35Dispatched) + '`\n' +
+      '- State: `' + job.state + '`\n' +
+      '- Calls: A=' + job.callsA + ', B=' + job.callsB + '\n' +
+      '- Duration: ' + formatDuration_(now - job.createdAt) + '\n' +
+      (job.finalDocUrl ? '- Google Docs: ' + job.finalDocUrl + '\n' : '') +
+      '\n## Timeline\n' + (job.timeline || []).map(function (t) { return '- ' + t; }).join('\n') +
+      '\n\n## Warnings\n' + ((job.warnings || []).length ? job.warnings.map(function (w) { return '- ' + w; }).join('\n') : '- None') + '\n'
+  );
+}
+
+function failJob_(job, reason, now) {
+  job.state = 'FAILED';
+  job.completedAt = now;
+  pushWarning_(job, reason);
+  pushTimeline_(job, '[' + formatKst_(now) + '] FAILED: ' + reason);
+  GmailApp.sendEmail(
+    CONFIG.MASTER_EMAIL,
+    '[UR 중단] ' + job.title + ' (' + job.jobId + ')',
+    (job.clientReqId ? 'CLIENT_REQ_ID: ' + job.clientReqId + '\n' : '') +
+      'JOB_ID: ' + job.jobId + '\n---\n작업이 중단되었습니다.\n- 사유: ' + reason +
+      '\n- Drive: ' + job.folderUrl + '\nTimeline:\n' + (job.timeline || []).join('\n')
+  );
+}
+
+// ============================================================================
+// 12-Slot 15-Min Cooldown & Cold-Spill Dispatcher
+// ============================================================================
+
+function loadSlotTimestamps_() {
+  const raw = PropertiesService.getScriptProperties().getProperty(MASTER_KEYS.SLOT_TIMESTAMPS);
+  if (!raw) return {};
+  try {
+    const p = JSON.parse(raw);
+    return p && typeof p === 'object' ? p : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveSlotTimestamps_(map) {
+  PropertiesService.getScriptProperties().setProperty(MASTER_KEYS.SLOT_TIMESTAMPS, JSON.stringify(map));
+}
+
+function pickColdSlot_(job, preferredAcct, now) {
+  const count = Math.max(1, CONFIG.SLOT_COUNT || 6);
+  const tsMap = loadSlotTimestamps_();
+  const order = preferredAcct === 'A' ? ['A', 'B'] : ['B', 'A'];
+
+  function bestForAcct(acct) {
+    let bestCold = null;
+    let oldestWarm = null;
+    const startIdx = acct === 'A' ? Number(job.slotIdxA || 0) : Number(job.slotIdxB || 0);
+    for (let k = 0; k < count; k++) {
+      const s = (startIdx + k) % count;
+      const key = acct + ':' + s;
+      const last = Number(tsMap[key] || 0);
+      const age = now - last;
+      if (!last || age >= CONFIG.SLOT_COOLDOWN_MS) {
+        if (!bestCold) bestCold = { acct: acct, slot: s, age: age, key: key, warm: false };
+      }
+      if (!oldestWarm || last < oldestWarm.last) {
+        oldestWarm = { acct: acct, slot: s, last: last, age: age, key: key, warm: true };
+      }
+    }
+    return bestCold || oldestWarm;
+  }
+
+  const first = bestForAcct(order[0]);
+  let chosen = first;
+  if (first && first.warm) {
+    const alt = bestForAcct(order[1]);
+    if (alt && !alt.warm) chosen = alt;
+  }
+
+  tsMap[chosen.key] = now;
+  saveSlotTimestamps_(tsMap);
+  if (chosen.acct === 'A') job.slotIdxA = (chosen.slot + 1) % count;
+  else job.slotIdxB = (chosen.slot + 1) % count;
+  return chosen;
+}
+
+function nextSlotForAccount_(job, acct) {
+  const count = Math.max(1, CONFIG.SLOT_COUNT || 6);
+  if (acct === 'A') {
+    const s = Number(job.slotIdxA || 0) % count;
+    job.slotIdxA = (s + 1) % count;
+    return s;
+  }
+  const s = Number(job.slotIdxB || 0) % count;
+  job.slotIdxB = (s + 1) % count;
+  return s;
 }
 
 function toPlusAlias_(email, tag) {
@@ -956,86 +1572,45 @@ function toPlusAlias_(email, tag) {
   return local + '+' + tag + domain;
 }
 
-function reDispatchCanaryStage_(job, acct, stage, reason, now) {
-  const waveMap = {
-    BONE_SCOUT: 'w1', FLESH_SCOUT: 'w1',
-    ADVERSARIAL_KILLER: 'w2', CONSTRAINED_REFRAMER: 'w2',
-    BREAK_FRONTAL: 'w3', BREAK_LATERAL: 'w3',
-    CROSS_AUDIT_LATERAL: 'w4', CROSS_AUDIT_FRONTAL: 'w4',
-    REEVOLVE_PRIMARY: 'w45', REEVOLVE_PLANB_SPOF: 'w45',
-  };
-  const wk = waveMap[stage];
-  if (!wk) return;
-  const basePayload = buildPayloadForWaveRole_(job, wk, acct);
-  const warningHeader =
+function reDispatchCanaryStageV7_(job, acct, stage, reason, now) {
+  const payload =
+    stage.indexOf('W1_') === 0
+      ? buildWave1RolePayload_(job, stage, 0)
+      : (stage.indexOf('W2_') === 0 ? buildWave2Payload_(job, stage) : '');
+  if (!payload) return;
+  const warning =
     '## [CANARY RETRY — PREVIOUS DRAFT REJECTED: ' + reason + ']\n' +
-    '- Your previous draft failed our automated anti-downgrade quality check.\n' +
-    '- You MUST produce >=2,500 chars with >=5 unique live https:// URLs and >=5 verbatim 5+ word QUOTE:"..." entries.\n\n';
-  dispatchStageEmail_(job, acct, stage, warningHeader + basePayload, now, { isNudge: true });
+    '- Must contain >=1,400 chars, >=2 live https:// URLs, and >=2 verbatim 5+ word QUOTE:"..." entries.\n\n';
+  dispatchStageEmailV7_(job, acct, stage, warning + payload, now, { isNudge: true });
 }
 
-function nudgeStalledSequentialStage_(job, now) {
-  job.nudgeSentStage = job.state;
-  if (job.state === 'WAVE0_SPEC_RUNNING') {
-    const briefFull = readDriveFile_(job.files.brief);
-    const problemBrief = readSectionOrBound_(briefFull, 'Problem & Criteria', 2200);
-    const trackA = readSectionOrBound_(briefFull, 'Track A Focus', 1200);
-    const trackB = readSectionOrBound_(briefFull, 'Track B Focus', 1200);
-    dispatchStageEmail_(job, 'A', 'SPEC_ROUTER', buildWave0SpecRouterPayload_(job, problemBrief, trackA, trackB), now, { isNudge: true });
-  } else if (job.state === 'WAVE5_JUDGE_RUNNING') {
-    const role = job.rawA2A ? 'DEEP_BREAK_FINAL' : 'CLEAN_JUDGE';
-    const payload = job.rawA2A ? buildWave5RawFinalPayload_(job) : buildWave5CleanJudgePayload_(job, null);
-    dispatchStageEmail_(job, 'A', role, payload, now, { isNudge: true });
-  } else if (job.state === 'QUALITY_RETRY_RUNNING') {
-    const retryAcct = job.retryTargetAccount || 'A';
-    dispatchStageEmail_(job, retryAcct, 'JUDGE_REWRITE', buildWave5CleanJudgePayload_(job, job.qualityReport), now, { isNudge: true });
-  } else if (job.state === 'WAVE6_QA_RUNNING') {
-    dispatchStageEmail_(job, 'B', 'TRIAGE_QA', buildWave6TriageQaPayload_(job), now, { isNudge: true });
-  }
-}
-
-function pickQualityRetryAccount_(job) {
-  const maxPerAcct = job.allowEmergencyExtra ? CONFIG.EMERGENCY_MAX_CALLS_PER_ACCOUNT : CONFIG.DEFAULT_MAX_CALLS_PER_ACCOUNT;
-  const candidates = [
-    { acct: 'A', calls: job.callsA, lastFinished: job.lastFinishedA },
-    { acct: 'B', calls: job.callsB, lastFinished: job.lastFinishedB },
-  ].filter(function (c) {
-    return c.calls < maxPerAcct;
-  });
-
-  if (candidates.length === 0) return null;
-  candidates.sort(function (x, y) {
-    if (x.calls !== y.calls) return x.calls - y.calls;
-    return x.lastFinished - y.lastFinished;
-  });
-  return candidates[0].acct;
-}
-
-function dispatchStageEmail_(job, acct, stage, body, now, opts) {
+function dispatchStageEmailV7_(job, preferredAcct, stage, body, now, opts) {
   const isNudge = Boolean(opts && opts.isNudge);
+  const chosen = pickColdSlot_(job, preferredAcct || 'A', now);
+  const acct = chosen.acct;
+  const slot = chosen.slot;
 
   const sentToday = getDailySendCountM_();
   if (sentToday >= CONFIG.MAX_DAILY_SENDS) {
-    pushWarning_(job, '일일 이메일 안전 한도 도달(' + sentToday + '/' + CONFIG.MAX_DAILY_SENDS + ')으로 ' + stage + ' 발송 지연');
-    logM_('CRITICAL: Daily send safety cap reached ' + sentToday + '/' + CONFIG.MAX_DAILY_SENDS);
-    return;
+    pushWarning_(job, '일일 이메일 안전 한도 도달(' + sentToday + '/' + CONFIG.MAX_DAILY_SENDS + ')으로 ' + stage + ' 발송 보류');
+    return { acct: acct, slot: slot };
   }
 
-  const recipient = acct === 'A' ? toPlusAlias_(CONFIG.MASTER_EMAIL, CONFIG.MASTER_ALIAS_TAG) : CONFIG.WORKER_B_EMAIL;
-  const reqSubject = '[UR][REQ][' + job.jobId + '][' + stage + '] ' + job.title + (isNudge ? ' [RETRY]' : '');
+  const aliasTag = slot === 0 ? CONFIG.MASTER_ALIAS_TAG : CONFIG.MASTER_ALIAS_TAG + slot;
+  const baseAddr = acct === 'A' ? CONFIG.MASTER_EMAIL : CONFIG.WORKER_B_EMAIL;
+  const recipient = toPlusAlias_(baseAddr, aliasTag);
+  const reqPrefix = slot === 0 ? '[UR][REQ]' : '[UR-S' + slot + '][REQ]';
+  const reqSubject = reqPrefix + '[' + job.jobId + '][' + stage + '] ' + job.title + (isNudge ? ' [RETRY]' : '');
   const resSubject = '[UR][RES][' + job.jobId + '][' + stage + '] ' + job.title;
-  const maxCalls = job.allowEmergencyExtra ? CONFIG.EMERGENCY_MAX_CALLS_PER_ACCOUNT : CONFIG.DEFAULT_MAX_CALLS_PER_ACCOUNT;
-  const budgetLeftA = Math.max(0, maxCalls - job.callsA - (!isNudge && acct === 'A' ? 1 : 0));
-  const budgetLeftB = Math.max(0, maxCalls - job.callsB - (!isNudge && acct === 'B' ? 1 : 0));
 
   let fullBody =
     'JOB_ID: ' + job.jobId +
     '\nROLE: ' + stage +
     '\nREPLY_SUBJECT: ' + resSubject +
     '\nTODAY_DATE: ' + formatDateOnly_(now) +
-    '\nTOPOLOGY: PURE_GOOGLE_V5' +
-    '\nEXECUTION_MODE: ' + (job.executionMode || 'MODE_P') +
-    '\nBUDGET_REMAINING_AFTER_THIS: A=' + budgetLeftA + ', B=' + budgetLeftB +
+    '\nTOPOLOGY: CLOUD_V7_3WAVE' +
+    '\nMODE: ' + String(job.mode || 'super').toUpperCase() +
+    '\nSLOT: ' + acct + '-S' + slot + (acct !== preferredAcct ? ' (COLD_SPILL_FROM_' + preferredAcct + ')' : '') +
     '\n---\n\n' +
     PINNED_CONSTRAINTS_BLOCK + '\n\n' +
     body;
@@ -1047,7 +1622,6 @@ function dispatchStageEmail_(job, acct, stage, body, now, opts) {
       fullBody =
         fullBody.slice(0, CONFIG.MAX_EMAIL_BODY_CHARS - 600) +
         '\n\n[PAYLOAD_TRIMMED_200KB_GUARD: full_drive_file_id=' + offId + ', original_chars=' + fullBody.length + ']';
-      logM_('Offloaded oversized payload for ' + stage + ' to Drive (' + offId + ').');
     } catch (e) {
       fullBody = fullBody.slice(0, CONFIG.MAX_EMAIL_BODY_CHARS);
     }
@@ -1057,366 +1631,16 @@ function dispatchStageEmail_(job, acct, stage, body, now, opts) {
   incrementDailySendCountM_();
 
   if (!isNudge) {
-    if (acct === 'A') {
-      job.callsA += 1;
-      job.lastSentA = now;
-    } else {
-      job.callsB += 1;
-      job.lastSentB = now;
-    }
+    if (acct === 'A') job.callsA += 1;
+    else job.callsB += 1;
     recordQuotaUsage_(acct, job.jobId, stage, now);
-    pushTimeline_(job, '[' + formatKst_(now) + '] Dispatched ' + stage + ' -> Account ' + acct + ' (A:' + job.callsA + ', B:' + job.callsB + ')');
-  } else {
-    pushTimeline_(job, '[' + formatKst_(now) + '] Auto-nudge/canary retry ' + stage + ' -> Account ' + acct);
+    pushTimeline_(job, '[' + formatKst_(now) + '] Dispatched ' + stage + ' -> ' + acct + '-S' + slot);
   }
+  return { acct: acct, slot: slot };
 }
 
 // ============================================================================
-// Pure-Google v5 A2A Payload Builders (Wave 0 + Blind Waves + Discard-All 4.5)
-// ============================================================================
-
-function readSpecContractBlock_(job, maxChars) {
-  if (!job.files || !job.files.specContract) return '';
-  const raw = readDriveFile_(job.files.specContract);
-  if (!raw) return '';
-  return '## WAVE 0 SPEC_CONTRACT & EXECUTION_MODE (' + (job.executionMode || 'MODE_P') + ')\n' + boundText_(raw, maxChars || 3200);
-}
-
-function buildPayloadForWaveRole_(job, waveKey, acct) {
-  const briefFull = readDriveFile_(job.files.brief);
-  const problemBrief = readSectionOrBound_(briefFull, 'Problem & Criteria', 2200);
-  const trackA = readSectionOrBound_(briefFull, 'Track A Focus', 1200);
-  const trackB = readSectionOrBound_(briefFull, 'Track B Focus', 1200);
-
-  if (waveKey === 'w1') {
-    return acct === 'A'
-      ? buildWave1BoneScoutPayload_(job, problemBrief, trackA)
-      : buildWave1FleshScoutPayload_(job, problemBrief, trackB);
-  }
-  if (waveKey === 'w2') {
-    return acct === 'A' ? buildWave2KillerPayload_(job, problemBrief) : buildWave2ReframerPayload_(job, problemBrief);
-  }
-  if (waveKey === 'w3') {
-    return acct === 'A'
-      ? buildWave3BreakFrontalPayload_(job, problemBrief, trackA)
-      : buildWave3BreakLateralPayload_(job, problemBrief, trackB);
-  }
-  if (waveKey === 'w4') {
-    return acct === 'A' ? buildWave4AuditLateralPayload_(job, problemBrief) : buildWave4AuditFrontalPayload_(job, problemBrief);
-  }
-  return acct === 'A' ? buildWave45ReevolvePrimaryPayload_(job, problemBrief) : buildWave45ReevolvePlanBPayload_(job, problemBrief);
-}
-
-function buildWave0SpecRouterPayload_(job, problemBrief, trackA, trackB) {
-  return (
-    '## ORIGINAL USER REQUEST\n' + problemBrief +
-    (trackA ? '\n\n## INITIAL TRACK A HINT\n' + trackA : '') +
-    (trackB ? '\n\n## INITIAL TRACK B HINT\n' + trackB : '') +
-    '\n\n## WAVE 0: SPEC_ROUTER (TREE OF CLARIFICATIONS & DECOMPOSITION ROUTER — 10~14 LOOKUPS, <=3.5 MIN)\n' +
-    '- Line 1 MUST be `EXECUTION_MODE: MODE_S` (tightly-coupled sequential constraints -> preserve deep constraint chain) OR `EXECUTION_MODE: MODE_P` (cleanly decomposable into orthogonal axes).\n' +
-    '- Disambiguate every underspecified requirement into a concrete `## SPEC_CONTRACT` with: (a) `SOLUTION_FREE_GOAL` (1 sentence stating the true desired outcome WITHOUT naming any tool, API, or implementation method), (b) `REQUESTED_MEANS` (user-mentioned tools/methods that remain replaceable unless bound by a real limit), (c) constraints tagged `[REAL_LIMIT]` (physical/engine/legal/hard-budget fact), `[INHERITED_LIMIT]` (convention/legacy habit — state origin/why for Wave 1 re-check), or `[UNVERIFIED]`, and (d) measurable pass/fail criteria & forbidden actions.\n' +
-    '- List <=3 `## ASSUMPTION_BRANCHES` + `## INITIAL_SPOF_HYPOTHESES` + initial `## EVIDENCE_LEDGER` (5+ primary URLs w/ 5+ word quotes) + required footer blocks.'
-  );
-}
-
-function buildWave1BoneScoutPayload_(job, problemBrief, trackAFocus) {
-  const specBlock = readSpecContractBlock_(job, 2800);
-  const urlBlock = buildDoNotRevisitBlock_(job);
-  return (
-    (specBlock ? specBlock + '\n\n' : '') +
-    (urlBlock ? urlBlock + '\n\n' : '') +
-    '## ORIGINAL PROBLEM\n' + problemBrief +
-    '\n\n## WAVE 1-A: BONE_SCOUT (NGT BLIND OFFICIAL SPEC & ARCHITECTURE RECON — 20~24 LOOKUPS)\n' +
-    (trackAFocus ? 'Focus hint: ' + trackAFocus + '\n' : '') +
-    (job.executionMode === 'MODE_S'
-      ? '- MODE_S DIRECTIVE: Maintain strict end-to-end sequential constraint alignment with SPEC_CONTRACT.\n'
-      : '- MODE_P DIRECTIVE: Map orthogonal official spec axes cleanly.\n') +
-    '- Verify every `[INHERITED_LIMIT]` / `[UNVERIFIED]` constraint in SPEC_CONTRACT against current primary docs: if its original cause no longer exists, explicitly retire it in `## STATE_DIFF` (`LOCK:` / `SOLVE_WALL:`).\n' +
-    '- Run completely BLIND in parallel with FLESH_SCOUT. Output CAND-BONE-1/2, official walls, ## EVIDENCE_LEDGER (>=5 verbatim quotes & URLs), ## UNKNOWN_UNKNOWNS, ## STATE_DIFF, ## META_REVIEW_OUT.'
-  );
-}
-
-function buildWave1FleshScoutPayload_(job, problemBrief, trackBFocus) {
-  const specBlock = readSpecContractBlock_(job, 2800);
-  const urlBlock = buildDoNotRevisitBlock_(job);
-  return (
-    (specBlock ? specBlock + '\n\n' : '') +
-    (urlBlock ? urlBlock + '\n\n' : '') +
-    '## ORIGINAL PROBLEM\n' + problemBrief +
-    '\n\n## WAVE 1-B: FLESH_SCOUT (NGT BLIND FIELD FAILURES, GITHUB ISSUES & BYPASS RECON — 20~24 LOOKUPS)\n' +
-    (trackBFocus ? 'Focus hint: ' + trackBFocus + '\n' : '') +
-    '- Run completely BLIND in parallel with BONE_SCOUT. Focus strictly on real GitHub issues, production breakages, hidden billing/OS/ToS traps, and working workarounds.\n' +
-    '- Audit `[INHERITED_LIMIT]` / `[UNVERIFIED]` constraints in SPEC_CONTRACT against current field evidence to separate outdated folklore from still-active traps.\n' +
-    '- Output CAND-FLESH-1/2, field walls, ## EVIDENCE_LEDGER (>=5 verbatim quotes & URLs), ## UNKNOWN_UNKNOWNS, ## STATE_DIFF, ## META_REVIEW_OUT.'
-  );
-}
-
-function buildWave2KillerPayload_(job, problemBrief) {
-  const specBlock = readSpecContractBlock_(job, 2500);
-  const ledgerBlock = buildEvidenceLedgerBlock_(job, 45);
-  const stateBlock = buildStateGraphBlock_(job);
-  const urlBlock = buildDoNotRevisitBlock_(job);
-  return (
-    '## WAVE 2-A: ADVERSARIAL_KILLER (ABSENCE-FIRST FALSIFICATION BOUNTY AUDITOR — 18~22 NEW LOOKUPS)\n' +
-    '- Absence-First rule: Agreeing = 0 pts. Hunt factual errors, constraint violations, hidden quotas, and ToS collisions in the Raw Evidence Ledger.\n' +
-    '- Explicitly enumerate `## PRIMARY_SPOF_SET` (single points of failure of mainstream candidates) and `## CHEAPEST_KILL_TESTS`.\n\n' +
-    (specBlock ? specBlock + '\n\n' : '') +
-    (stateBlock ? stateBlock + '\n\n' : '') +
-    (ledgerBlock ? ledgerBlock + '\n\n' : '') +
-    (urlBlock ? urlBlock + '\n\n' : '') +
-    '## ORIGINAL PROBLEM\n' + problemBrief +
-    '\n\n## REQUIRED OUTPUT\n## OPEN_BLOCKERS, ## KILLED_IDEAS, ## PRIMARY_SPOF_SET, ## CHEAPEST_KILL_TESTS, ## EVIDENCE_LEDGER, ## UNKNOWN_UNKNOWNS, ## STATE_DIFF, ## META_REVIEW_OUT, ## NEXT_AI_DIRECTIVE.'
-  );
-}
-
-function buildWave2ReframerPayload_(job, problemBrief) {
-  const specBlock = readSpecContractBlock_(job, 2500);
-  const ledgerBlock = buildEvidenceLedgerBlock_(job, 45);
-  const stateBlock = buildStateGraphBlock_(job);
-  const urlBlock = buildDoNotRevisitBlock_(job);
-  return (
-    '## WAVE 2-B: CONSTRAINED_REFRAMER (XY-PREMISE DESTROYER + ZERO-SHARED-SPOF — 18~22 NEW LOOKUPS)\n' +
-    '- Destroy flawed XY premises and discover orthogonal axes whose single points of failure have ZERO overlap with the mainstream approach.\n' +
-    '- Anchor reframing strictly to `SOLUTION_FREE_GOAL` + `[REAL_LIMIT]` facts; freely drop or replace `REQUESTED_MEANS` and retired `[INHERITED_LIMIT]` rules.\n' +
-    '- 3-LOCK CONTRACT: (1) >=2 [E##] refs, (2) PRIOR_ART_GATE w/ 5+ word quote, (3) WORKABILITY_SKETCH + CHEAPEST_KILL_TEST + ZERO_SHARED_SPOF_PROOF.\n\n' +
-    (specBlock ? specBlock + '\n\n' : '') +
-    (stateBlock ? stateBlock + '\n\n' : '') +
-    (ledgerBlock ? ledgerBlock + '\n\n' : '') +
-    (urlBlock ? urlBlock + '\n\n' : '') +
-    '## ORIGINAL PROBLEM\n' + problemBrief +
-    '\n\n## REQUIRED OUTPUT\n## REFRAMED_AXES, ## EVIDENCE_LEDGER, ## UNKNOWN_UNKNOWNS, ## STATE_DIFF, ## META_REVIEW_OUT, ## NEXT_AI_DIRECTIVE.'
-  );
-}
-
-function buildWave3BreakFrontalPayload_(job, problemBrief, trackAFocus) {
-  const specBlock = readSpecContractBlock_(job, 2400);
-  const metaBlock = buildMetaReviewBlock_(job);
-  const stateBlock = buildStateGraphBlock_(job);
-  const ledgerBlock = buildEvidenceLedgerBlock_(job, 45);
-  const urlBlock = buildDoNotRevisitBlock_(job);
-  const killerRaw = job.files.w2Killer ? boundText_(readDriveFile_(job.files.w2Killer), 6000) : '(Killer pending)';
-  return (
-    (metaBlock ? metaBlock + '\n\n' : '') +
-    (specBlock ? specBlock + '\n\n' : '') +
-    '## WAVE 3-A: BREAK_FRONTAL (NGT BLIND HEAD-ON BREAKTHROUGH — 20~24 NEW LOOKUPS)\n' +
-    '- Run completely BLIND in parallel with BREAK_LATERAL. Eliminate OPEN_BLOCKERS directly via verified configs, APIs, patches, and runnable commands.\n' +
-    (trackAFocus ? '- Track A Hint: ' + trackAFocus + '\n' : '') +
-    '- Enforce PROPOSAL_CONTRACT including explicit SPOF_LIST, CHEAPEST_KILL_TEST, and SUSPECTED_2ND_ORDER_TRAPS.\n' +
-    '- MINIMUM-VIABLE-BASELINE CHECK: State the simplest version that satisfies `SOLUTION_FREE_GOAL` + `[REAL_LIMIT]`; every added module/layer above that baseline MUST map 1:1 to a proven blocker or `[E##]` failure, else drop it.\n\n' +
-    (stateBlock ? stateBlock + '\n\n' : '') +
-    (ledgerBlock ? ledgerBlock + '\n\n' : '') +
-    (urlBlock ? urlBlock + '\n\n' : '') +
-    '## ORIGINAL PROBLEM\n' + problemBrief +
-    '\n\n## WAVE 2 ADVERSARIAL KILLER FINDINGS\n' + killerRaw
-  );
-}
-
-function buildWave3BreakLateralPayload_(job, problemBrief, trackBFocus) {
-  const specBlock = readSpecContractBlock_(job, 2400);
-  const metaBlock = buildMetaReviewBlock_(job);
-  const stateBlock = buildStateGraphBlock_(job);
-  const ledgerBlock = buildEvidenceLedgerBlock_(job, 45);
-  const urlBlock = buildDoNotRevisitBlock_(job);
-  const reframerRaw = job.files.w2Reframer ? boundText_(readDriveFile_(job.files.w2Reframer), 6000) : '(Reframer pending)';
-  return (
-    (metaBlock ? metaBlock + '\n\n' : '') +
-    (specBlock ? specBlock + '\n\n' : '') +
-    '## WAVE 3-B: BREAK_LATERAL (NGT BLIND LATERAL BYPASS & INDEPENDENT PLAN B — 20~24 NEW LOOKUPS)\n' +
-    '- Run completely BLIND in parallel with BREAK_FRONTAL. Route AROUND OPEN_BLOCKERS on Reframer axes to build a complete, battle-tested lateral architecture with explicit SPOF_LIST.\n' +
-    (trackBFocus ? '- Track B Hint: ' + trackBFocus + '\n' : '') +
-    '- Enforce PROPOSAL_CONTRACT including SPOF_LIST, CHEAPEST_KILL_TEST, and SUSPECTED_2ND_ORDER_TRAPS.\n' +
-    '- GROUND-UP REBUILD & MINIMUM-BASELINE CHECK: Design first purely from `SOLUTION_FREE_GOAL` + `[REAL_LIMIT]` + verified `[E##]` facts without referencing mainstream/legacy architecture; compare against mainstream ONLY after the design is complete, and justify every component above Minimum Viable Baseline 1:1.\n\n' +
-    (stateBlock ? stateBlock + '\n\n' : '') +
-    (ledgerBlock ? ledgerBlock + '\n\n' : '') +
-    (urlBlock ? urlBlock + '\n\n' : '') +
-    '## ORIGINAL PROBLEM\n' + problemBrief +
-    '\n\n## WAVE 2 CONSTRAINED REFRAMER AXES\n' + reframerRaw
-  );
-}
-
-function buildWave4AuditLateralPayload_(job, problemBrief) {
-  const specBlock = readSpecContractBlock_(job, 2200);
-  const stateBlock = buildStateGraphBlock_(job);
-  const ledgerBlock = buildEvidenceLedgerBlock_(job, 40);
-  const urlBlock = buildDoNotRevisitBlock_(job);
-  const lateralRaw = job.files.w3Lateral ? boundText_(readDriveFile_(job.files.w3Lateral), 9000) : '(BREAK_LATERAL missing)';
-  return (
-    '## WAVE 4-A: CROSS_AUDIT_LATERAL (DEDICATED HOSTILE SNIPER ON LATERAL PROPOSAL — 16~20 NEW LOOKUPS)\n' +
-    '- ANTI-SYCOPHANCY RULE: Deference phrases are FORBIDDEN. Run fresh primary lookups to find fatal 2nd-order traps.\n' +
-    '- PLAIN-LANGUAGE CAUSAL & BLOAT AUDIT: Strip jargon/buzzwords and trace the core breakthrough in 3 plain causal sentences; flag any hand-waved leap, unverified assumption, or complexity above Minimum Viable Baseline lacking a 1:1 `[REAL_LIMIT]`/`[E##]` justification as a defect.\n' +
-    '- Line 1 MUST be `TARGET_VERDICT: SURVIVED | NEEDS_PATCH | KILLED` (if NEEDS_PATCH or KILLED -> automatically unlocks Wave 4.5 Discard-All Re-Evolution!).\n\n' +
-    (specBlock ? specBlock + '\n\n' : '') +
-    (stateBlock ? stateBlock + '\n\n' : '') +
-    (ledgerBlock ? ledgerBlock + '\n\n' : '') +
-    (urlBlock ? urlBlock + '\n\n' : '') +
-    '## ORIGINAL PROBLEM\n' + problemBrief +
-    '\n\n## TARGET PROPOSAL TO SNIPE: BREAK_LATERAL\n' + lateralRaw +
-    '\n\n## REQUIRED OUTPUT\nTARGET_VERDICT + ## FATAL_AND_2ND_ORDER_TRAPS + ## REQUIRED_PATCHES + ## DISAGREEMENT_POINTS + ## EVIDENCE_LEDGER + ## STATE_DIFF + ## META_REVIEW_OUT.'
-  );
-}
-
-function buildWave4AuditFrontalPayload_(job, problemBrief) {
-  const specBlock = readSpecContractBlock_(job, 2200);
-  const stateBlock = buildStateGraphBlock_(job);
-  const ledgerBlock = buildEvidenceLedgerBlock_(job, 40);
-  const urlBlock = buildDoNotRevisitBlock_(job);
-  const frontalRaw = job.files.w3Frontal ? boundText_(readDriveFile_(job.files.w3Frontal), 9000) : '(BREAK_FRONTAL missing)';
-  return (
-    '## WAVE 4-B: CROSS_AUDIT_FRONTAL (DEDICATED HOSTILE SNIPER ON FRONTAL PROPOSAL — 16~20 NEW LOOKUPS)\n' +
-    '- ANTI-SYCOPHANCY RULE: Deference phrases are FORBIDDEN. Run fresh primary lookups to find fatal 2nd-order traps.\n' +
-    '- PLAIN-LANGUAGE CAUSAL & BLOAT AUDIT: Strip jargon/buzzwords and trace the core breakthrough in 3 plain causal sentences; flag any hand-waved leap, unverified assumption, or complexity above Minimum Viable Baseline lacking a 1:1 `[REAL_LIMIT]`/`[E##]` justification as a defect.\n' +
-    '- Line 1 MUST be `TARGET_VERDICT: SURVIVED | NEEDS_PATCH | KILLED` (if NEEDS_PATCH or KILLED -> automatically unlocks Wave 4.5 Discard-All Re-Evolution!).\n\n' +
-    (specBlock ? specBlock + '\n\n' : '') +
-    (stateBlock ? stateBlock + '\n\n' : '') +
-    (ledgerBlock ? ledgerBlock + '\n\n' : '') +
-    (urlBlock ? urlBlock + '\n\n' : '') +
-    '## ORIGINAL PROBLEM\n' + problemBrief +
-    '\n\n## TARGET PROPOSAL TO SNIPE: BREAK_FRONTAL\n' + frontalRaw +
-    '\n\n## REQUIRED OUTPUT\nTARGET_VERDICT + ## FATAL_AND_2ND_ORDER_TRAPS + ## REQUIRED_PATCHES + ## DISAGREEMENT_POINTS + ## EVIDENCE_LEDGER + ## STATE_DIFF + ## META_REVIEW_OUT.'
-  );
-}
-
-function buildWave45ReevolvePrimaryPayload_(job, problemBrief) {
-  // DISCARD-ALL FRESH CONTEXT RESET: NO Wave 1~3 noisy transcripts! ONLY SPEC_CONTRACT + Raw Ledger + Wave 4 Fatal Traps!
-  const specBlock = readSpecContractBlock_(job, 2600);
-  const metaBlock = buildMetaReviewBlock_(job);
-  const stateBlock = buildStateGraphBlock_(job);
-  const ledgerBlock = buildEvidenceLedgerBlock_(job, 55);
-  const urlBlock = buildDoNotRevisitBlock_(job);
-  const auditF = job.files.w4AuditFrontal ? boundText_(readDriveFile_(job.files.w4AuditFrontal), 5500) : '';
-  const auditL = job.files.w4AuditLateral ? boundText_(readDriveFile_(job.files.w4AuditLateral), 5500) : '';
-
-  return (
-    '## WAVE 4.5-A: REEVOLVE_PRIMARY (DISCARD-ALL FRESH CONTEXT RE-EVOLUTION — 18~22 NEW LOOKUPS)\n' +
-    '- DISCARD-ALL RESET: Prior failed drafts were intentionally purged to eliminate Context Rot (+12.1pt lift).\n' +
-    '- Synthesize a brand-new, production-hardened PRIMARY WINNER (or hybrid) that resolves EVERY fatal trap & required patch caught in Wave 4 with verified primary commands/configs/versions.\n' +
-    '- ANTI-BLOAT DELTA RULE: Compare the patched winner against Minimum Viable Baseline; retain ONLY components that map 1:1 to a `[REAL_LIMIT]` or verified Wave 4 fatal trap (cut defensive/speculative bloat).\n\n' +
-    (metaBlock ? metaBlock + '\n\n' : '') +
-    (specBlock ? specBlock + '\n\n' : '') +
-    (stateBlock ? stateBlock + '\n\n' : '') +
-    (ledgerBlock ? ledgerBlock + '\n\n' : '') +
-    (urlBlock ? urlBlock + '\n\n' : '') +
-    '## ORIGINAL PROBLEM\n' + problemBrief +
-    '\n\n## WAVE 4 FATAL TRAPS & REQUIRED PATCHES (FRONTAL AUDIT: ' + (job.verdictFrontal || '-') + ')\n' + auditF +
-    '\n\n## WAVE 4 FATAL TRAPS & REQUIRED PATCHES (LATERAL AUDIT: ' + (job.verdictLateral || '-') + ')\n' + auditL +
-    '\n\n## REQUIRED OUTPUT\n## PATCHED_WINNER_SPEC (1:1 patch matrix + verified code/commands + SPOF_LIST + CHEAPEST_KILL_TEST) + ## EVIDENCE_LEDGER + ## STATE_DIFF.'
-  );
-}
-
-function buildWave45ReevolvePlanBPayload_(job, problemBrief) {
-  // DISCARD-ALL FRESH CONTEXT RESET for ZERO-SHARED-SPOF PLAN B!
-  const specBlock = readSpecContractBlock_(job, 2600);
-  const metaBlock = buildMetaReviewBlock_(job);
-  const stateBlock = buildStateGraphBlock_(job);
-  const ledgerBlock = buildEvidenceLedgerBlock_(job, 55);
-  const urlBlock = buildDoNotRevisitBlock_(job);
-  const auditF = job.files.w4AuditFrontal ? boundText_(readDriveFile_(job.files.w4AuditFrontal), 4500) : '';
-  const auditL = job.files.w4AuditLateral ? boundText_(readDriveFile_(job.files.w4AuditLateral), 4500) : '';
-
-  return (
-    '## WAVE 4.5-B: REEVOLVE_PLANB_SPOF (DISCARD-ALL ZERO-SHARED-SPOF INDEPENDENT PLAN B — 18~22 NEW LOOKUPS)\n' +
-    '- DISCARD-ALL RESET: Assume EVERY single point of failure of the primary solution collapses simultaneously.\n' +
-    '- Design a fully verified, independently runnable Plan B whose SPOF set has ZERO intersection with the primary solution, with concrete Switchover Triggers.\n\n' +
-    (metaBlock ? metaBlock + '\n\n' : '') +
-    (specBlock ? specBlock + '\n\n' : '') +
-    (stateBlock ? stateBlock + '\n\n' : '') +
-    (ledgerBlock ? ledgerBlock + '\n\n' : '') +
-    (urlBlock ? urlBlock + '\n\n' : '') +
-    '## ORIGINAL PROBLEM\n' + problemBrief +
-    '\n\n## WAVE 4 AUDITS (FAILURE MODES TO AVOID SHARING)\n' + auditF + '\n\n' + auditL +
-    '\n\n## REQUIRED OUTPUT\n## ZERO_SHARED_SPOF_PLAN_B + ## SPOF_DISJOINT_PROOF + ## SWITCHOVER_TRIGGERS + ## EVIDENCE_LEDGER + ## STATE_DIFF.'
-  );
-}
-
-function stripNumericScores_(text) {
-  return String(text || '').replace(/\b\d{1,2}\s*\/\s*10\b/g, '[SCORE_HIDDEN]');
-}
-
-function buildWave5CleanJudgePayload_(job, failedQualityReport) {
-  const brief = readSectionOrBound_(readDriveFile_(job.files.brief), 'Problem & Criteria', 2200);
-  const specBlock = readSpecContractBlock_(job, 2600);
-  const stateBlock = buildStateGraphBlock_(job);
-  const metaBlock = buildMetaReviewBlock_(job);
-  const ledgerBlock = buildEvidenceLedgerBlock_(job, 60);
-  const urlBlock = buildDoNotRevisitBlock_(job);
-
-  const chunks = [
-    '## WAVE 5: CLEAN_JUDGE (ANONYMIZED ABSENCE-FIRST VETO + RACE PAIRWISE + TEMPORAL DRIFT CHECK — 8~12 PRECISION LOOKUPS)\n' +
-      '- ANTI-BIAS PROTOCOL (Pure-Google Self-Preference Mitigation): Treat Candidate Alpha and Candidate Beta anonymously; apply Absence-First Veto (fatal errors beat polished prose), ban additive numeric score sums, score RACE `R` strictly against `SOLUTION_FREE_GOAL` + `[REAL_LIMIT]` (never penalize replacing replaceable `REQUESTED_MEANS` or retired `[INHERITED_LIMIT]` rules), run CoT-List top-5 fragile claim verification (8~12 lookups max), and perform Temporal Drift Check against Wave 1 Raw Ledger.\n' +
-      '- MINIMUM-BASELINE DELTA CHECK: Include a concise `최소 작동 기준선 대비 추가 복잡도 근거(Minimum-Baseline Delta)` audit in Section 1/2 — trim or downgrade to Optional any module/step lacking a 1:1 `[REAL_LIMIT]` or `[E##]` failure justification.\n' +
-      '- Write a complete Korean Playbook (10,000~18,000자, min 5,500자) with all 5 mandatory sections, Zero-Shared-SPOF Plan B, Critic Disagreement Map, Cheapest Kill-Test, and >=8 live https:// URLs.\n' +
-      '- Also print a crisp Korean completion summary in your Gemini chat reply.',
-    '## 원래 문제 및 성공 기준\n' + brief,
-  ];
-
-  if (specBlock) chunks.push(specBlock);
-  if (metaBlock) chunks.push(metaBlock);
-  if (stateBlock) chunks.push(stateBlock);
-  if (ledgerBlock) chunks.push(ledgerBlock);
-  if (urlBlock) chunks.push(urlBlock);
-
-  if (job.reevolveTriggered && (job.files.w45Primary || job.files.w45PlanB)) {
-    if (job.files.w45Primary) chunks.push('## CANDIDATE ALPHA (WAVE 4.5 DISCARD-ALL RE-EVOLVED PRIMARY)\n' + boundText_(readDriveFile_(job.files.w45Primary), 8500));
-    if (job.files.w45PlanB) chunks.push('## CANDIDATE BETA (WAVE 4.5 ZERO-SHARED-SPOF INDEPENDENT PLAN B)\n' + boundText_(readDriveFile_(job.files.w45PlanB), 7500));
-    if (job.files.w4AuditFrontal) chunks.push('## WAVE 4 AUDIT TRAIL A (ANONYMIZED)\n' + stripNumericScores_(boundText_(readDriveFile_(job.files.w4AuditFrontal), 4000)));
-    if (job.files.w4AuditLateral) chunks.push('## WAVE 4 AUDIT TRAIL B (ANONYMIZED)\n' + stripNumericScores_(boundText_(readDriveFile_(job.files.w4AuditLateral), 4000)));
-  } else {
-    if (job.files.w3Frontal) chunks.push('## CANDIDATE ALPHA (ANONYMIZED PROPOSAL A)\n' + boundText_(readDriveFile_(job.files.w3Frontal), 7500));
-    if (job.files.w3Lateral) chunks.push('## CANDIDATE BETA (ANONYMIZED PROPOSAL B)\n' + boundText_(readDriveFile_(job.files.w3Lateral), 7500));
-    if (job.files.w4AuditFrontal) chunks.push('## AUDIT AGAINST CANDIDATE ALPHA\n' + stripNumericScores_(boundText_(readDriveFile_(job.files.w4AuditFrontal), 5000)));
-    if (job.files.w4AuditLateral) chunks.push('## AUDIT AGAINST CANDIDATE BETA\n' + stripNumericScores_(boundText_(readDriveFile_(job.files.w4AuditLateral), 5000)));
-  }
-
-  if (failedQualityReport) {
-    chunks.push('## [긴급] 이전 최종본 품질 게이트 탈락 사유 — 반드시 보완하여 전면 재작성하라\n- 탈락 사유: ' + failedQualityReport.failedReasons.join(' / '));
-  }
-  return chunks.join('\n\n');
-}
-
-function buildWave5RawFinalPayload_(job) {
-  const brief = readSectionOrBound_(readDriveFile_(job.files.brief), 'Problem & Criteria', 2000);
-  const specBlock = readSpecContractBlock_(job, 2200);
-  const stateBlock = buildStateGraphBlock_(job);
-  const ledgerBlock = buildEvidenceLedgerBlock_(job, 60);
-  const urlBlock = buildDoNotRevisitBlock_(job);
-  const primaryTxt = job.files.w45Primary ? readDriveFile_(job.files.w45Primary) : (job.files.w3Frontal ? readDriveFile_(job.files.w3Frontal) : '');
-  const planBTxt = job.files.w45PlanB ? readDriveFile_(job.files.w45PlanB) : (job.files.w3Lateral ? readDriveFile_(job.files.w3Lateral) : '');
-  return (
-    '## WAVE 5: DEEP_BREAK_FINAL (RAW_A2A MODE — 14~18 PRECISION LOOKUPS)\n' +
-    '- Compact English/code spec for local coding agents (AGY / Claude Code). No Korean prose.\n' +
-    '- Score strictly against `SOLUTION_FREE_GOAL` + `[REAL_LIMIT]` and trim any component above Minimum Viable Baseline lacking a 1:1 verified constraint/failure citation.\n\n' +
-    (specBlock ? specBlock + '\n\n' : '') +
-    (stateBlock ? stateBlock + '\n\n' : '') +
-    (ledgerBlock ? ledgerBlock + '\n\n' : '') +
-    (urlBlock ? urlBlock + '\n\n' : '') +
-    '## ORIGINAL PROBLEM\n' + brief +
-    '\n\n## PRIMARY SPEC\n' + boundText_(primaryTxt, 7500) +
-    '\n\n## INDEPENDENT PLAN B SPEC\n' + boundText_(planBTxt, 6500) +
-    '\n\n## REQUIRED OUTPUT\n1. ## FINAL_WINNER_SPEC\n2. ## VERIFIED_PLAN_B_SPEC\n3. ## KILLED_AND_TRAP_SUMMARY\n4. ## VERIFIED_URLS\n5. ## AUDIT_COUNTS & AUDIT_SUMMARY'
-  );
-}
-
-function buildWave6TriageQaPayload_(job) {
-  const ledgerBlock = buildEvidenceLedgerBlock_(job, 60);
-  const judgeBody = readDriveFile_(job.files.finalDraft);
-  return (
-    '## WAVE 6: TRIAGE_QA (INDEPENDENT 3-TIER PREDEFINED-RUBRIC QA — 8~12 TARGETED LOOKUPS)\n' +
-    '- STRICT ANTI-OVER-DELETION RULE: Zero deletion authority. Never drop insights due to paraphrase differences.\n' +
-    '- Verify commands, syntax, API headers, config keys, version thresholds, prices, and URLs against Raw Evidence Ledger + 8~12 targeted live primary checks.\n' +
-    '- Classify ONLY into: [CONTRADICTED_WITH_QUOTE] (must supply 5+ word quote + URL + exact patch), [FLAGGED_UNVERIFIED] (preserve with badge), [SUPPORTED] (semantic equivalence).\n\n' +
-    (ledgerBlock ? ledgerBlock + '\n\n' : '') +
-    '## WAVE 5 FINAL PLAYBOOK TO AUDIT\n' + boundText_(judgeBody, 26000) +
-    '\n\n## REQUIRED OUTPUT FORMAT\n' +
-    'Line 1: `QA_VERDICT: CLEAN_PASS | PASS_WITH_PATCHES | NEEDS_ATTENTION`\n' +
-    '## 1. [CONTRADICTED_WITH_QUOTE] 명백한 충돌 및 필수 수정 패치\n' +
-    '## 2. [FLAGGED_UNVERIFIED] 미확인 / 교차검증 필요 배지 목록\n' +
-    '## 3. [SUPPORTED] 핵심 검증 통과 요약\n' +
-    'AUDIT_COUNTS: ... & QA_SUMMARY: supported=N, flagged=N, contradicted=N'
-  );
-}
-
-// ============================================================================
-// Zero-Quota Code Intelligence (Diff-Gated Drive Writes to prevent 100-rev purge)
+// Memory Helpers (Evidence Ledger, State Graph, URL Memory)
 // ============================================================================
 
 function writeDriveContentIfChanged_(fileId, newStr) {
@@ -1443,7 +1667,7 @@ function updateEvidenceLedger_(job, body, stage) {
       if (Array.isArray(p.unknownUnknowns)) ledger.unknownUnknowns = p.unknownUnknowns;
     }
   } catch (e) {
-    logM_('Non-fatal evidence ledger read/parse error (' + stage + '): ' + e);
+    logM_('Non-fatal evidence ledger read error: ' + e);
   }
 
   const lines = String(body).split('\n');
@@ -1451,14 +1675,13 @@ function updateEvidenceLedger_(job, body, stage) {
     const line = lines[i].trim().replace(/^[-*]\s*/, '');
     let m;
     if ((m = line.match(/^UNKNOWN_UNKNOWN\s*:\s*(.+)$/i))) {
-      addUniqueBounded_(ledger.unknownUnknowns, '[' + stage + '] ' + m[1].trim(), 20);
+      addUniqueBounded_(ledger.unknownUnknowns, '[' + stage + '] ' + m[1].trim(), 24);
       continue;
     }
     if (/^(?:\[?E\d+\]?|ID\s*:)/i.test(line) && /https?:\/\//i.test(line) && line.indexOf('|') !== -1) {
-      addUniqueBounded_(ledger.entries, '[' + stage + '] ' + line.slice(0, 360), 80);
+      addUniqueBounded_(ledger.entries, '[' + stage + '] ' + line.slice(0, 360), 90);
     }
   }
-
   writeDriveContentIfChanged_(job.files.evidenceLedger, JSON.stringify(ledger, null, 2));
 }
 
@@ -1470,53 +1693,13 @@ function buildEvidenceLedgerBlock_(job, maxEntries) {
     const ledger = JSON.parse(raw);
     const parts = [];
     if (ledger.entries && ledger.entries.length) {
-      const slice = ledger.entries.slice(-(maxEntries || 50));
-      parts.push(
-        'IMMUTABLE RAW EVIDENCE LEDGER (' + slice.length + '/' + ledger.entries.length + ' entries — reference by [E##], never rewrite quotes):\n- ' +
-          slice.join('\n- ')
-      );
+      const slice = ledger.entries.slice(-(maxEntries || 55));
+      parts.push('IMMUTABLE RAW EVIDENCE LEDGER (' + slice.length + '/' + ledger.entries.length + '):\n- ' + slice.join('\n- '));
     }
     if (ledger.unknownUnknowns && ledger.unknownUnknowns.length) {
-      parts.push('UNKNOWN_UNKNOWNS (unverified blind spots surfaced upstream):\n- ' + ledger.unknownUnknowns.slice(-12).join('\n- '));
+      parts.push('UNKNOWN_UNKNOWNS:\n- ' + ledger.unknownUnknowns.slice(-12).join('\n- '));
     }
-    if (parts.length === 0) return '';
-    return '## RAW_EVIDENCE_LEDGER (CODE-MANAGED APPEND-ONLY MEMORY)\n' + parts.join('\n\n');
-  } catch (e) {
-    return '';
-  }
-}
-
-function updateMetaReview_(job, body, stage) {
-  if (!job.files || !job.files.metaReview || !body) return;
-  let mr = { rules: [] };
-  try {
-    const raw = readDriveFile_(job.files.metaReview);
-    if (raw) {
-      const p = JSON.parse(raw);
-      if (Array.isArray(p.rules)) mr.rules = p.rules;
-    }
-  } catch (e) {
-    logM_('Non-fatal meta-review read/parse error (' + stage + '): ' + e);
-  }
-
-  const lines = String(body).split('\n');
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim().replace(/^[-*]\s*/, '');
-    const m = line.match(/^META_RULE\s*:\s*(.+)$/i);
-    if (m) addUniqueBounded_(mr.rules, '[' + stage + '] ' + m[1].trim(), 14);
-  }
-
-  writeDriveContentIfChanged_(job.files.metaReview, JSON.stringify(mr, null, 2));
-}
-
-function buildMetaReviewBlock_(job) {
-  if (!job.files || !job.files.metaReview) return '';
-  try {
-    const raw = readDriveFile_(job.files.metaReview);
-    if (!raw) return '';
-    const mr = JSON.parse(raw);
-    if (!mr.rules || mr.rules.length === 0) return '';
-    return '## META_REVIEW_RULES (RECURRING FAILURE/BIAS GUARDS — MANDATORY)\n- ' + mr.rules.slice(-12).join('\n- ');
+    return parts.length ? '## RAW_EVIDENCE_LEDGER\n' + parts.join('\n\n') : '';
   } catch (e) {
     return '';
   }
@@ -1534,28 +1717,70 @@ function updateStateGraph_(job, body) {
       if (Array.isArray(p.activeWalls)) graph.activeWalls = p.activeWalls;
     }
   } catch (e) {
-    logM_('Non-fatal state graph read/parse error: ' + e);
+    logM_('Non-fatal state graph read error: ' + e);
   }
 
   const lines = String(body).split('\n');
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim().replace(/^[-*]\s*/, '');
     let m;
-    if ((m = line.match(/^LOCK\s*:\s*(.+)$/i))) {
-      addUniqueBounded_(graph.lockedAxioms, m[1].trim(), 40);
-    } else if ((m = line.match(/^KILL\s*:\s*(.+)$/i))) {
-      addUniqueBounded_(graph.killedGraveyard, m[1].trim(), 35);
-    } else if ((m = line.match(/^WALL\s*:\s*(.+)$/i))) {
-      addUniqueBounded_(graph.activeWalls, m[1].trim(), 25);
-    } else if ((m = line.match(/^SOLVE_WALL\s*:\s*(.+)$/i))) {
+    if ((m = line.match(/^LOCK\s*:\s*(.+)$/i))) addUniqueBounded_(graph.lockedAxioms, m[1].trim(), 40);
+    else if ((m = line.match(/^KILL\s*:\s*(.+)$/i))) addUniqueBounded_(graph.killedGraveyard, m[1].trim(), 35);
+    else if ((m = line.match(/^WALL\s*:\s*(.+)$/i))) addUniqueBounded_(graph.activeWalls, m[1].trim(), 25);
+    else if ((m = line.match(/^SOLVE_WALL\s*:\s*(.+)$/i))) {
       const needle = m[1].trim().toLowerCase().slice(0, 24);
-      graph.activeWalls = graph.activeWalls.filter(function (w) {
-        return w.toLowerCase().indexOf(needle) === -1;
-      });
+      graph.activeWalls = graph.activeWalls.filter(function (w) { return w.toLowerCase().indexOf(needle) === -1; });
     }
   }
-
   writeDriveContentIfChanged_(job.files.stateGraph, JSON.stringify(graph, null, 2));
+}
+
+function buildStateGraphBlock_(job) {
+  if (!job.files || !job.files.stateGraph) return '';
+  try {
+    const g = JSON.parse(readDriveFile_(job.files.stateGraph) || '{}');
+    const parts = [];
+    if (g.lockedAxioms && g.lockedAxioms.length) parts.push('LOCKED_AXIOMS:\n- ' + g.lockedAxioms.join('\n- '));
+    if (g.killedGraveyard && g.killedGraveyard.length) parts.push('KILLED_GRAVEYARD (STRICTLY FORBIDDEN TO REVIVE):\n- ' + g.killedGraveyard.join('\n- '));
+    if (g.activeWalls && g.activeWalls.length) parts.push('ACTIVE_WALLS:\n- ' + g.activeWalls.join('\n- '));
+    return parts.length ? '## LIVE STATE GRAPH\n' + parts.join('\n\n') : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+function updateA2AUrlMemory_(job, body) {
+  if (!job.files || !job.files.urlMemory || !body) return;
+  let mem = { visited: [], blocked: [] };
+  try {
+    const p = JSON.parse(readDriveFile_(job.files.urlMemory) || '{}');
+    if (Array.isArray(p.visited)) mem.visited = p.visited;
+    if (Array.isArray(p.blocked)) mem.blocked = p.blocked;
+  } catch (e) {
+    logM_('Non-fatal URL memory read error: ' + e);
+  }
+  const visitedSet = new Set(mem.visited);
+  const blockedSet = new Set(mem.blocked);
+  const allUrls = body.match(/https?:\/\/[^\s)>\]"',;]+/gi) || [];
+  for (let i = 0; i < allUrls.length; i++) {
+    const u = allUrls[i].replace(/[.,;:]+$/, '');
+    if (!blockedSet.has(u) && !isPlaceholderUrl_(u)) visitedSet.add(u);
+  }
+  writeDriveContentIfChanged_(
+    job.files.urlMemory,
+    JSON.stringify({ visited: Array.from(visitedSet).slice(-160), blocked: Array.from(blockedSet).slice(-60) }, null, 2)
+  );
+}
+
+function buildDoNotRevisitBlock_(job) {
+  if (!job.files || !job.files.urlMemory) return '';
+  try {
+    const mem = JSON.parse(readDriveFile_(job.files.urlMemory) || '{}');
+    if (!mem.visited || !mem.visited.length) return '';
+    return '## ALREADY_VISITED_URLS (Markov Deduplication — do not re-crawl)\n' + mem.visited.slice(-55).join('\n');
+  } catch (e) {
+    return '';
+  }
 }
 
 function addUniqueBounded_(arr, item, maxLen) {
@@ -1566,407 +1791,6 @@ function addUniqueBounded_(arr, item, maxLen) {
   }
   arr.push(item.slice(0, 360));
   while (arr.length > maxLen) arr.shift();
-}
-
-function buildStateGraphBlock_(job) {
-  if (!job.files || !job.files.stateGraph) return '';
-  try {
-    const raw = readDriveFile_(job.files.stateGraph);
-    if (!raw) return '';
-    const g = JSON.parse(raw);
-    const parts = [];
-    if (g.lockedAxioms && g.lockedAxioms.length) {
-      parts.push('LOCKED_AXIOMS (settled facts — do NOT re-research):\n- ' + g.lockedAxioms.join('\n- '));
-    }
-    if (g.killedGraveyard && g.killedGraveyard.length) {
-      parts.push('KILLED_GRAVEYARD (dead ends — strictly FORBIDDEN to revive):\n- ' + g.killedGraveyard.join('\n- '));
-    }
-    if (g.activeWalls && g.activeWalls.length) {
-      parts.push('ACTIVE_WALLS (unresolved blockers — concentrate firepower here):\n- ' + g.activeWalls.join('\n- '));
-    }
-    if (parts.length === 0) return '';
-    return '## LIVE STATE GRAPH (CODE-MANAGED MEMORY)\n' + parts.join('\n\n');
-  } catch (e) {
-    return '';
-  }
-}
-
-function updateA2AUrlMemory_(job, body) {
-  if (!job.files || !job.files.urlMemory || !body) return;
-  let mem = { visited: [], blocked: [] };
-  try {
-    const raw = readDriveFile_(job.files.urlMemory);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed.visited)) mem.visited = parsed.visited;
-      if (Array.isArray(parsed.blocked)) mem.blocked = parsed.blocked;
-    }
-  } catch (e) {
-    logM_('Non-fatal URL memory read/parse error: ' + e);
-  }
-
-  const visitedSet = new Set(mem.visited);
-  const blockedSet = new Set(mem.blocked);
-
-  const blockedLines = body.match(/^BLOCKED_(?:URLS|DOMAINS)\s*:\s*(.+)$/gim) || [];
-  for (let i = 0; i < blockedLines.length; i++) {
-    const rhs = blockedLines[i].replace(/^BLOCKED_(?:URLS|DOMAINS)\s*:\s*/i, '');
-    const tokens = rhs.split(/[\s,;]+/).filter(Boolean);
-    for (let j = 0; j < tokens.length; j++) {
-      const cleaned = tokens[j].replace(/[)>\]"']+$/, '');
-      if (cleaned && cleaned.toLowerCase() !== 'none' && cleaned !== '-') blockedSet.add(cleaned);
-    }
-  }
-
-  const allUrls = body.match(/https?:\/\/[^\s)>\]"',;]+/gi) || [];
-  for (let i = 0; i < allUrls.length; i++) {
-    const u = allUrls[i].replace(/[.,;:]+$/, '');
-    if (!blockedSet.has(u)) visitedSet.add(u);
-  }
-
-  const nextMem = {
-    visited: Array.from(visitedSet).slice(-160),
-    blocked: Array.from(blockedSet).slice(-60),
-  };
-
-  writeDriveContentIfChanged_(job.files.urlMemory, JSON.stringify(nextMem, null, 2));
-}
-
-function buildDoNotRevisitBlock_(job) {
-  if (!job.files || !job.files.urlMemory) return '';
-  try {
-    const raw = readDriveFile_(job.files.urlMemory);
-    if (!raw) return '';
-    const mem = JSON.parse(raw);
-    const lines = [];
-    if (mem.visited && mem.visited.length > 0) {
-      lines.push('VISITED_ALREADY (' + mem.visited.length + ', skip unless verifying contradiction):');
-      lines.push(mem.visited.slice(-55).join('\n'));
-    }
-    if (mem.blocked && mem.blocked.length > 0) {
-      lines.push('BLOCKED_403_SKIP (' + mem.blocked.length + '): ' + mem.blocked.join(', '));
-    }
-    if (lines.length === 0) return '';
-    return '## DO_NOT_REVISIT (A2A URL DEDUPLICATION)\n' + lines.join('\n');
-  } catch (e) {
-    return '';
-  }
-}
-
-function verifyUrlsHttp_(markdown) {
-  const matches = String(markdown || '').match(/https?:\/\/[^\s)>\]"',;`]+/gi) || [];
-  const unique = [];
-  const seen = new Set();
-  for (let i = 0; i < matches.length; i++) {
-    const u = matches[i].replace(/[.,;:]+$/, '');
-    if (!seen.has(u) && !/^https?:\/\/(?:localhost|127\.0\.0\.1)/i.test(u)) {
-      seen.add(u);
-      unique.push(u);
-    }
-  }
-
-  const targets = unique.slice(0, CONFIG.MAX_URLS_TO_CHECK);
-  let ok = 0;
-  let restricted = 0;
-  const dead = [];
-
-  for (let i = 0; i < targets.length; i++) {
-    const url = targets[i];
-    try {
-      const resp = UrlFetchApp.fetch(url, {
-        method: 'get',
-        muteHttpExceptions: true,
-        followRedirects: true,
-        validateHttpsCertificates: true,
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; URSolverLinkAudit/3.0)' },
-      });
-      const code = resp.getResponseCode();
-      if (code >= 200 && code < 400) ok++;
-      else if (code === 401 || code === 403 || code === 405 || code === 429 || code >= 500) restricted++;
-      else if (code === 404 || code === 410) dead.push({ url: url, code: code });
-      else restricted++;
-    } catch (e) {
-      dead.push({ url: url, code: 'ERR:' + String(e).slice(0, 60) });
-    }
-  }
-
-  return { checked: targets.length, totalUnique: unique.length, ok: ok, restricted: restricted, dead: dead };
-}
-
-// ============================================================================
-// Parsers & Quality Gate
-// ============================================================================
-
-function parsePlanDocument_(text, fallbackTitle) {
-  const clean = String(text || '').trim();
-  const problem =
-    extractMarkdownSection_(clean, /^##\s*(?:PROBLEM|문제\s*정의|목표)/im) ||
-    (clean.length >= 10
-      ? '핵심 주제/문제: ' + fallbackTitle + '\n\n' + clean
-      : '핵심 주제/문제: ' + fallbackTitle + '\n\n(위 주제를 달성할 검증된 실행 해법을 끝까지 도출하라.)');
-
-  const scoutA = extractMarkdownSection_(clean, /^##\s*SCOUT_A\b/im);
-  const scoutB = extractMarkdownSection_(clean, /^##\s*SCOUT_B\b/im);
-  const explicitScout = extractMarkdownSection_(clean, /^##\s*SCOUT\b/im);
-
-  const scoutFocus =
-    explicitScout ||
-    (scoutA || scoutB
-      ? '정공법 초점: ' + (scoutA || '공식 스펙/최선책') + '\n실전/우회 초점: ' + (scoutB || '정책/기술/비용 제약')
-      : '주제("' + fallbackTitle + '")의 공식 스펙(Bone)과 실전 장애·우회(Flesh)를 양면 정찰하라.');
-
-  return {
-    problemBrief: problem.trim(),
-    scoutFocus: scoutFocus.trim(),
-    trackAFocus: (scoutA || '공식 스펙·아키텍처 경계 매핑 및 막힌 벽 정면 돌파').trim(),
-    trackBFocus: (scoutB || '현장 장애·이슈 발굴 및 XY 전제 파괴 기반 측면 우회').trim(),
-  };
-}
-
-function parseExecutionMode_(text) {
-  const m = String(text || '').match(/EXECUTION_MODE\s*:\s*(MODE_S|MODE_P)/i);
-  return m ? m[1].toUpperCase() : 'MODE_P';
-}
-
-function parseTargetVerdict_(text) {
-  const m = String(text || '').match(/TARGET_VERDICT\s*:\s*(SURVIVED|NEEDS_PATCH|KILLED)/i);
-  return m ? m[1].toUpperCase() : 'NEEDS_PATCH';
-}
-
-function parseQaVerdict_(text) {
-  const m = String(text || '').match(/QA_VERDICT\s*:\s*(CLEAN_PASS|PASS_WITH_PATCHES|NEEDS_ATTENTION)/i);
-  return m ? m[1].toUpperCase() : 'COMPLETED';
-}
-
-function evaluateQualityGate_(text, urlAudit) {
-  const clean = (text || '').trim();
-  const checks = [];
-  const failedReasons = [];
-
-  const okLen = clean.length >= CONFIG.MIN_FINAL_CHARS;
-  checks.push({ name: 'min_length', ok: okLen, value: clean.length });
-  if (!okLen) failedReasons.push('분량 부족(' + clean.length + '자 < ' + CONFIG.MIN_FINAL_CHARS + '자)');
-
-  const hasSolution = /##\s*.*(?:최종\s*권장\s*해법|결론|실행\s*해법|권장\s*아키텍처)/i.test(clean);
-  const hasTrace = /##\s*.*(?:돌파|기각\s*이력|벽\s*해결|Wall|Breakthrough)/i.test(clean);
-  const hasPlanB = /##\s*.*(?:플랜\s*B|차선책|대안|Fallback)/i.test(clean);
-  const hasEvidence = /##\s*.*(?:검증\s*근거|출처|전제\s*조건|References|Sources)/i.test(clean);
-  const missingSections = [];
-  if (!hasSolution) missingSections.push('최종 권장 해법');
-  if (!hasTrace) missingSections.push('돌파/기각 이력');
-  if (!hasPlanB) missingSections.push('플랜 B(차선책)');
-  if (!hasEvidence) missingSections.push('검증 근거/출처');
-  const okSections = missingSections.length === 0;
-  checks.push({ name: 'mandatory_sections', ok: okSections });
-  if (!okSections) failedReasons.push('필수 섹션 누락(' + missingSections.join(', ') + ')');
-
-  const hasSteps = /(?:Step\s*1|1단계|\n1\.\s)/i.test(clean);
-  checks.push({ name: 'actionable_steps', ok: hasSteps });
-  if (!hasSteps) failedReasons.push('구체적 실행 단계(Step 1~N) 부재');
-
-  const urlMatches = clean.match(/https?:\/\/[^\s)>\]"',;`]+/gi) || [];
-  const uniqueUrls = new Set(urlMatches).size;
-  const deadCount = urlAudit && urlAudit.dead ? urlAudit.dead.length : 0;
-  const liveUrls = Math.max(0, uniqueUrls - deadCount);
-  const okUrls = liveUrls >= CONFIG.MIN_FINAL_URLS;
-  checks.push({ name: 'citations', ok: okUrls, count: uniqueUrls, dead: deadCount });
-  if (!okUrls) {
-    failedReasons.push('살아있는 출처 URL 부족(유효 ' + liveUrls + '개 / 404 ' + deadCount + '개 < ' + CONFIG.MIN_FINAL_URLS + '개)');
-  }
-
-  const hasAuditCounts = /AUDIT_COUNTS\s*:/i.test(clean);
-  const hasAuditSummary = /AUDIT_SUMMARY\s*:/i.test(clean);
-  const hasAudit = hasAuditCounts && hasAuditSummary;
-  checks.push({ name: 'audit_metadata', ok: hasAudit });
-  if (!hasAudit) failedReasons.push('AUDIT 영수증 누락');
-
-  const score = checks.filter(function (c) { return c.ok; }).length;
-  const passed = okLen && okSections && hasSteps && okUrls;
-
-  return {
-    passed: passed,
-    score: score,
-    maxScore: checks.length,
-    failedReasons: failedReasons,
-    urlCount: uniqueUrls,
-    deadUrlCount: deadCount,
-    charCount: clean.length,
-  };
-}
-
-// ============================================================================
-// Finalization: Human Playbook + Wave 6 Triage QA (Google Docs) & RAW_A2A
-// ============================================================================
-
-function finalizeRawA2AJob_(job, wave5Body, now) {
-  const folder = DriveApp.getFolderById(job.folderId);
-  const urlAudit = CONFIG.ENABLE_URL_HEALTH_CHECK ? verifyUrlsHttp_(wave5Body) : null;
-  job.urlAudit = urlAudit;
-
-  const stateBlock = buildStateGraphBlock_(job);
-  const ledgerBlock = buildEvidenceLedgerBlock_(job, 65);
-  const estA = Math.round(job.callsA * CONFIG.EST_QUOTA_PCT_PER_CALL_A);
-  const estB = Math.round(job.callsB * CONFIG.EST_QUOTA_PCT_PER_CALL_B);
-
-  const bundle =
-    '# RAW_A2A PURE-GOOGLE V5 SOLVER BUNDLE: ' + job.title +
-    '\n\n- Job ID: `' + job.jobId + '`' +
-    '\n- Mode: `' + job.executionMode + '` | Re-Evolved(W4.5): `' + Boolean(job.reevolveTriggered) + '`' +
-    '\n- Calls: Account A `' + job.callsA + '` (~' + estA + '% 5h), Account B `' + job.callsB + '` (~' + estB + '% 5h)' +
-    (urlAudit ? '\n- HTTP Link Audit: checked=' + urlAudit.checked + ', ok=' + urlAudit.ok + ', restricted=' + urlAudit.restricted + ', dead404=' + urlAudit.dead.length : '') +
-    '\n\n' + stateBlock +
-    '\n\n' + ledgerBlock +
-    '\n\n---\n\n' + wave5Body +
-    (urlAudit && urlAudit.dead.length ? '\n\n## [MECHANICAL WARNING] DEAD_404_URLS\n' + urlAudit.dead.map(function (d) { return '- [' + d.code + '] ' + d.url; }).join('\n') : '');
-
-  const bundleFileId = saveTextFile_(folder, '00_RAW_A2A_BUNDLE.md', bundle);
-  job.state = 'COMPLETED';
-  job.completedAt = now;
-  pushTimeline_(job, '[' + formatKst_(now) + '] RAW_A2A Pure-Google v5 bundle completed.');
-  writeAuditLogFile_(folder, job, now);
-
-  const mdBlob = DriveApp.getFileById(bundleFileId).getBlob().setName(job.jobId + '_RAW_A2A_BUNDLE.md');
-  const mailBody =
-    (job.clientReqId ? 'CLIENT_REQ_ID: ' + job.clientReqId + '\n' : '') +
-    'JOB_ID: ' + job.jobId + '\n' +
-    'OUTPUT_MODE: RAW_A2A\n' +
-    'DRIVE_FOLDER_URL: ' + job.folderUrl + '\n' +
-    'QUALITY_GATE: RAW_A2A_PURE_GOOGLE_V5\n' +
-    '---\n' +
-    'Pure-Google v5 RAW_A2A 돌파 번들이 완료되었습니다.\n\n' +
-    boundText_(bundle, 1400);
-
-  GmailApp.sendEmail(CONFIG.MASTER_EMAIL, '[UR 완료][RAW_A2A] ' + job.title, mailBody, {
-    attachments: [mdBlob],
-  });
-}
-
-function finalizeHumanJob_(job, finalMarkdown, qaMarkdown, now) {
-  const folder = DriveApp.getFolderById(job.folderId);
-  let enrichedMd = finalMarkdown || '';
-
-  if (qaMarkdown && qaMarkdown.trim()) {
-    enrichedMd +=
-      '\n\n---\n\n## 6. 독립 3티어 팩트체크 검증 리포트 (Wave 6 Triage QA · ' +
-      (job.qaVerdict || 'VERIFIED') +
-      ')\n\n' +
-      qaMarkdown.trim() +
-      '\n';
-  }
-
-  if (job.urlAudit && job.urlAudit.dead && job.urlAudit.dead.length > 0) {
-    enrichedMd +=
-      '\n\n## [자동 HTTP 링크 검증 경고 (토큰 0% 기계 검사)]\n' +
-      '아래 URL은 `UrlFetchApp` 실존 검사에서 응답 오류(404/연결 실패)가 감지되었으니 사용 전 확인하세요:\n' +
-      job.urlAudit.dead.map(function (d) { return '- `[' + d.code + ']` ' + d.url; }).join('\n') +
-      '\n';
-  }
-
-  const finalMdFileId = saveTextFile_(folder, '00_FINAL_REPORT.md', enrichedMd);
-  const docTitle = '[최종][v5] ' + job.title + ' (' + job.jobId + ')';
-  const docInfo = createFormattedGoogleDoc_(folder, docTitle, enrichedMd, job, now);
-
-  job.finalDocId = docInfo.id;
-  job.finalDocUrl = docInfo.url;
-  job.state = 'COMPLETED';
-  job.completedAt = now;
-  pushTimeline_(job, '[' + formatKst_(now) + '] Completed -> Google Doc created: ' + docInfo.url);
-
-  writeAuditLogFile_(folder, job, now);
-
-  const qBadge =
-    job.qualityReport && job.qualityReport.passed
-      ? 'PASS (' + job.qualityReport.score + '/' + job.qualityReport.maxScore + ')'
-      : 'WARN (' + (job.qualityReport ? job.qualityReport.failedReasons.join(', ') : 'N/A') + ')';
-
-  const linkBadge = job.urlAudit
-    ? 'checked=' + job.urlAudit.checked + ', ok=' + job.urlAudit.ok + ', restricted=' + job.urlAudit.restricted + ', dead404=' + job.urlAudit.dead.length
-    : 'disabled';
-
-  const estA = Math.round(job.callsA * CONFIG.EST_QUOTA_PCT_PER_CALL_A);
-  const estB = Math.round(job.callsB * CONFIG.EST_QUOTA_PCT_PER_CALL_B);
-
-  const mailSubject =
-    '[UR 완료][' + (job.qualityReport && job.qualityReport.passed ? 'OK' : '품질확인') + '] ' + job.title;
-
-  const mailBody =
-    (job.clientReqId ? 'CLIENT_REQ_ID: ' + job.clientReqId + '\n' : '') +
-    'JOB_ID: ' + job.jobId + '\n' +
-    'GOOGLE_DOCS_URL: ' + docInfo.url + '\n' +
-    'DRIVE_FOLDER_URL: ' + job.folderUrl + '\n' +
-    'QUALITY_GATE: ' + qBadge + '\n' +
-    'QA_VERDICT: ' + (job.qaVerdict || 'SKIPPED') + '\n' +
-    'EXECUTION_MODE: ' + (job.executionMode || 'MODE_P') + ' (W4.5_REEVOLVE=' + Boolean(job.reevolveTriggered) + ', CANARY_ALERTS=' + (job.canaryAlertsCount || 0) + ')\n' +
-    'URL_HEALTH_AUDIT: ' + linkBadge + '\n' +
-    '---\n' +
-    'Ultimate Gemini Solver v5 (Pure-Google) 작업이 완료되었습니다.\n\n' +
-    '■ Google Docs 최종 보고서:\n' + docInfo.url + '\n\n' +
-    '■ Google Drive 전체 아카이브 (Wave 0 계약 + 원시 원장 + Wave 4.5 재진화 + 3티어 QA):\n' + job.folderUrl + '\n\n' +
-    '■ 실행 요약:\n' +
-    '- Job ID: ' + job.jobId + '\n' +
-    '- 토폴로지: Pure-Google v5 (Mode=' + job.executionMode + ' · Wave4.5 재진화=' + (job.reevolveTriggered ? '발동' : '스킵') + ' · QA=' + (job.qaVerdict || 'N/A') + ' · Canary경보=' + (job.canaryAlertsCount || 0) + ')\n' +
-    '- 소요 시간: ' + formatDuration_(now - job.createdAt) + '\n' +
-    '- 5h 실측 추정 소모: Account A ' + job.callsA + '회 (~' + estA + '%) / Account B ' + job.callsB + '회 (~' + estB + '%)\n' +
-    '- 품질 게이트: ' + qBadge + '\n' +
-    '- HTTP 링크 기계 검증: ' + linkBadge + '\n' +
-    (job.warnings.length ? '- 경고 메모:\n  * ' + job.warnings.join('\n  * ') + '\n' : '') +
-    '\n============================================================\n' +
-    '최종 보고서 미리보기 (전체 원문은 첨부 .md 및 Google Docs 참조)\n' +
-    '============================================================\n\n' +
-    boundText_(enrichedMd, 1400);
-
-  const mdBlob = DriveApp.getFileById(finalMdFileId).getBlob().setName(job.jobId + '_FINAL_REPORT.md');
-  GmailApp.sendEmail(CONFIG.MASTER_EMAIL, mailSubject, mailBody, {
-    attachments: [mdBlob],
-  });
-  if (CONFIG.NOTIFY_EMAIL && isValidEmail_(CONFIG.NOTIFY_EMAIL) && CONFIG.NOTIFY_EMAIL.toLowerCase() !== CONFIG.MASTER_EMAIL.toLowerCase()) {
-    try {
-      GmailApp.sendEmail(CONFIG.NOTIFY_EMAIL, mailSubject, mailBody, { attachments: [mdBlob] });
-    } catch (e) {
-      logM_('Non-fatal NOTIFY_EMAIL send error: ' + e);
-    }
-  }
-}
-
-function writeAuditLogFile_(folder, job, now) {
-  saveTextFile_(
-    folder,
-    '99_run_audit_log.md',
-    '# Run Audit Log (' + job.jobId + ')\n\n' +
-      '- Title: ' + job.title + '\n' +
-      '- Topology: `Pure-Google v5 (Wave 0 + Conditional Wave 4.5 Discard-All + Canary Gate)`\n' +
-      '- Execution Mode: `' + (job.executionMode || 'MODE_P') + '`\n' +
-      '- Wave 4 Verdicts: Frontal=`' + (job.verdictFrontal || '-') + '`, Lateral=`' + (job.verdictLateral || '-') + '` -> Re-Evolve=`' + Boolean(job.reevolveTriggered) + '`\n' +
-      '- Canary Alerts: `' + (job.canaryAlertsCount || 0) + '`\n' +
-      '- State: `' + job.state + '`\n' +
-      '- QA Verdict: `' + (job.qaVerdict || 'N/A') + '`\n' +
-      '- Calls: Account A=' + job.callsA + ', Account B=' + job.callsB + '\n' +
-      '- Duration: ' + formatDuration_(now - job.createdAt) + '\n' +
-      (job.finalDocUrl ? '- Google Docs: ' + job.finalDocUrl + '\n' : '') +
-      '\n## Timeline\n' +
-      (job.timeline || []).map(function (t) { return '- ' + t; }).join('\n') +
-      '\n\n## Warnings\n' +
-      ((job.warnings || []).length ? job.warnings.map(function (w) { return '- ' + w; }).join('\n') : '- None') +
-      '\n'
-  );
-}
-
-function failJob_(job, reason, now) {
-  job.state = 'FAILED';
-  job.completedAt = now;
-  job.warnings.push(reason);
-  job.timeline.push('[' + formatKst_(now) + '] FAILED: ' + reason);
-
-  GmailApp.sendEmail(
-    CONFIG.MASTER_EMAIL,
-    '[UR 중단] ' + job.title + ' (' + job.jobId + ')',
-    (job.clientReqId ? 'CLIENT_REQ_ID: ' + job.clientReqId + '\n' : '') +
-      'JOB_ID: ' + job.jobId + '\n---\n' +
-      '작업이 중단되었습니다.\n\n- 사유: ' + reason +
-      '\n- Drive 아카이브: ' + job.folderUrl +
-      '\n- 사용 호출 수: Account A ' + job.callsA + '회 / Account B ' + job.callsB + '회\n\nTimeline:\n' +
-      job.timeline.join('\n')
-  );
 }
 
 // ============================================================================
@@ -2009,11 +1833,7 @@ function parseMarkdownBlocks_(markdown) {
       continue;
     }
 
-    if (
-      trimmed.indexOf('|') !== -1 &&
-      i + 1 < lines.length &&
-      /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])
-    ) {
+    if (trimmed.indexOf('|') !== -1 && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
       const rows = [splitTableRow_(trimmed)];
       i += 2;
       while (i < lines.length && lines[i].trim().indexOf('|') !== -1) {
@@ -2079,25 +1899,23 @@ function createFormattedGoogleDoc_(folder, docTitle, markdown, job, now) {
   body.setMarginLeft(58);
   body.setMarginRight(58);
 
-  const titlePara = body.appendParagraph(job.title);
+  const titlePara = body.appendParagraph(job.title || docTitle);
   titlePara.setHeading(DocumentApp.ParagraphHeading.TITLE);
   titlePara.editAsText().setForegroundColor('#0F172A');
 
   const metaLine =
     'Job ID: ' + job.jobId +
     '  |  생성: ' + formatKst_(now) +
-    '  |  경로: ' + job.branch +
-    '  |  호출: A ' + job.callsA + '회 · B ' + job.callsB + '회' +
-    '  |  소요: ' + formatDuration_(now - job.createdAt) +
-    '  |  품질: ' + (job.qualityReport ? (job.qualityReport.passed ? 'PASS ' : 'WARN ') + job.qualityReport.score + '/' + job.qualityReport.maxScore : 'N/A') +
-    (job.urlAudit ? '  |  링크검증: OK ' + job.urlAudit.ok + ' / 404 ' + job.urlAudit.dead.length : '');
+    '  |  경로: ' + (job.branch || 'V7') +
+    '  |  호출: A ' + (job.callsA || 0) + '회 · B ' + (job.callsB || 0) + '회' +
+    '  |  소요: ' + formatDuration_(now - (job.createdAt || now)) +
+    '  |  품질: ' + (job.qualityReport ? (job.qualityReport.passed ? 'PASS ' : 'WARN ') + job.qualityReport.score + '/8' : 'N/A');
 
   const metaTable = body.appendTable([[metaLine]]);
   const metaCell = metaTable.getCell(0, 0);
   metaCell.setBackgroundColor('#F1F5F9');
   metaCell.setPaddingTop(8).setPaddingBottom(8).setPaddingLeft(12).setPaddingRight(12);
   metaCell.editAsText().setFontSize(9).setForegroundColor('#334155');
-
   body.appendParagraph('');
 
   const blocks = parseMarkdownBlocks_(markdown);
@@ -2185,10 +2003,7 @@ function applyInlineMarkdown_(element, rawText) {
     if (match[1] && match[2]) {
       textObj.appendText(match[1]);
       const end = textObj.getText().length - 1;
-      if (end >= start) {
-        textObj.setLinkUrl(start, end, match[2]);
-        textObj.setForegroundColor(start, end, '#2563EB');
-      }
+      if (end >= start) { textObj.setLinkUrl(start, end, match[2]); textObj.setForegroundColor(start, end, '#2563EB'); }
     } else if (match[3]) {
       textObj.appendText(match[3]);
       const end = textObj.getText().length - 1;
@@ -2196,17 +2011,11 @@ function applyInlineMarkdown_(element, rawText) {
     } else if (match[4]) {
       textObj.appendText(match[4]);
       const end = textObj.getText().length - 1;
-      if (end >= start) {
-        textObj.setFontFamily(start, end, 'Courier New');
-        textObj.setBackgroundColor(start, end, '#F1F5F9');
-      }
+      if (end >= start) { textObj.setFontFamily(start, end, 'Courier New'); textObj.setBackgroundColor(start, end, '#F1F5F9'); }
     } else if (match[5]) {
       textObj.appendText(match[5]);
       const end = textObj.getText().length - 1;
-      if (end >= start) {
-        textObj.setLinkUrl(start, end, match[5]);
-        textObj.setForegroundColor(start, end, '#2563EB');
-      }
+      if (end >= start) { textObj.setLinkUrl(start, end, match[5]); textObj.setForegroundColor(start, end, '#2563EB'); }
     }
     lastIdx = tokenRe.lastIndex;
   }
@@ -2214,20 +2023,32 @@ function applyInlineMarkdown_(element, rawText) {
 }
 
 // ============================================================================
-// Text Extraction, Sanitization & Persistence Helpers
+// Parsers, Sanitization & Persistence Helpers
 // ============================================================================
 
-function extractHandoffSection_(text, headingKeyword, maxChars) {
-  if (!text) return '';
-  const escaped = headingKeyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp('^##\\s*.*' + escaped + '.*$', 'im');
-  const extracted = extractMarkdownSection_(text, re);
-  if (extracted && extracted.length >= 120) return boundText_(extracted, maxChars);
-  return boundText_(text, maxChars);
-}
+function parsePlanDocument_(text, fallbackTitle) {
+  const clean = String(text || '').trim();
+  const problem =
+    extractMarkdownSection_(clean, /^##\s*(?:PROBLEM|문제\s*정의|목표)/im) ||
+    (clean.length >= 10
+      ? '핵심 주제/문제: ' + fallbackTitle + '\n\n' + clean
+      : '핵심 주제/문제: ' + fallbackTitle + '\n\n(위 주제를 달성할 검증된 실행 해법을 끝까지 도출하라.)');
 
-function readSectionOrBound_(text, headingKeyword, maxChars) {
-  return extractHandoffSection_(text, headingKeyword, maxChars);
+  const scoutA = extractMarkdownSection_(clean, /^##\s*SCOUT_A\b/im);
+  const scoutB = extractMarkdownSection_(clean, /^##\s*SCOUT_B\b/im);
+  const explicitScout = extractMarkdownSection_(clean, /^##\s*SCOUT\b/im);
+  const scoutFocus =
+    explicitScout ||
+    (scoutA || scoutB
+      ? '정공법 초점: ' + (scoutA || '공식 스펙/최선책') + '\n실전/우회 초점: ' + (scoutB || '제약/이슈')
+      : '주제("' + fallbackTitle + '")의 공식 스펙(Bone)과 실전 장애·우회(Flesh)를 정찰하라.');
+
+  return {
+    problemBrief: problem.trim(),
+    scoutFocus: scoutFocus.trim(),
+    trackAFocus: (scoutA || '공식 스펙·아키텍처 경계 매핑').trim(),
+    trackBFocus: (scoutB || '현장 장애·이슈 및 Zero-Shared-SPOF 우회').trim(),
+  };
 }
 
 function extractMarkdownSection_(text, headingRegex) {
@@ -2250,19 +2071,46 @@ function sanitizeText_(text) {
   if (!text) return '';
   let out = String(text).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   out = out.replace(/[\u200B-\u200D\uFEFF]/g, '');
+
+  // Strip Gmail auto-quoted reply tail so parent constraints never pollute downstream extraction
   out = out.replace(
-    /https?:\/\/(?:www\.)?google\.com\/url\?[^\s)>\]]+/gi,
+    /\n+(?:On\s+(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),[\s\S]{5,240}?wrote:|20\d\d년\s*\d{1,2}월\s*\d{1,2}일[\s\S]{5,240}?작성:)\s*\n+(?=>)[\s\S]*$/i,
+    ''
+  );
+
+  out = out.replace(
+    /https?:\/\/(?:www\.)?google\.com\/url\?[^\s<>]+/gi,
     function (fullUrl) {
       const qMatch = fullUrl.match(/[?&](?:q|url)=([^&]+)/i);
       if (!qMatch) return fullUrl;
       let decoded = qMatch[1];
-      try { decoded = decodeURIComponent(decoded); } catch (e) { logM_('Non-fatal URL decode fallback: ' + e); }
-      return stripSyntheticHttp_(decoded);
+      for (let k = 0; k < 2; k++) {
+        try {
+          const next = decodeURIComponent(decoded);
+          if (next === decoded) break;
+          decoded = next;
+        } catch (e) {
+          break;
+        }
+      }
+      return stripGmailUrlSuffixM_(stripSyntheticHttp_(decoded));
     }
   );
+  const gmailTailRe = /(https?:\/\/[^\s<>"'`\])]+?)((?:%60|%29|\)|%25[0-9A-F]{2})[^\s]*?)?(?:%(?:25)*26|&amp;|&)source(?:%(?:25)*3D|=)gmail(?:%(?:25)*26|&amp;|&)ust(?:%(?:25)*3D|=)\d+(?:(?:%(?:25)*26|&amp;|&)(?:sa|usg)(?:%(?:25)*3D|=)[A-Za-z0-9_-]+)*/gi;
+  for (let pass = 0; pass < 3; pass++) {
+    const prev = out;
+    out = out.replace(gmailTailRe, function (_, baseUrl, junk) {
+      return stripGmailUrlSuffixM_(baseUrl) + (junk && junk.charAt(0) === ')' ? ')' : '');
+    });
+    if (out === prev) break;
+  }
   out = out.replace(/\bhttp:\/\/(\*\.[^\s/)\]]+|\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2})/gi, '$1');
   out = out.replace(/\n{4,}/g, '\n\n\n');
   return out.trim();
+}
+
+function stripGmailUrlSuffixM_(url) {
+  return String(url || '').replace(/(?:%60|%29)+$/i, '').replace(/[`'".,;:]+$/, '');
 }
 
 function stripSyntheticHttp_(url) {
@@ -2270,11 +2118,7 @@ function stripSyntheticHttp_(url) {
   const rest = url.slice(7);
   if (/^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?:[:/]|$)/i.test(rest)) return url;
   if (/^[^/\s]+:\d+(?:\/|$)/.test(rest)) return url;
-  if (
-    /^\*\./.test(rest) ||
-    /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/.test(rest) ||
-    /^[a-z0-9.-]+\.[a-z]{2,}\/?$/i.test(rest)
-  ) {
+  if (/^\*\./.test(rest) || /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/.test(rest) || /^[a-z0-9.-]+\.[a-z]{2,}\/?$/i.test(rest)) {
     return rest.replace(/\/$/, '');
   }
   return url;
@@ -2328,7 +2172,7 @@ function readDriveFile_(fileId) {
 
 function archiveMasterRequestThread_(jobId, stage) {
   try {
-    const threads = GmailApp.search('in:inbox subject:"[UR][REQ][' + jobId + '][' + stage + ']"', 0, 5);
+    const threads = GmailApp.search('in:inbox "[' + jobId + '][' + stage + ']"', 0, 5);
     const label = getOrCreateLabel_(CONFIG.LABEL_PROCESSED);
     for (let i = 0; i < threads.length; i++) {
       threads[i].markRead();
@@ -2336,7 +2180,7 @@ function archiveMasterRequestThread_(jobId, stage) {
       threads[i].moveToArchive();
     }
   } catch (e) {
-    logM_('Non-fatal archive error for ' + jobId + ':' + stage + ' -> ' + e);
+    logM_('Non-fatal archive error: ' + e);
   }
 }
 
@@ -2391,11 +2235,24 @@ function pruneOldJobs_(now) {
   if (kept.length !== idx.length) props.setProperty(MASTER_KEYS.JOBS_INDEX, JSON.stringify(kept));
 }
 
+function getDailySendCountM_() {
+  const key = 'UR_M_SENDS_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd');
+  return Number(PropertiesService.getScriptProperties().getProperty(key) || '0');
+}
+
+function incrementDailySendCountM_() {
+  const props = PropertiesService.getScriptProperties();
+  const key = 'UR_M_SENDS_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd');
+  const next = Number(props.getProperty(key) || '0') + 1;
+  props.setProperty(key, String(next));
+  return next;
+}
+
 function recordQuotaUsage_(acct, jobId, stage, now) {
   const props = PropertiesService.getScriptProperties();
   const raw = props.getProperty(MASTER_KEYS.QUOTA_LOG);
   let entries = [];
-  if (raw) { try { entries = JSON.parse(raw); } catch (e) { logM_('Non-fatal quota log parse reset: ' + e); } }
+  if (raw) { try { entries = JSON.parse(raw); } catch (e) {} }
   const fiveHoursAgo = now - 5 * 60 * 60 * 1000;
   entries = entries.filter(function (e) { return e.ts >= fiveHoursAgo; });
   entries.push({ acct: acct, jobId: jobId, stage: stage, ts: now });
@@ -2415,10 +2272,8 @@ function generateJobId_(now) {
 function formatKst_(ms) {
   const d = new Date(ms + 9 * 60 * 60 * 1000);
   const pad = function (n) { return n < 10 ? '0' + n : '' + n; };
-  return (
-    d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) +
-    ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()) + ' KST'
-  );
+  return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) +
+    ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()) + ' KST';
 }
 
 function formatDateOnly_(ms) { return formatKst_(ms).slice(0, 10); }
@@ -2435,12 +2290,11 @@ function sanitizeFilename_(name) {
 }
 
 function logM_(msg) {
-  if (CONFIG.DEBUG_LOG) Logger.log('[UR-Master] ' + msg);
+  if (CONFIG.DEBUG_LOG) Logger.log('[UR-Master-v7] ' + msg);
 }
 
-
 // ============================================================================
-// One-time Setup, Diagnostics & Quota Status (v5 · Pure-Google)
+// Setup, Self-Check & HTTPS Web App Endpoint (`doPost`)
 // ============================================================================
 
 function setupTrigger() {
@@ -2448,15 +2302,9 @@ function setupTrigger() {
     throw new Error('먼저 CONFIG.MASTER_EMAIL과 CONFIG.WORKER_B_EMAIL을 실제 주소로 수정하세요.');
   }
   removeTriggers();
-  ScriptApp.newTrigger('orchestratorTick')
-    .timeBased()
-    .everyMinutes(CONFIG.IDLE_INTERVAL_MIN)
-    .create();
+  ScriptApp.newTrigger('orchestratorTick').timeBased().everyMinutes(CONFIG.IDLE_INTERVAL_MIN).create();
   PropertiesService.getScriptProperties().setProperty(MASTER_KEYS.TRIGGER_MODE, 'IDLE');
-  Logger.log(
-    '[UR-Master-v5] Adaptive trigger installed (IDLE=' +
-      CONFIG.IDLE_INTERVAL_MIN + 'm, ACTIVE=' + CONFIG.ACTIVE_INTERVAL_MIN + 'm).'
-  );
+  Logger.log('[UR-Master-v7] Adaptive trigger installed (IDLE=' + CONFIG.IDLE_INTERVAL_MIN + 'm, ACTIVE=' + CONFIG.ACTIVE_INTERVAL_MIN + 'm).');
 }
 
 function removeTriggers() {
@@ -2468,92 +2316,137 @@ function removeTriggers() {
   }
 }
 
-function retryStalledStage() {
-  const now = Date.now();
-  const idx = loadJobIndex_();
-  let target = null;
-  for (let i = idx.length - 1; i >= 0; i--) {
-    const j = loadJob_(idx[i]);
-    if (j && j.state !== 'COMPLETED' && j.state !== 'FAILED') {
-      target = j;
-      break;
-    }
-  }
-  if (!target) {
-    Logger.log('[UR-Master-v5] No active job found.');
-    return;
-  }
-
-  target.nudgeSentStage = '';
-  target.stageStartedAt = now - CONFIG.AUTO_NUDGE_MIN * 60000 - 1000;
-  saveJob_(target);
-  Logger.log('[UR-Master-v5] Forcing nudge retry for ' + target.jobId + ' at ' + target.state + '...');
-  orchestratorTick();
-}
-
-function getDailySendCountM_() {
-  const key = 'UR_M_SENDS_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd');
-  return Number(PropertiesService.getScriptProperties().getProperty(key) || '0');
-}
-
-function incrementDailySendCountM_() {
-  const props = PropertiesService.getScriptProperties();
-  const key = 'UR_M_SENDS_' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyyMMdd');
-  const next = Number(props.getProperty(key) || '0') + 1;
-  props.setProperty(key, String(next));
-  return next;
-}
-
-function checkStatus() {
-  const now = Date.now();
-  const fiveHoursAgo = now - 5 * 60 * 60 * 1000;
-  const rawLog = PropertiesService.getScriptProperties().getProperty(MASTER_KEYS.QUOTA_LOG);
-  const entries = rawLog ? JSON.parse(rawLog) : [];
-  const recent = entries.filter(function (e) { return e.ts >= fiveHoursAgo; });
-  const countA = recent.filter(function (e) { return e.acct === 'A'; }).length;
-  const countB = recent.filter(function (e) { return e.acct === 'B'; }).length;
-  const mode = PropertiesService.getScriptProperties().getProperty(MASTER_KEYS.TRIGGER_MODE) || 'NONE';
-
-  Logger.log('=== Ultimate Gemini Solver v5 (Pure-Google) — Status ===');
-  Logger.log('Trigger Mode: ' + mode + ' (IDLE=' + CONFIG.IDLE_INTERVAL_MIN + 'm, ACTIVE=' + CONFIG.ACTIVE_INTERVAL_MIN + 'm)');
-  Logger.log(
-    '5h Rolling Usage: Account A = ' + countA + ' calls (~' + Math.round(countA * CONFIG.EST_QUOTA_PCT_PER_CALL_A) + '%) | ' +
-    'Account B = ' + countB + ' calls (~' + Math.round(countB * CONFIG.EST_QUOTA_PCT_PER_CALL_B) + '%)'
-  );
-  Logger.log('Daily Sends Today: ' + getDailySendCountM_() + '/' + CONFIG.MAX_DAILY_SENDS);
-
-  const idx = loadJobIndex_();
-  for (let i = 0; i < idx.length; i++) {
-    const job = loadJob_(idx[i]);
-    if (!job) continue;
-    Logger.log(
-      'Job ' + job.jobId + ' | ' + job.state + ' | mode=' + (job.executionMode || '-') +
-      ' | W45=' + Boolean(job.reevolveTriggered) + ' | QA=' + (job.qaVerdict || '-') +
-      ' | A:' + job.callsA + ' B:' + job.callsB + ' | ' + job.title
-    );
-  }
-}
-
 function runSelfCheck() {
-  const okA = isValidEmail_(CONFIG.MASTER_EMAIL);
-  const okB = isValidEmail_(CONFIG.WORKER_B_EMAIL);
-  const root = getOrCreateRootFolder_();
+  const validA = isValidEmail_(CONFIG.MASTER_EMAIL);
+  const validB = isValidEmail_(CONFIG.WORKER_B_EMAIL);
+  const rootFolder = getOrCreateRootFolder_();
   const drafts = GmailApp.getDrafts().length;
-  const sentToday = getDailySendCountM_();
+  const hasSecret = Boolean(PropertiesService.getScriptProperties().getProperty(MASTER_KEYS.BRIDGE_SECRET));
   const triggers = ScriptApp.getProjectTriggers().filter(function (t) {
     return t.getHandlerFunction() === 'orchestratorTick';
   }).length;
   const mode = PropertiesService.getScriptProperties().getProperty(MASTER_KEYS.TRIGGER_MODE) || 'NONE';
 
-  Logger.log('=== Ultimate Gemini Solver v5 (Pure-Google) — Master Self-Check ===');
-  Logger.log('Master Email (A): ' + CONFIG.MASTER_EMAIL + (okA ? ' [OK]' : ' [NOT CONFIGURED!]'));
-  Logger.log('Worker Email (B): ' + CONFIG.WORKER_B_EMAIL + (okB ? ' [OK]' : ' [NOT CONFIGURED!]'));
-  Logger.log('Drive Root Folder: ' + root.getName() + ' (' + root.getUrl() + ') [OK]');
-  Logger.log('Gmail Drafts readable: ' + drafts + ' [OK]');
-  Logger.log('Daily Sends Today: ' + sentToday + '/' + CONFIG.MAX_DAILY_SENDS + ' [OK]');
-  Logger.log('Canary Gate: ' + (CONFIG.ENABLE_CANARY_GATE ? 'ENABLED' : 'DISABLED') + ' [OK]');
+  Logger.log('=== Ultimate Gemini Solver v7 — Master Self-Check ===');
+  Logger.log('Master Email: ' + CONFIG.MASTER_EMAIL + (validA ? ' [OK]' : ' [NOT CONFIGURED!]'));
+  Logger.log('Worker B Email: ' + CONFIG.WORKER_B_EMAIL + (validB ? ' [OK]' : ' [NOT CONFIGURED!]'));
+  Logger.log('Bridge Secret Configured: ' + hasSecret);
+  Logger.log('Root Drive Folder: ' + rootFolder.getName() + ' (' + rootFolder.getUrl() + ') [OK]');
+  Logger.log('Current Drafts readable: ' + drafts + ' [OK]');
   Logger.log('Triggers: ' + triggers + ' (mode=' + mode + ', idle=' + CONFIG.IDLE_INTERVAL_MIN + 'm)' + (triggers === 1 ? ' [OK]' : ' [Run setupTrigger()]'));
-  if (!okA || !okB) {
-    throw new Error('CONFIG.MASTER_EMAIL과 CONFIG.WORKER_B_EMAIL을 실제 Gmail 주소로 입력하세요.');
+  Logger.log('Canary Gate: ' + (CONFIG.ENABLE_CANARY_GATE ? 'ENABLED' : 'DISABLED') + ' | HTTP Link Audit: ' + (CONFIG.ENABLE_URL_HEALTH_CHECK ? 'ENABLED' : 'DISABLED'));
+  if (!validA || !validB) throw new Error('CONFIG.MASTER_EMAIL 및 CONFIG.WORKER_B_EMAIL을 실제 주소로 수정하세요.');
+}
+
+function jsonOutM_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  let payload;
+  try {
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    payload = JSON.parse(raw);
+  } catch (err) {
+    return jsonOutM_({ ok: false, error: 'INVALID_JSON' });
+  }
+
+  const expectedSecret = PropertiesService.getScriptProperties().getProperty(MASTER_KEYS.BRIDGE_SECRET) || '';
+  if (!expectedSecret || String(payload.secret || '') !== expectedSecret) {
+    return jsonOutM_({ ok: false, error: 'UNAUTHORIZED' });
+  }
+
+  const action = String(payload.action || 'health');
+  if (action === 'health') {
+    const idx = loadJobIndex_();
+    let active = 0;
+    for (let i = 0; i < idx.length; i++) {
+      const j = loadJob_(idx[i]);
+      if (j && j.state !== 'COMPLETED' && j.state !== 'FAILED') active++;
+    }
+    return jsonOutM_({
+      ok: true,
+      version: '7.0',
+      account: 'A',
+      drafts: (GmailApp.getDrafts() || []).length,
+      dailySends: getDailySendCountM_(),
+      activeJobs: active,
+    });
+  }
+
+  if (action === 'wake') {
+    orchestratorTick();
+    return jsonOutM_({ ok: true, woke: true, woken: true, version: '7.0' });
+  }
+
+  if (action === 'publish_job') {
+    return jsonOutM_(publishLocalJobToDriveAndDocs_(payload));
+  }
+
+  return jsonOutM_({ ok: false, error: 'UNKNOWN_ACTION:' + action });
+}
+
+function publishLocalJobToDriveAndDocs_(payload) {
+  const now = Date.now();
+  const jobId = String(payload.jobId || generateJobId_(now)).trim();
+  const title = String(payload.title || 'Untitled Research').trim();
+  const finalMarkdown = String(payload.finalMarkdown || '');
+  const extraFiles = Array.isArray(payload.extraFiles) ? payload.extraFiles : [];
+
+  if (!finalMarkdown.trim()) return { ok: false, error: 'EMPTY_MARKDOWN' };
+
+  try {
+    const rootFolder = getOrCreateRootFolder_();
+    const folderName = jobId + '_' + sanitizeFilename_(title).slice(0, 48);
+    const jobFolder = rootFolder.createFolder(folderName);
+
+    const mdFileId = saveTextFile_(jobFolder, '00_FINAL_REPORT.md', finalMarkdown);
+    for (let i = 0; i < extraFiles.length; i++) {
+      const ef = extraFiles[i];
+      if (ef && ef.name && ef.content !== undefined) {
+        saveTextFile_(jobFolder, String(ef.name), String(ef.content));
+      }
+    }
+
+    const fakeJob = {
+      jobId: jobId,
+      title: title,
+      branch: String(payload.branch || payload.mode || 'LOCAL_V7').toUpperCase(),
+      callsA: Number(payload.callsA || 0),
+      callsB: Number(payload.callsB || 0),
+      createdAt: payload.durationMs ? (now - Number(payload.durationMs)) : Number(payload.startedAtMs || now),
+      qualityReport: payload.qualityReport || null,
+      urlAudit: payload.urlAudit || null,
+    };
+    const docTitle = '[최종][v7] ' + title + ' (' + jobId + ')';
+    const docInfo = createFormattedGoogleDoc_(jobFolder, docTitle, finalMarkdown, fakeJob, now);
+
+    if (payload.sendEmail) {
+      try {
+        const mdBlob = DriveApp.getFileById(mdFileId).getBlob().setName(jobId + '_FINAL_REPORT.md');
+        GmailApp.sendEmail(
+          CONFIG.MASTER_EMAIL,
+          '[UR 완료][OK] ' + title,
+          'JOB_ID: ' + jobId + '\nGOOGLE_DOCS_URL: ' + docInfo.url + '\nDRIVE_FOLDER_URL: ' + jobFolder.getUrl(),
+          { attachments: [mdBlob] }
+        );
+      } catch (mailErr) {
+        logM_('Non-fatal publish_job email error: ' + mailErr);
+      }
+    }
+
+    return {
+      ok: true,
+      jobId: jobId,
+      folder_id: jobFolder.getId(),
+      drive_folder_url: jobFolder.getUrl(),
+      doc_id: docInfo.id,
+      google_docs_url: docInfo.url,
+      md_file_id: mdFileId,
+    };
+  } catch (err) {
+    return { ok: false, error: String(err) };
   }
 }

@@ -6,6 +6,9 @@ jobs.json
 reports/
 _handoff/
 backup*/
+.bridge_state.json
+.send.lock
+*.log
 
 # Python cache
 __pycache__/

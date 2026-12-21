@@ -1,13 +1,11 @@
 /**
- * Ultimate Gemini Solver v5 (Pure-Google) — Worker Relay (Account B)
- * ------------------------------------------------------------------
- * Runs on Account B (Worker) with Safe Adaptive Polling (15-min idle -> 1-min active):
- *   1. Watches Account B's Gmail Drafts for `[UR][RES][<JOB_ID>][<STAGE>] ...`
- *   2. Supports Canary-Retry redelivery via content-hash idempotency (blocks identical dupes, allows improved retries)
- *   3. Sanitizes Gmail-wrapped links (google.com/url?q=http://...)
- *   4. Protects against 200KB consumer body limit & 100/day send quota (PropertiesService — zero extra OAuth scope)
- *   5. Auto-archives stale (>2h) [UR][REQ] threads so worker never gets stuck in 1-min ACTIVE polling
- *   6. Stays ACTIVE for ACTIVE_WINDOW_MIN after the latest [UR][REQ] (even once archived) or while a [UR][RES] draft is pending
+ * Ultimate Gemini Solver v7 — Worker Relay & HTTPS Draft Bridge (Account B)
+ * -------------------------------------------------------------------------
+ * Supports:
+ *   1. HTTPS Web App `doPost(e)` for local v7 zero-wait polling (`poll`, `cleanup_job`, `health` -> version 7.0)
+ *   2. Cloud fallback adaptive trigger `pollWorkerDrafts()` (skips `URL6-` local jobs)
+ *   3. Hardened Gmail redirect, auto-quoted reply tail & tracking suffix sanitization
+ *   4. Content-aware FNV-1a dedupe hash (GmailApp-only -> zero extra OAuth re-consent)
  */
 
 const WORKER_CONFIG = {
@@ -19,21 +17,154 @@ const WORKER_CONFIG = {
 
   // Safety limits (consumer Gmail: 100 emails/day, 200KB body)
   MIN_DRAFT_BODY_CHARS: 100,
+  MIN_POLL_BODY_CHARS: 200,
   MAX_SAFE_BODY_CHARS: 145000,
   MAX_DAILY_SENDS: 92,
   MAX_SENT_HISTORY: 150,
   STALE_REQ_HOURS: 2,
-  // Stay ACTIVE while Master sent a [UR][REQ] within this window, even if this worker already archived it
   ACTIVE_WINDOW_MIN: 60,
   PROCESSED_LABEL: 'UR/WorkerDone',
   DEBUG_LOG: true,
 };
 
-const RES_SUBJECT_RE = /^\[UR\]\[RES\]\[([A-Z0-9-]+)\]\[([A-Z0-9_-]+)\]\s*(.*)$/i;
+const RES_SUBJECT_RE = /^\[UR(?:-(?:S\d+|L6-S\d+))?\]\[RES\]\[([A-Z0-9-]+)\]\[([A-Z0-9_-]+)\]\s*(.*)$/i;
 const WORKER_KEYS = {
   SENT_HISTORY: 'UR_WORKER_SENT_KEYS',
-  TRIGGER_MODE: 'UR_WORKER_TRIGGER_MODE', // 'IDLE' | 'ACTIVE'
+  TRIGGER_MODE: 'UR_WORKER_TRIGGER_MODE',
+  BRIDGE_SECRET: 'UR_BRIDGE_SECRET',
 };
+
+// ============================================================================
+// HTTPS Web App Endpoint (Local v7 Zero-Wait Bridge)
+// ============================================================================
+
+function doPost(e) {
+  let payload;
+  try {
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    payload = JSON.parse(raw);
+  } catch (err) {
+    return jsonOut_({ ok: false, error: 'INVALID_JSON' });
+  }
+
+  const expectedSecret = PropertiesService.getScriptProperties().getProperty(WORKER_KEYS.BRIDGE_SECRET) || '';
+  if (!expectedSecret || String(payload.secret || '') !== expectedSecret) {
+    return jsonOut_({ ok: false, error: 'UNAUTHORIZED' });
+  }
+
+  const action = String(payload.action || 'health');
+  if (action === 'health') {
+    return jsonOut_({
+      ok: true,
+      version: '7.0',
+      account: 'B',
+      drafts: (GmailApp.getDrafts() || []).length,
+      dailySends: getDailySendCountW_(),
+    });
+  }
+
+  if (action === 'poll') {
+    return jsonOut_(pollDraftsForWebApp_(String(payload.jobId || ''), payload.stages || null));
+  }
+
+  if (action === 'cleanup_job') {
+    return jsonOut_(cleanupJobMailbox_(String(payload.jobId || '')));
+  }
+
+  return jsonOut_({ ok: false, error: 'UNKNOWN_ACTION:' + action });
+}
+
+function jsonOut_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function pollDraftsForWebApp_(targetJobId, stagesFilter) {
+  const wantedJob = targetJobId.trim().toUpperCase();
+  const stageSet = Array.isArray(stagesFilter) && stagesFilter.length
+    ? new Set(stagesFilter.map(function (s) { return String(s).trim().toUpperCase(); }))
+    : null;
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    return { ok: false, error: 'LOCK_BUSY', results: [] };
+  }
+
+  const results = [];
+  try {
+    rescueSpamFromMaster_();
+    const drafts = GmailApp.getDrafts() || [];
+    for (let i = 0; i < drafts.length; i++) {
+      const draft = drafts[i];
+      const msg = draft.getMessage();
+      const subject = (msg.getSubject() || '').trim();
+      const match = subject.match(RES_SUBJECT_RE);
+      if (!match) continue;
+
+      const jobId = match[1].toUpperCase();
+      const stage = match[2].toUpperCase();
+      if (wantedJob && jobId !== wantedJob) continue;
+      if (stageSet && !stageSet.has(stage)) continue;
+
+      const body = extractCleanDraftBody_(msg);
+      if (body.length < WORKER_CONFIG.MIN_POLL_BODY_CHARS) continue;
+      if (body.indexOf('REPLY_SUBJECT:') === 0 && body.length < 1200) continue;
+
+      results.push({
+        jobId: jobId,
+        stage: stage,
+        subject: subject,
+        body: body,
+        chars: body.length,
+      });
+
+      draft.deleteDraft();
+      archiveRequestThread_(jobId, stage);
+    }
+    return { ok: true, results: results };
+  } catch (err) {
+    return { ok: false, error: String(err), results: results };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function cleanupJobMailbox_(targetJobId) {
+  const jobId = targetJobId.trim().toUpperCase();
+  if (!jobId) return { ok: false, error: 'MISSING_JOB_ID' };
+  let draftsDeleted = 0;
+  let threadsArchived = 0;
+
+  try {
+    const drafts = GmailApp.getDrafts() || [];
+    for (let i = 0; i < drafts.length; i++) {
+      const subj = (drafts[i].getMessage().getSubject() || '').trim();
+      const m = subj.match(RES_SUBJECT_RE);
+      if (m && m[1].toUpperCase() === jobId) {
+        drafts[i].deleteDraft();
+        draftsDeleted++;
+      }
+    }
+
+    const query = 'in:inbox from:' + WORKER_CONFIG.MASTER_EMAIL + ' "' + jobId + '"';
+    const threads = GmailApp.search(query, 0, 30);
+    const label = getOrCreateLabel_(WORKER_CONFIG.PROCESSED_LABEL);
+    for (let i = 0; i < threads.length; i++) {
+      threads[i].markRead();
+      if (label) threads[i].addLabel(label);
+      threads[i].moveToArchive();
+      threadsArchived++;
+    }
+    return { ok: true, draftsDeleted: draftsDeleted, threadsArchived: threadsArchived };
+  } catch (err) {
+    return { ok: false, error: String(err), draftsDeleted: draftsDeleted, threadsArchived: threadsArchived };
+  }
+}
+
+// ============================================================================
+// Cloud Fallback Trigger Polling (Skips Local `URL6-` Jobs)
+// ============================================================================
 
 function pollWorkerDrafts() {
   if (!isConfiguredEmail_(WORKER_CONFIG.MASTER_EMAIL)) {
@@ -64,6 +195,8 @@ function pollWorkerDrafts() {
       if (!match) continue;
 
       const jobId = match[1].toUpperCase();
+      if (jobId.indexOf('URL6-') === 0) continue; // Local v7/v6 engine collects via Web App
+
       const stage = match[2].toUpperCase();
       const rawBody = extractCleanDraftBody_(msg);
 
@@ -77,7 +210,6 @@ function pollWorkerDrafts() {
         continue;
       }
 
-      // Content-aware dedupe key: blocks exact duplicate drafts while allowing Canary-Retry improved drafts!
       const dedupeKey = jobId + ':' + stage + ':' + shortHashW_(rawBody.slice(0, 600) + '|' + rawBody.length);
       if (sentSet.has(dedupeKey)) {
         logW_('Exact duplicate draft detected for ' + dedupeKey + ' — deleting leftover draft.');
@@ -137,9 +269,9 @@ function shortHashW_(str) {
 function checkActiveRequestsAndCleanStale_() {
   try {
     const threads = GmailApp.search(
-      'in:inbox from:' + WORKER_CONFIG.MASTER_EMAIL + ' subject:"[UR][REQ]"',
+      'in:inbox from:' + WORKER_CONFIG.MASTER_EMAIL + ' ("[UR][REQ]" OR "[UR-S")',
       0,
-      10
+      15
     );
     if (!threads || threads.length === 0) return false;
 
@@ -150,6 +282,8 @@ function checkActiveRequestsAndCleanStale_() {
 
     for (let i = 0; i < threads.length; i++) {
       const th = threads[i];
+      const subj = th.getFirstMessageSubject() || '';
+      if (subj.indexOf('URL6-') !== -1 || subj.indexOf('[UR-L6-') !== -1) continue;
       const lastDate = th.getLastMessageDate().getTime();
       const ageMs = now - lastDate;
       if (ageMs > staleMs) {
@@ -168,13 +302,11 @@ function checkActiveRequestsAndCleanStale_() {
   }
 }
 
-// The send loop above archives each answered [UR][REQ] before the active check runs,
-// so an inbox-only check always came back empty and the worker never left the 15-min IDLE cadence.
 function hasRecentMasterReq_() {
   try {
     const since = Math.floor((Date.now() - WORKER_CONFIG.ACTIVE_WINDOW_MIN * 60000) / 1000);
     const threads = GmailApp.search(
-      'from:' + WORKER_CONFIG.MASTER_EMAIL + ' subject:"[UR][REQ]" after:' + since,
+      'from:' + WORKER_CONFIG.MASTER_EMAIL + ' ("[UR][REQ]" OR "[UR-S") -subject:"URL6-" after:' + since,
       0,
       1
     );
@@ -190,7 +322,8 @@ function hasPendingResDraft_() {
     const drafts = GmailApp.getDrafts() || [];
     for (let i = 0; i < drafts.length; i++) {
       const subject = (drafts[i].getMessage().getSubject() || '').trim();
-      if (RES_SUBJECT_RE.test(subject)) return true;
+      const m = subject.match(RES_SUBJECT_RE);
+      if (m && m[1].toUpperCase().indexOf('URL6-') !== 0) return true;
     }
     return false;
   } catch (e) {
@@ -245,20 +378,43 @@ function sanitizeGmailText_(text) {
   let out = String(text).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   out = out.replace(/[\u200B-\u200D\uFEFF]/g, '');
 
+  // Strip Gmail auto-quoted reply tail so parent prompt constraints do not leak back
   out = out.replace(
-    /https?:\/\/(?:www\.)?google\.com\/url\?[^\s)>\]]+/gi,
+    /\n+(?:On\s+(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),[\s\S]{5,240}?wrote:|20\d\d년\s*\d{1,2}월\s*\d{1,2}일[\s\S]{5,240}?작성:)\s*\n+(?=>)[\s\S]*$/i,
+    ''
+  );
+
+  // Unwrap google.com/url redirects and strip trailing Gmail tracking suffixes
+  out = out.replace(
+    /https?:\/\/(?:www\.)?google\.com\/url\?[^\s<>]+/gi,
     function (fullUrl) {
       const qMatch = fullUrl.match(/[?&](?:q|url)=([^&]+)/i);
       if (!qMatch) return fullUrl;
       let decoded = qMatch[1];
-      try {
-        decoded = decodeURIComponent(decoded);
-      } catch (e) {
-        logW_('Non-fatal URL decode fallback: ' + e);
+      for (let k = 0; k < 2; k++) {
+        try {
+          const next = decodeURIComponent(decoded);
+          if (next === decoded) break;
+          decoded = next;
+        } catch (e) {
+          logW_('Non-fatal URL decode fallback: ' + e);
+          break;
+        }
       }
-      return stripSyntheticHttp_(decoded);
+      return stripGmailUrlSuffixW_(stripSyntheticHttp_(decoded));
     }
   );
+
+  // Strip leaked Gmail tracking fragments directly attached to URLs (incl. chained/double-encoded tails)
+  const gmailTailRe = /(https?:\/\/[^\s<>"'`\])]+?)((?:%60|%29|\)|%25[0-9A-F]{2})[^\s]*?)?(?:%(?:25)*26|&amp;|&)source(?:%(?:25)*3D|=)gmail(?:%(?:25)*26|&amp;|&)ust(?:%(?:25)*3D|=)\d+(?:(?:%(?:25)*26|&amp;|&)(?:sa|usg)(?:%(?:25)*3D|=)[A-Za-z0-9_-]+)*/gi;
+  for (let pass = 0; pass < 3; pass++) {
+    const prev = out;
+    out = out.replace(gmailTailRe, function (_, baseUrl, junk) {
+      const ch = junk ? junk.charAt(0) : '';
+      return stripGmailUrlSuffixW_(baseUrl) + (')]"\','.indexOf(ch) !== -1 ? ch : '');
+    });
+    if (out === prev) break;
+  }
 
   out = out.replace(
     /\bhttp:\/\/(\*\.[^\s/)\]]+|\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2})/gi,
@@ -266,6 +422,10 @@ function sanitizeGmailText_(text) {
   );
   out = out.replace(/\n{4,}/g, '\n\n\n');
   return out.trim();
+}
+
+function stripGmailUrlSuffixW_(url) {
+  return String(url || '').replace(/(?:%60|%29)+$/i, '').replace(/[`'".,;:]+$/, '');
 }
 
 function stripSyntheticHttp_(url) {
@@ -288,8 +448,8 @@ function archiveRequestThread_(jobId, stage) {
     const query =
       'in:inbox from:' +
       WORKER_CONFIG.MASTER_EMAIL +
-      ' subject:"[UR][REQ][' + jobId + '][' + stage + ']"';
-    const threads = GmailApp.search(query, 0, 5);
+      ' "' + jobId + '" "' + stage + '"';
+    const threads = GmailApp.search(query, 0, 8);
     if (!threads || threads.length === 0) return;
 
     const label = getOrCreateLabel_(WORKER_CONFIG.PROCESSED_LABEL);
@@ -339,7 +499,7 @@ function isConfiguredEmail_(email) {
 }
 
 function logW_(msg) {
-  if (WORKER_CONFIG.DEBUG_LOG) Logger.log('[UR-Worker-v5] ' + msg);
+  if (WORKER_CONFIG.DEBUG_LOG) Logger.log('[UR-Worker-v7] ' + msg);
 }
 
 function getDailySendCountW_() {
@@ -366,7 +526,7 @@ function setupTrigger() {
     .create();
   PropertiesService.getScriptProperties().setProperty(WORKER_KEYS.TRIGGER_MODE, 'IDLE');
   Logger.log(
-    '[UR-Worker-v5] Adaptive trigger installed (IDLE=' +
+    '[UR-Worker-v7] Adaptive trigger installed (IDLE=' +
       WORKER_CONFIG.IDLE_INTERVAL_MIN + 'm, ACTIVE=' + WORKER_CONFIG.ACTIVE_INTERVAL_MIN + 'm).'
   );
 }
@@ -385,14 +545,16 @@ function runSelfCheck() {
   const configured = isConfiguredEmail_(WORKER_CONFIG.MASTER_EMAIL);
   const drafts = GmailApp.getDrafts().length;
   const sentToday = getDailySendCountW_();
+  const hasSecret = Boolean(PropertiesService.getScriptProperties().getProperty(WORKER_KEYS.BRIDGE_SECRET));
   const triggers = ScriptApp.getProjectTriggers().filter(function (t) {
     return t.getHandlerFunction() === 'pollWorkerDrafts';
   }).length;
   const mode = PropertiesService.getScriptProperties().getProperty(WORKER_KEYS.TRIGGER_MODE) || 'NONE';
 
-  Logger.log('=== Ultimate Gemini Solver v5 (Pure-Google) — Worker Self-Check ===');
+  Logger.log('=== Ultimate Gemini Solver v7 — Worker Self-Check ===');
   Logger.log('Active Account (Worker B): ' + (me || '(hidden)'));
   Logger.log('Master Email (Account A): ' + WORKER_CONFIG.MASTER_EMAIL + (configured ? ' [OK]' : ' [NOT CONFIGURED!]'));
+  Logger.log('Bridge Secret Configured: ' + hasSecret);
   Logger.log('Current Drafts readable: ' + drafts + ' [OK]');
   Logger.log('Daily Sends Today: ' + sentToday + '/' + WORKER_CONFIG.MAX_DAILY_SENDS + ' [OK]');
   Logger.log('Triggers: ' + triggers + ' (mode=' + mode + ', idle=' + WORKER_CONFIG.IDLE_INTERVAL_MIN + 'm)' + (triggers === 1 ? ' [OK]' : ' [Run setupTrigger()]'));

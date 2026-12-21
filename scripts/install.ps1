@@ -1,65 +1,68 @@
-<#
-.SYNOPSIS
-    Installs agy-deep-research-super (ur_solver.py, .env template, and AGY/Claude Code skills).
-.PARAMETER Target
-    Which agent skill(s) to install: all (default), antigravity, or claude.
-.EXAMPLE
-    .\scripts\install.ps1 -Target all
-#>
-[CmdletBinding()]
 param(
-    [ValidateSet("all", "antigravity", "claude")]
-    [string]$Target = "all"
+    [ValidateSet("all", "antigravity", "claude-code", "cli-only")]
+    [string]$Target = "all",
+    [switch]$SkipWizard
 )
 
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$SolverDir = if ($env:UR_SOLVER_DIR) { $env:UR_SOLVER_DIR } else { Join-Path $env:USERPROFILE ".ur_solver" }
-$ReportsDir = Join-Path $SolverDir "reports"
+$HomeUr = Join-Path $HOME ".ur_solver"
+$PromptsDir = Join-Path $HomeUr "prompts"
+$ReportsDir = Join-Path $HomeUr "reports"
 
-Write-Host "[1/3] Installing ur_solver.py into $SolverDir ..." -ForegroundColor Cyan
-New-Item -ItemType Directory -Force -Path $SolverDir, $ReportsDir | Out-Null
-Copy-Item (Join-Path $RepoRoot "scripts\ur_solver.py") (Join-Path $SolverDir "ur_solver.py") -Force
+Write-Host "== agy-deep-research-super v7 Installer ==" -ForegroundColor Cyan
+New-Item -ItemType Directory -Force -Path $HomeUr | Out-Null
+New-Item -ItemType Directory -Force -Path $PromptsDir | Out-Null
+New-Item -ItemType Directory -Force -Path $ReportsDir | Out-Null
 
-$EnvPath = Join-Path $SolverDir ".env"
-if (-not (Test-Path $EnvPath)) {
-    Copy-Item (Join-Path $RepoRoot ".env.example") $EnvPath
-    Write-Host "  -> Created $EnvPath from .env.example (edit with Account A Gmail & App Password)." -ForegroundColor Yellow
-} else {
-    Write-Host "  -> Existing $EnvPath preserved (not overwritten)." -ForegroundColor Green
-}
-
-Write-Host "[2/3] Installing agent skill(s) (Target: $Target) ..." -ForegroundColor Cyan
-if ($Target -in @("all", "antigravity")) {
-    $AgySkillDir = Join-Path $env:USERPROFILE ".gemini\config\skills\deep-research-super"
-    New-Item -ItemType Directory -Force -Path $AgySkillDir | Out-Null
-    Copy-Item (Join-Path $RepoRoot "skills\antigravity\deep-research-super\SKILL.md") (Join-Path $AgySkillDir "SKILL.md") -Force
-    Write-Host "  -> Installed Antigravity skill: $AgySkillDir\SKILL.md" -ForegroundColor Green
-}
-
-if ($Target -in @("all", "claude")) {
-    $ClaudeSkillDir = Join-Path $env:USERPROFILE ".claude\skills\deep-research-super"
-    New-Item -ItemType Directory -Force -Path $ClaudeSkillDir | Out-Null
-    Copy-Item (Join-Path $RepoRoot "skills\claude-code\deep-research-super\SKILL.md") (Join-Path $ClaudeSkillDir "SKILL.md") -Force
-    Write-Host "  -> Installed Claude Code skill: $ClaudeSkillDir\SKILL.md" -ForegroundColor Green
-}
-
-Write-Host "[3/3] Running offline self-tests ..." -ForegroundColor Cyan
-& python -I (Join-Path $RepoRoot "tests\test_ur_solver.py")
-if ($LASTEXITCODE -ne 0) {
-    throw "Python self-test failed with exit code $LASTEXITCODE"
-}
-if (Get-Command node -ErrorAction SilentlyContinue) {
-    & node (Join-Path $RepoRoot "tests\test_apps_script.mjs")
-    if ($LASTEXITCODE -ne 0) {
-        throw "Apps Script Node self-test failed with exit code $LASTEXITCODE"
+$PyScripts = @("ur_solver.py", "ur_prompts.py", "ur_verify.py", "ur_web_bridge.py", "setup_wizard.py")
+foreach ($script in $PyScripts) {
+    $src = Join-Path $RepoRoot "scripts\$script"
+    if (Test-Path $src) {
+        Copy-Item -Force $src (Join-Path $HomeUr $script)
     }
 }
 
+$EnvExample = Join-Path $RepoRoot ".env.example"
+Copy-Item -Force $EnvExample (Join-Path $HomeUr ".env.example")
+
+$EnvTarget = Join-Path $HomeUr ".env"
+if (-not (Test-Path $EnvTarget)) {
+    Copy-Item $EnvExample $EnvTarget
+    Write-Host "[OK] Created $EnvTarget from template." -ForegroundColor Green
+} else {
+    Write-Host "[SKIP] Existing $EnvTarget kept intact." -ForegroundColor Yellow
+}
+
+$WorkerPromptSrc = Join-Path $RepoRoot "prompts\gemini_worker_prompt.md"
+$GemPromptSrc = Join-Path $RepoRoot "prompts\web_gemini_gem_prompt.md"
+Copy-Item -Force $WorkerPromptSrc (Join-Path $PromptsDir "gemini_worker_prompt.md")
+if (Test-Path $GemPromptSrc) {
+    Copy-Item -Force $GemPromptSrc (Join-Path $PromptsDir "web_gemini_gem_prompt.md")
+}
+
+if ($Target -eq "all" -or $Target -eq "antigravity") {
+    $AgySkillDir = Join-Path $HOME ".gemini\config\skills\deep_research_super"
+    New-Item -ItemType Directory -Force -Path $AgySkillDir | Out-Null
+    Copy-Item -Force (Join-Path $RepoRoot "skills\antigravity\deep-research-super\SKILL.md") (Join-Path $AgySkillDir "SKILL.md")
+    Write-Host "[OK] Installed Antigravity skill -> $AgySkillDir\SKILL.md" -ForegroundColor Green
+}
+
+if ($Target -eq "all" -or $Target -eq "claude-code") {
+    $CcSkillDir = Join-Path $HOME ".claude\skills\deep-research-super"
+    New-Item -ItemType Directory -Force -Path $CcSkillDir | Out-Null
+    Copy-Item -Force (Join-Path $RepoRoot "skills\claude-code\deep-research-super\SKILL.md") (Join-Path $CcSkillDir "SKILL.md")
+    Write-Host "[OK] Installed Claude Code skill -> $CcSkillDir\SKILL.md" -ForegroundColor Green
+}
+
 Write-Host ""
-Write-Host "Installation complete! Next steps (see docs\SETUP_GUIDE.md):" -ForegroundColor Green
-Write-Host "  1. Edit $EnvPath with Account A Gmail & 16-char Google App Password."
-Write-Host "  2. Deploy apps-script\master.gs (Account A) and apps-script\worker.gs (Account B)."
-Write-Host "  3. Configure Gemini Scheduled Action (4 Neon) on BOTH accounts with prompts\gemini_worker_prompt.md."
-Write-Host "  4. Run: python `"$SolverDir\ur_solver.py`" status"
+Write-Host "Next steps:" -ForegroundColor Cyan
+if (-not $SkipWizard) {
+    Write-Host "  1. Run setup wizard: python `"$HomeUr\setup_wizard.py`""
+} else {
+    Write-Host "  1. Edit $EnvTarget with Account A Gmail + 16-char App Password."
+}
+Write-Host "  2. Deploy deploy_ready\master.gs (Account A) & deploy_ready\worker.gs (Account B)."
+Write-Host "  3. Set up 4-Neon Scheduled Actions on both accounts via prompts\gemini_worker_prompt.md."
+Write-Host "  4. Verify: python `"$HomeUr\ur_solver.py`" status"

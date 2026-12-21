@@ -9,67 +9,72 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -h|--help)
-      echo "Usage: ./scripts/install.sh [--target all|antigravity|claude]"
+      echo "Usage: ./scripts/install.sh [--target all|antigravity|claude-code|cli-only]"
       exit 0
       ;;
     *)
-      echo "Unknown option: $1" >&2
+      echo "Unknown argument: $1" >&2
       exit 1
       ;;
   esac
 done
 
 case "$TARGET" in
-  all|antigravity|claude) ;;
+  all|antigravity|claude-code|cli-only) ;;
   *)
-    echo "Invalid --target '$TARGET'. Must be one of: all, antigravity, claude" >&2
+    echo "Invalid --target '$TARGET'. Choose: all, antigravity, claude-code, cli-only" >&2
     exit 1
     ;;
 esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-SOLVER_DIR="${UR_SOLVER_DIR:-$HOME/.ur_solver}"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+HOME_UR="${HOME}/.ur_solver"
+PROMPTS_DIR="${HOME_UR}/prompts"
+REPORTS_DIR="${HOME_UR}/reports"
 
-echo "[1/3] Installing ur_solver.py into $SOLVER_DIR ..."
-mkdir -p "$SOLVER_DIR/reports"
-cp "$REPO_ROOT/scripts/ur_solver.py" "$SOLVER_DIR/ur_solver.py"
-chmod +x "$SOLVER_DIR/ur_solver.py"
+echo "== agy-deep-research-super v7 Installer =="
+mkdir -p "${HOME_UR}" "${PROMPTS_DIR}" "${REPORTS_DIR}"
 
-ENV_PATH="$SOLVER_DIR/.env"
-if [[ ! -f "$ENV_PATH" ]]; then
-  cp "$REPO_ROOT/.env.example" "$ENV_PATH"
-  chmod 600 "$ENV_PATH"
-  echo "  -> Created $ENV_PATH from .env.example (edit with Account A Gmail & App Password)."
+for script in ur_solver.py ur_prompts.py ur_verify.py ur_web_bridge.py setup_wizard.py; do
+  if [[ -f "${REPO_ROOT}/scripts/${script}" ]]; then
+    cp -f "${REPO_ROOT}/scripts/${script}" "${HOME_UR}/${script}"
+    chmod +x "${HOME_UR}/${script}"
+  fi
+done
+
+cp -f "${REPO_ROOT}/.env.example" "${HOME_UR}/.env.example"
+
+if [[ ! -f "${HOME_UR}/.env" ]]; then
+  cp "${REPO_ROOT}/.env.example" "${HOME_UR}/.env"
+  chmod 600 "${HOME_UR}/.env"
+  echo "[OK] Created ${HOME_UR}/.env from template."
 else
-  echo "  -> Existing $ENV_PATH preserved (not overwritten)."
+  echo "[SKIP] Existing ${HOME_UR}/.env kept intact."
 fi
 
-echo "[2/3] Installing agent skill(s) (target: $TARGET) ..."
-if [[ "$TARGET" == "all" || "$TARGET" == "antigravity" ]]; then
-  AGY_DIR="$HOME/.gemini/config/skills/deep-research-super"
-  mkdir -p "$AGY_DIR"
-  cp "$REPO_ROOT/skills/antigravity/deep-research-super/SKILL.md" "$AGY_DIR/SKILL.md"
-  echo "  -> Installed Antigravity skill: $AGY_DIR/SKILL.md"
+cp -f "${REPO_ROOT}/prompts/gemini_worker_prompt.md" "${PROMPTS_DIR}/gemini_worker_prompt.md"
+if [[ -f "${REPO_ROOT}/prompts/web_gemini_gem_prompt.md" ]]; then
+  cp -f "${REPO_ROOT}/prompts/web_gemini_gem_prompt.md" "${PROMPTS_DIR}/web_gemini_gem_prompt.md"
 fi
 
-if [[ "$TARGET" == "all" || "$TARGET" == "claude" ]]; then
-  CLAUDE_DIR="$HOME/.claude/skills/deep-research-super"
-  mkdir -p "$CLAUDE_DIR"
-  cp "$REPO_ROOT/skills/claude-code/deep-research-super/SKILL.md" "$CLAUDE_DIR/SKILL.md"
-  echo "  -> Installed Claude Code skill: $CLAUDE_DIR/SKILL.md"
+if [[ "${TARGET}" == "all" || "${TARGET}" == "antigravity" ]]; then
+  AGY_SKILL_DIR="${HOME}/.gemini/config/skills/deep_research_super"
+  mkdir -p "${AGY_SKILL_DIR}"
+  cp -f "${REPO_ROOT}/skills/antigravity/deep-research-super/SKILL.md" "${AGY_SKILL_DIR}/SKILL.md"
+  echo "[OK] Installed Antigravity skill -> ${AGY_SKILL_DIR}/SKILL.md"
 fi
 
-echo "[3/3] Running offline self-tests ..."
-PY="$(command -v python3 || command -v python)"
-"$PY" -I "$REPO_ROOT/tests/test_ur_solver.py"
-if command -v node >/dev/null 2>&1; then
-  node "$REPO_ROOT/tests/test_apps_script.mjs"
+if [[ "${TARGET}" == "all" || "${TARGET}" == "claude-code" ]]; then
+  CC_SKILL_DIR="${HOME}/.claude/skills/deep-research-super"
+  mkdir -p "${CC_SKILL_DIR}"
+  cp -f "${REPO_ROOT}/skills/claude-code/deep-research-super/SKILL.md" "${CC_SKILL_DIR}/SKILL.md"
+  echo "[OK] Installed Claude Code skill -> ${CC_SKILL_DIR}/SKILL.md"
 fi
 
 echo ""
-echo "Installation complete! Next steps (see docs/SETUP_GUIDE.md):"
-echo "  1. Edit $ENV_PATH with Account A Gmail & 16-char Google App Password."
-echo "  2. Deploy apps-script/master.gs (Account A) and apps-script/worker.gs (Account B)."
-echo "  3. Configure Gemini Scheduled Action (4 Neon) on BOTH accounts with prompts/gemini_worker_prompt.md."
-echo "  4. Run: $PY \"$SOLVER_DIR/ur_solver.py\" status"
+echo "Next steps:"
+echo "  1. Run setup wizard: python3 \"${HOME_UR}/setup_wizard.py\""
+echo "  2. Deploy deploy_ready/master.gs (Account A) & deploy_ready/worker.gs (Account B)."
+echo "  3. Set up 4-Neon Scheduled Actions via prompts/gemini_worker_prompt.md."
+echo "  4. Verify: python3 \"${HOME_UR}/ur_solver.py\" status"
