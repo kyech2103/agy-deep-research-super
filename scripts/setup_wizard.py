@@ -57,7 +57,6 @@ def generate_config_bundle(
     master_url: str = "",
     worker_url: str = "",
     bridge_secret: str = "",
-    default_mode: str = "super",
     daily_limit: int = 4,
     repo_root: Optional[pathlib.Path] = None,
 ) -> dict:
@@ -84,7 +83,6 @@ def generate_config_bundle(
         f"MASTER_A_WEBAPP_URL={master_url.strip()}",
         f"WORKER_B_WEBAPP_URL={worker_url.strip()}",
         f"UR_BRIDGE_SECRET={secret}",
-        f"DEFAULT_MODE={default_mode}",
         "MAX_WAIT_SECONDS=2400",
         f"DAILY_LIMIT={daily_limit}",
         "COOLDOWN_MINUTES=10",
@@ -134,7 +132,6 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--master-url", default="")
     parser.add_argument("--worker-url", default="")
     parser.add_argument("--bridge-secret", default="")
-    parser.add_argument("--default-mode", choices=["quick", "super", "ultra"], default="super")
     parser.add_argument("--daily-limit", type=int, default=4)
     parser.add_argument("--non-interactive", action="store_true")
     args = parser.parse_args(argv)
@@ -165,7 +162,6 @@ def main(argv: Optional[list[str]] = None) -> int:
             master_url=master_url,
             worker_url=worker_url,
             bridge_secret=bridge_secret,
-            default_mode=args.default_mode,
             daily_limit=args.daily_limit,
         )
     except ValueError as exc:

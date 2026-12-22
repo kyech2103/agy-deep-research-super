@@ -7,7 +7,7 @@
 
 외부 유료 Search/LLM API 비용 **\$0**로 동작하는 **Dual-Track 12슬롯 `4 Neon` 딥리서치 오케스트레이터**입니다.
 
-- **PC 켜짐 (Track 1 · Local Zero-Wait)**: 로컬 Python 오케스트레이터([ur_solver.py](scripts/ur_solver.py))가 Account A IMAP Draft + Account B Web App 브리지를 직접 폴링합니다. 3-Wave 병렬 리서치, 8-Gate 검수, HTTP/PyPI/npm 실존 확인을 거쳐 Google Docs와 로컬 Markdown을 만듭니다. `--quick`은 실측 약 5–8분입니다([소요 시간](#소요-시간)).
+- **PC 켜짐 (Track 1 · Local Zero-Wait)**: 로컬 Python 오케스트레이터([ur_solver.py](scripts/ur_solver.py))가 Account A IMAP Draft + Account B Web App 브리지를 직접 폴링합니다. 3-Wave 병렬 리서치, 8-Gate 검수, HTTP/PyPI/npm 실존 확인을 거쳐 Google Docs와 로컬 Markdown을 만듭니다. `quick`은 실측 약 5–8분입니다([소요 시간](#소요-시간)).
 - **PC 꺼짐 (Track 2 · Cloud Serverless)**: 모바일/웹 Gemini에서 Gmail에 `[UR-PLAN*]` 또는 `[UR-START]`를 올리면 Account A/B의 Apps Script([master.gs](apps-script/master.gs), [worker.gs](apps-script/worker.gs))가 **12개 격리 `4 Neon` 슬롯**을 15분 쿨다운·크로스 계정 Cold-Spill로 지휘해 **약 22–35분** 내 Google Docs + `[UR 완료]` 메일을 보냅니다.
 - **모바일 ↔ PC 실시간 브리지 ([ur_web_bridge.py](scripts/ur_web_bridge.py))**: PC가 켜져 있을 때 모바일/웹 Gemini에서 `[UR-V7]`으로 요청하면 PC 엔진이 처리한 뒤 회신합니다.
 
@@ -17,9 +17,9 @@
 
 | 영역 | v5 (구버전 Pure-Google) | **v7 (Dual-Track · 9-Repo Benchmarked)** |
 | :--- | :--- | :--- |
-| **PC 실행 속도** | 약 38–58분 (Apps Script 1분 폴링 대기) | `--quick` 실측 약 5–8분, `--super` 약 12분 예상 ([소요 시간](#소요-시간)) |
+| **PC 실행 속도** | 약 38–58분 (Apps Script 1분 폴링 대기) | `quick` 실측 약 5–8분, `ultra` 약 12분 예상 ([소요 시간](#소요-시간)) |
 | **PC 오프라인 모바일** | 6~7-Wave 고정 루프 | **Cloud v7 3-Wave** (Pre-Scout + STORM + Markov Reflection + 8-Gate) |
-| **모드 선택** | 단일/MAX | **`--quick`** / **`--super`** (기본) / **`--ultra`** / **`--raw-a2a`** / **`--cloud`** |
+| **모드 선택** | 단일/MAX | **`quick`**(가장 짧음) / **`ultra`**(가장 깊음, 기본) 2가지. 옵션 `--raw-a2a`, `--cloud` |
 | **탐색 다양성** | 고정 Bone/Flesh 스카우트 | **STORM 동적 페르소나 + Jina 4-Layer 직교 분해 + Reject-First + Beast Mode** |
 | **컨텍스트 오염 차단** | Wave 4.5 조건부 전체 리셋 | **Wave 간 Markov Barrier Reflection** (`ALREADY_VISITED_URLS`, `uncovered_aspects`, `active_disputes`) |
 | **지각 워커 방어** | 18~24분 타임아웃 대기 | **정족수 + 짧은 유예**: PC는 5/6명 + 20초 또는 3/4명 + 65초, 클라우드는 3분 |
@@ -60,15 +60,14 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    W0["Wave 0: 요구사항 추출, 링크·패키지 사전 확인, 페르소나 배정"] --> W1["Wave 1: 병렬 조사 (quick 2명 / super·ultra 4~6명)"]
+    W0["Wave 0: 요구사항 추출, 링크·패키지 사전 확인, 페르소나 배정"] --> W1["Wave 1: 병렬 조사 (quick 2명 / ultra 4~6명)"]
     W1 -->|"정족수 + 짧은 유예"| MB["Barrier: 근거 압축, 링크·PyPI·npm 실존 확인"]
-    MB --> Q2{"Wave 2가 필요한가?"}
-    Q2 -->|"ultra, 또는 super에서 빈틈·분쟁·죽은 링크 발견"| W2["Wave 2: 4명 교차 반박 + 플랜 B"]
-    Q2 -->|"quick, 또는 super에서 빈틈 없음"| W3["Wave 3: 종합 판정"]
+    MB -->|"ultra"| W2["Wave 2: 4명 교차 반박 + 플랜 B"]
+    MB -->|"quick"| W3["Wave 3: 종합 판정"]
     W2 --> W3
     W3 --> G["8-Gate 기계 검수"]
     G --> Q3{"QA가 필요한가?"}
-    Q3 -->|"super·ultra는 항상, quick은 검수에서 문제 발견 시"| PV["미리보기 공개 (PREVIEW_QA_PENDING)"]
+    Q3 -->|"ultra는 항상, quick은 검수에서 문제 발견 시"| PV["미리보기 공개 (PREVIEW_QA_PENDING)"]
     PV --> QA["Wave 3.5: QA 팩트체크 + 수정본 병합"]
     Q3 -->|"quick 통과"| OUT["최종 보고서: Markdown + Google Docs"]
     QA --> OUT
@@ -80,12 +79,11 @@ flowchart TD
 
 | 실행 | 시간 | 근거 |
 | :--- | :--- | :--- |
-| `--quick` | 약 5–8분 | 같은 질문 실측 3회: 278초, 290초, 484초(슬롯 필터 설정 오류가 있던 실행) |
-| `--super` | 약 12분 예상, 첫 보고서는 약 9분 | 이전 실행(1,203초) 로그 재생 결과이며, **현재 버전의 실제 실행으로는 아직 확인하지 않음** |
-| `--ultra` | 측정값 없음 | Wave 2와 QA가 항상 실행되어 `--super`보다 오래 걸릴 수 있음 |
+| `quick` | 약 5–8분 | 같은 질문 실측 3회: 278초, 290초, 484초(슬롯 필터 설정 오류가 있던 실행) |
+| `ultra` | 약 12분 예상, 첫 보고서는 약 9분 | 이전 실행(1,203초) 로그 재생 결과이며, **현재 버전의 실제 실행으로는 아직 확인하지 않음** |
 | 24시간 안에 똑같은 요청 | 약 1초 | 저장된 보고서 재사용 |
 
-Gemini 응답 속도에 따라 달라집니다. `python tests/bench_replay.py super`로 네트워크와 쿼터를 쓰지 않고 로그 재생을 다시 해볼 수 있습니다.
+Gemini 응답 속도에 따라 달라집니다. `python tests/bench_replay.py ultra`로 네트워크와 쿼터를 쓰지 않고 로그 재생을 다시 해볼 수 있습니다.
 
 ---
 
@@ -173,13 +171,13 @@ node tests/test_apps_script.mjs
 python ~/.ur_solver/ur_solver.py send \
   --title "PostgreSQL vs DuckDB 로컬 분석" \
   --problem "1. 단일 노드 10GB Parquet 집계 p95 지연 비교 / 2. Python 임베디드 운영 함정 및 차선책" \
-  --mode super --approved --wait 900
+  --mode ultra --approved --wait 900
 
 # 미리보기(PREVIEW_QA_PENDING)를 받은 뒤 QA 반영본 기다리기
 python ~/.ur_solver/ur_solver.py fetch <CLIENT_REQ_ID> --final --wait 600
 ```
 
-- **PC가 꺼져 있을 때 모바일 실행**: Account A Gemini에 [prompts/web_gemini_gem_prompt.md](prompts/web_gemini_gem_prompt.md) Gem을 등록한 뒤 `[UR-PLAN-SUPER] 주제명` Draft를 저장하면 Cloud v7 파이프라인이 자동 가동됩니다.
+- **PC가 꺼져 있을 때 모바일 실행**: Account A Gemini에 [prompts/web_gemini_gem_prompt.md](prompts/web_gemini_gem_prompt.md) Gem을 등록한 뒤 `[UR-PLAN-ULTRA] 주제명` Draft를 저장하면 Cloud v7 파이프라인이 자동 가동됩니다.
 
 ---
 

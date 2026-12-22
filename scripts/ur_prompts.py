@@ -248,7 +248,7 @@ def get_wave1_specs(
             {"role": "W1_FLESH_LATERAL", "acct": "B", "contract": c_flesh + "\n\n" + c_lateral},
         ]
 
-    if concurrency == 2 or mode == "fast":
+    if concurrency == 2:
         # 4-way parallel (2 Account A || 2 Account B)
         return [
             {"role": "W1_SPEC_BONE", "acct": "A", "contract": c_bone},
@@ -401,7 +401,7 @@ def get_wave2_specs(
         + "- Output `## VERIFIED_CLAIMS`, `## FALSIFIED_CLAIMS` (must include 5+ word `QUOTE` + URL + exact fix!), and `## RESOLVED_UNKNOWNS`."
     )
 
-    if concurrency <= 1 or mode == "fast":
+    if concurrency <= 1:
         return [
             {"role": "W2_FRONTAL_ARCHITECT", "acct": "A", "contract": c_frontal},
             {"role": "W2_PLANB_AND_SNIPER", "acct": "B", "contract": c_planb + "\n\n" + c_sniper},

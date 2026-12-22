@@ -13,7 +13,7 @@
   - `master.gs`의 `collectAccountADraftResults_` / `collectAccountBInboxResults_` 및 `worker.gs`의 `pollWorkerDrafts()`는 `URL6-` 접두사를 **명시적으로 건너뛰어** 클라우드 릴레이가 로컬 작업을 가로채거나 불필요한 메일 발송 쿼터를 쓰지 못하게 막습니다.
   - 모든 검증과 최종 합성이 끝나면 `ur_solver.py`가 `master.gs`의 `action: "publish_job"`만 1회 호출해 3초 안에 서식화된 Google Doc + Drive 아카이브를 생성합니다.
 - **`UR-*` (Track 2 · Cloud v7 Serverless PC-OFF)**:
-  - 모바일/웹 `[UR-PLAN*]` Draft 또는 `[UR-START|QUICK|ULTRA|RAW]` 메일이 들어오면 `master.gs`가 전 과정을 맡아 Wave 1 → Markov Reflection → (조건부 Wave 2) → Wave 3 → (조건부 Wave 3.5 QA)를 끝내고 Google Docs + `[UR 완료]` 메일을 보냅니다.
+  - 모바일/웹 `[UR-PLAN*]` Draft 또는 `[UR-START|QUICK|ULTRA|RAW]` 메일이 들어오면 `master.gs`가 전 과정을 맡아 Wave 1 → Markov Reflection → Wave 2(`quick` 제외) → Wave 3 → (조건부 Wave 3.5 QA)를 끝내고 Google Docs + `[UR 완료]` 메일을 보냅니다.
 
 ---
 
@@ -36,16 +36,16 @@ Gemini 예약 작업은 동일 슬롯 모니터에 짧은 간격으로 요청이
   3. `active_disputes`: 워커 간 모순·미해결 쟁점·사망 URL 경고
   4. `lockedAxioms` / `killedGraveyard`: 확정 사실과 재등장 금지 기각안
   5. `ThreadPoolExecutor` / `UrlFetchApp.fetchAll` 병렬 HTTP 404 사전 제거
-- Wave 1 커버리지가 90% 이상이고 분쟁·404가 0건이면 Wave 2를 자동 생략해 시간과 토큰을 아낍니다(`--ultra` 제외).
+- `ultra`는 Wave 2를 항상 실행하고, `quick`은 생략합니다.
 
 ### 로컬 트랙의 지연 단축 규칙
 
 - **유예 시간**: 로컬은 6워커 중 5개가 모이면 20초, 4워커 중 3개가 모이면 65초만 기다립니다.
 - **무의미한 재시도 금지**: 정족수가 찬 뒤 Canary에서 탈락한 워커는 재시도하지 않습니다. 답이 와도 이미 다음 Wave라 버려지고, QA가 쓸 슬롯만 소모합니다.
 - **QA 전 미리보기**: Wave 3 보고서를 QA 전에 `PREVIEW_QA_PENDING`으로 먼저 공개하고, QA가 끝나면 최종본으로 덮어씁니다.
-- **QA 생략은 `quick`만**: `super`/`ultra`는 기계 검수가 깨끗해도 QA를 실행합니다. API 오용은 기계 검수로 잡히지 않습니다.
+- **QA 생략은 `quick`만**: `ultra`는 기계 검수가 깨끗해도 QA를 실행합니다. API 오용은 기계 검수로 잡히지 않습니다.
 - **동일 요청 재사용**: 프롬프트에 들어가는 모든 값이 같을 때만 `CACHE_TTL_HOURS`(기본 24) 안의 보고서를 돌려줍니다. 비슷한 질문은 재사용하지 않습니다.
-- **측정**: `python tests/bench_replay.py super`는 실제 실행 로그의 워커 응답 시간을 재생합니다(네트워크·쿼터 미사용).
+- **측정**: `python tests/bench_replay.py ultra`는 실제 실행 로그의 워커 응답 시간을 재생합니다(네트워크·쿼터 미사용).
 
 ---
 
@@ -62,7 +62,7 @@ Wave 3 합성 보고서(`SYNTH_JUDGE`)는 최종 발송 전 코드 계층에서 
 7. `killed_leak_guard`: `killedGraveyard` 항목이 1번(최종 권장 해법) 섹션에 몰래 부활하지 않았는지 감시(OS/DB 일반 키워드 stopword 필터 적용)
 8. `audit_receipt_and_errata`: `AUDIT_COUNTS` / `AUDIT_SUMMARY` 및 상단 `## 0. 핵심 정정 및 전제 주의사항 (Top Errata)` 존재
 
-클라우드 트랙과 로컬 `--quick`은 8-Gate를 통과하지 못했을 때만 **Wave 3.5 QA(`QA_PATCH_MERGE`)**를 실행하고, 로컬 `--super`/`--ultra`는 항상 실행합니다. QA 수정본이 Wave 3 원문의 `0.95배` 미만으로 축약되면(`applyAntiShrinkAndErrataMerge_`) 자동으로 Wave 3 원문에 QA의 `## 0.` Top Errata만 결합해 정보 손실을 차단합니다.
+클라우드 트랙과 로컬 `quick`은 8-Gate를 통과하지 못했을 때만 **Wave 3.5 QA(`QA_PATCH_MERGE`)**를 실행하고, 로컬 `ultra`는 항상 실행합니다. QA 수정본이 Wave 3 원문의 `0.95배` 미만으로 축약되면(`applyAntiShrinkAndErrataMerge_`) 자동으로 Wave 3 원문에 QA의 `## 0.` Top Errata만 결합해 정보 손실을 차단합니다.
 
 ---
 

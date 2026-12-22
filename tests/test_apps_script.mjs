@@ -255,11 +255,15 @@ function loadScript(relPath, extra = {}) {
 
   const startMs = Date.now();
   drafts.push({
-    getMessage: () => ({ getSubject: () => "[UR-PLAN-SUPER] MV3 Worker Architecture", getPlainBody: () => planText, getBody: () => "" }),
+    getMessage: () => ({ getSubject: () => "[UR-PLAN-ULTRA] MV3 Worker Architecture", getPlainBody: () => planText, getBody: () => "" }),
     deleteDraft: () => {},
   });
   ctx.detectPlanDraftTriggers_(startMs);
   drafts.length = 0;
+
+  // Retired tags from already-installed Gems must land on one of the two modes.
+  const modes = ["QUICK", "FAST", "RAW-QUICK", "", "START", "SUPER", "MAX", "RAW", "ULTRA"].map((t) => ctx.resolveRunProfile_(t).mode);
+  assert.deepEqual(modes, [...Array(3).fill("quick"), ...Array(6).fill("ultra")]);
 
   const jobId = ctx.loadJobIndex_()[0];
   const makeW1Body = (role) => [
@@ -274,7 +278,7 @@ function loadScript(relPath, extra = {}) {
     "Detailed technical analysis ".repeat(90),
   ].join("\n");
 
-  for (const role of ["W1_BONE_SPEC", "W1_FLESH_ISSUES", "W1_PLANB_SPOF"]) {
+  for (const role of ["W1_BONE_SPEC", "W1_FLESH_ISSUES", "W1_PLANB_SPOF", "W1_SECURITY_POLICY", "W1_COST_LATENCY"]) {
     assert.equal(ctx.ingestStageResultV7_(jobId, role, role === "W1_FLESH_ISSUES" ? "B" : "A", makeW1Body(role), startMs + 60000), true);
   }
   ctx.advanceActiveJobs_(startMs + 5 * 60000);
@@ -317,6 +321,20 @@ function loadScript(relPath, extra = {}) {
   assert.equal(completedJob.qualityReport.score, 8);
   assert.equal(docSaved, true);
   assert.ok(sentEmails.some((m) => m.subj.startsWith("[UR 완료][OK] MV3 Worker Architecture")));
+
+  // quick goes straight from Wave 1 to the judge, even with open disputes.
+  drafts.push({
+    getMessage: () => ({ getSubject: () => "[UR-PLAN-QUICK] Quick MV3", getPlainBody: () => planText, getBody: () => "" }),
+    deleteDraft: () => {},
+  });
+  ctx.detectPlanDraftTriggers_(startMs);
+  drafts.length = 0;
+  const quickId = ctx.loadJobIndex_().find((id) => ctx.loadJob_(id).mode === "quick");
+  for (const role of ["W1_BONE_SPEC", "W1_FLESH_ISSUES", "W1_PLANB_SPOF", "W1_CONTRADICTION"]) {
+    ctx.ingestStageResultV7_(quickId, role, "A", makeW1Body(role), startMs + 60000);
+  }
+  ctx.advanceActiveJobs_(startMs + 5 * 60000);
+  assert.equal(ctx.loadJob_(quickId).state, "WAVE3_JUDGE");
 
   // doPost wake + publish_job
   const woke = JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify({ secret: "test-secret-v7", action: "wake" }) } }).getContent());

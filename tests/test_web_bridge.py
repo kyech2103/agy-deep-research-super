@@ -23,7 +23,9 @@ ENV = {
 }
 
 # 1. Subject parsing
-assert wb.parse_web_v7_subject("[UR-V7] WAL Study") == ("super", False, "WAL Study")
+assert wb.parse_web_v7_subject("[UR-V7] WAL Study") == ("ultra", False, "WAL Study")
+assert wb.parse_web_v7_subject("[UR-V7-SUPER] Old Gem") == ("ultra", False, "Old Gem")
+assert wb.parse_web_v7_subject("[UR-V7-FAST] Old Gem") == ("quick", False, "Old Gem")
 assert wb.parse_web_v7_subject("[UR-V7-QUICK] Fast Topic") == ("quick", False, "Fast Topic")
 assert wb.parse_web_v7_subject("[UR-V7-RAW-ULTRA] Agent Spec") == ("ultra", True, "Agent Spec")
 assert wb.parse_web_v7_subject("[UR-V7][DONE] Done notice") is None

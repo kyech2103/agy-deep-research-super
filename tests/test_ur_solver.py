@@ -56,8 +56,8 @@ with tempfile.TemporaryDirectory() as td:
 
     unapproved_args = argparse.Namespace(
         title="Test", problem="Body", problem_file="", context_file="",
-        scout_a="", scout_b="", mode="super", domain="auto",
-        max=False, raw_a2a=False, cloud=False, async_mode=True,
+        scout_a="", scout_b="", mode="ultra", domain="auto",
+        raw_a2a=False, cloud=False, async_mode=True,
         wait=0, interval=20, full=False, approved=False,
     )
     try:
@@ -182,7 +182,6 @@ with tempfile.TemporaryDirectory() as td2:
         gmail_user="master.real@gmail.com",
         app_password="abcd efgh ijkl mnop",
         worker_b_email="worker.real@gmail.com",
-        default_mode="super",
         repo_root=ROOT,
     )
     env_txt = pathlib.Path(wiz_res["env_path"]).read_text("utf-8")
@@ -213,7 +212,7 @@ def scout_reply(role, note="", reads=6):
     )
 
 
-def run_pipeline(base, conc, note="", weak_role="", on_send=None):
+def run_pipeline(base, conc, note="", weak_role="", on_send=None, mode="ultra"):
     outbox = []
 
     def send(_u, _p, rcpt, subject, body):
@@ -238,7 +237,7 @@ def run_pipeline(base, conc, note="", weak_role="", on_send=None):
         "WORKER_B_EMAIL": "worker@gmail.com", "MAX_CONCURRENT_PER_ACCOUNT": str(conc),
     }
     u.run_local_v6_pipeline(
-        base, env_run, "CLI-T", "sqlite wal", "1. sqlite wal busy timeout", mode="super", domain="tech",
+        base, env_run, "CLI-T", "sqlite wal", "1. sqlite wal busy timeout", mode=mode, domain="tech",
         send_fn=send,
         poll_a_fn=lambda *_a: [(r, "", b) for r, b in take("A")],
         poll_b_fn=lambda *_a: [{"stage": r, "body": b} for r, b in take("B")],
@@ -265,7 +264,7 @@ with tempfile.TemporaryDirectory() as td3:
             seen["final"] = fetch_output(base, final=True)
 
     roles = run_pipeline(base, conc=2, on_send=snapshot)
-    assert not any(r.startswith("W2_") for r in roles), f"undisputed Wave 1 must skip Wave 2: {roles}"
+    assert sum(r.startswith("W2_") for r in roles) == 4, f"ultra must always run Wave 2: {roles}"
     assert seen["preview"][0] == 0 and "STATUS: PREVIEW_QA_PENDING" in seen["preview"][1]
     assert seen["final"][0] == 1 and "STATUS: RUNNING" in seen["final"][1], "--final must not accept the preview"
     code, text = fetch_output(base)
@@ -277,10 +276,21 @@ with tempfile.TemporaryDirectory() as td4:
     assert sum(r.startswith("W2_") for r in roles) == 4, f"disputed Wave 1 must keep Wave 2: {roles}"
     assert roles.count("W1_SPEC_BONE") == 1, "a reject after quorum must not burn a retry slot"
 
-req = {"title": "T", "problem": "a  b\n", "mode": "super", "raw_a2a": False}
+with tempfile.TemporaryDirectory() as td_q:
+    roles = run_pipeline(pathlib.Path(td_q), conc=3, note="DISAGREEMENT: sources conflict", mode="quick")
+    assert sum(r.startswith("W1_") for r in roles) == 2 and not any(r.startswith("W2_") for r in roles), roles
+
+sent = []
+real_smtp, u.send_email_smtp = u.send_email_smtp, lambda _u, _p, _to, subject, _b: sent.append(subject)
+for m, raw in (("quick", False), ("ultra", False), ("ultra", True)):
+    u.send_start_email("a", "b", "T", "body", mode=m, raw_a2a=raw)
+u.send_email_smtp = real_smtp
+assert sent == ["[UR-QUICK] T", "[UR-ULTRA] T", "[UR-RAW-ULTRA] T"]
+
+req = {"title": "T", "problem": "a  b\n", "mode": "ultra", "raw_a2a": False}
 key = u.request_cache_key(req)
 assert key == u.request_cache_key({**req, "problem": "a b"})
-assert all(key != u.request_cache_key({**req, **d}) for d in ({"problem": "a c"}, {"mode": "ultra"}, {"raw_a2a": True}))
+assert all(key != u.request_cache_key({**req, **d}) for d in ({"problem": "a c"}, {"mode": "quick"}, {"raw_a2a": True}))
 
 with tempfile.TemporaryDirectory() as td5:
     base = pathlib.Path(td5)
@@ -290,7 +300,7 @@ with tempfile.TemporaryDirectory() as td5:
     state = {"status": "COMPLETED", "report_path": str(report)}
     (base / "runs" / "CLI-C" / "state.json").write_text(json.dumps(state), encoding="utf-8")
     args = argparse.Namespace(**{**vars(unapproved_args), "approved": True, "fresh": False, "problem": "Body"})
-    fields = {"title": "Test", "problem": "Body", "scout_a": "", "scout_b": "", "mode": "super",
+    fields = {"title": "Test", "problem": "Body", "scout_a": "", "scout_b": "", "mode": "ultra",
               "domain": "auto", "context_text": "", "raw_a2a": False}
     job = {"client_req_id": "CLI-C", "cache_key": u.request_cache_key(fields), "reusable": True,
            "report_path": str(report), "sent_at": u.datetime.now(u.KST).isoformat()}

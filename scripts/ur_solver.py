@@ -607,7 +607,7 @@ def run_local_v6_pipeline(
     problem: str,
     scout_a: str = "",
     scout_b: str = "",
-    mode: str = "super",
+    mode: str = "ultra",
     domain: str = "auto",
     context_text: str = "",
     raw_a2a: bool = False,
@@ -963,21 +963,6 @@ def run_local_v6_pipeline(
 
     # === WAVE 2: Markov Reflection Parallel Synthesis-Duel & Verification ===
     w2_specs = ur_prompts.get_wave2_specs(conc, mode, eff_domain)
-    w2_skip_reason = "--mode quick"
-    # Same rule as master.gs reflectWave1AndRoute_: the duel only runs when Wave 1 left something open.
-    n_aspects = len(required_aspects)
-    covered = 1.0 - len(reflection1["uncovered_aspects"]) / n_aspects if n_aspects else 1.0
-    if (
-        w2_specs
-        and mode == "super"
-        and len(w1_arts) == len(w1_specs)
-        and covered >= 0.9
-        and not reflection1["active_disputes"]
-        and not barrier1["pruned_dead_entries"]
-        and not b1_pkg.get("anomalies")
-    ):
-        w2_specs = []
-        w2_skip_reason = f"Wave 1 covered {covered:.0%}, no disputes or dead links"
     if w2_specs:
         b1_context = ur_prompts.compile_barrier_context(spec_seed, barrier1, w1_arts, reflection=reflection1)
         w2_quorum = 3 if len(w2_specs) >= 4 else None
@@ -1008,7 +993,7 @@ def run_local_v6_pipeline(
         barrier2 = barrier1
         reflection2 = reflection1
         (run_dir / "barrier2.json").write_text(json.dumps(barrier2, ensure_ascii=False, indent=2), encoding="utf-8")
-        _log_ev(f"Wave 2 skipped ({w2_skip_reason}): advancing directly to Wave 3 Judge")
+        _log_ev("Wave 2 skipped (--mode quick): advancing directly to Wave 3 Judge")
 
     # === WAVE 3: Clean Anonymized Judge Synthesis ===
     w2_context = ur_prompts.compile_barrier_context(spec_seed, barrier2, w2_arts or w1_arts, reflection=reflection2)
@@ -1256,9 +1241,8 @@ def build_request_body(client_req_id: str, problem: str, scout_a: str = "", scou
     return "\n".join(lines).strip() + "\n"
 
 
-def send_start_email(user: str, pw: str, title: str, body: str, allow_max: bool = False, raw_a2a: bool = False) -> str:
-    tag = "[UR-RAW-MAX]" if (raw_a2a and allow_max) else ("[UR-RAW]" if raw_a2a else ("[UR-MAX]" if allow_max else "[UR-START]"))
-    subject = f"{tag} {title.strip()}"
+def send_start_email(user: str, pw: str, title: str, body: str, mode: str = "ultra", raw_a2a: bool = False) -> str:
+    subject = f"[UR-{'RAW-' if raw_a2a else ''}{mode.upper()}] {title.strip()}"
     send_email_smtp(user, pw, user, subject, body)
     return subject
 
@@ -1405,7 +1389,7 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
     if not getattr(args, "approved", False):
         raise RuntimeError(
             "[BLOCKED] 사용자 명시 승인 없이는 2계정 딥리서치 슈퍼 파이프라인을 발송할 수 없습니다. "
-            "사용자에게 질문·예상 시간(~8~11분)을 안내하고 승인을 받은 뒤 --approved 플래그를 붙여 실행하세요."
+            "사용자에게 질문·예상 시간(quick 약 5~8분, ultra 약 12분)을 안내하고 승인을 받은 뒤 --approved 플래그를 붙여 실행하세요."
         )
     user, pw = require_credentials(env)
     problem = Path(args.problem_file).read_text(encoding="utf-8-sig") if args.problem_file else (args.problem or "")
@@ -1413,7 +1397,7 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
         raise RuntimeError("--problem 또는 --problem-file 중 하나는 필수입니다.")
     ctx_txt = Path(args.context_file).read_text(encoding="utf-8-sig") if getattr(args, "context_file", "") else ""
 
-    mode = "ultra" if args.max and args.mode == "super" else args.mode
+    mode = args.mode
 
     # Cloud Fallback Mode (Apps Script serverless orchestrator)
     if getattr(args, "cloud", False):
@@ -1421,7 +1405,7 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
             check_and_record_rate_limit(base_dir, env, dry_run=True)
             client_req_id = generate_client_req_id()
             body = build_request_body(client_req_id, problem, args.scout_a or "", args.scout_b or "")
-            subject = send_start_email(user, pw, args.title, body, allow_max=args.max, raw_a2a=args.raw_a2a)
+            subject = send_start_email(user, pw, args.title, body, mode=mode, raw_a2a=args.raw_a2a)
             check_and_record_rate_limit(base_dir, env, dry_run=False, client_req_id=client_req_id, title=args.title)
             record_job(
                 base_dir,
@@ -1523,7 +1507,7 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
             creationflags=creationflags,
             close_fds=True,
         )
-        est = {"quick": "4-6 min", "fast": "5-8 min", "super": "6-10 min", "ultra": "8-12 min"}.get(mode, "6-10 min")
+        est = {"quick": "5-8 min", "ultra": "~12 min"}[mode]
         print("STATUS: DISPATCHED")
         print(f"CLIENT_REQ_ID: {client_req_id}")
         print(f"ENGINE: v6-hyper-parallel ({mode}/{args.domain})")
@@ -1562,7 +1546,7 @@ def cmd_worker(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) ->
         problem=p["problem"],
         scout_a=p.get("scout_a", ""),
         scout_b=p.get("scout_b", ""),
-        mode=p.get("mode", "super"),
+        mode=p.get("mode", "ultra"),
         domain=p.get("domain", "auto"),
         context_text=p.get("context_text", ""),
         raw_a2a=bool(p.get("raw_a2a", False)),
@@ -1706,9 +1690,8 @@ def build_parser() -> argparse.ArgumentParser:
     ps.add_argument("--context-file", default="", help="Optional local ground-truth file path")
     ps.add_argument("--scout-a", default="", help="Optional Bone / Frontal focus")
     ps.add_argument("--scout-b", default="", help="Optional Flesh / Lateral focus")
-    ps.add_argument("--mode", choices=["quick", "fast", "super", "ultra"], default="super", help="Depth/parallelism tier")
+    ps.add_argument("--mode", choices=["quick", "ultra"], default="ultra", help="quick = shortest, ultra = deepest")
     ps.add_argument("--domain", choices=["auto", "tech", "general"], default="auto", help="Domain adaptation")
-    ps.add_argument("--max", action="store_true", help="Alias for --mode ultra")
     ps.add_argument("--raw-a2a", dest="raw_a2a", action="store_true", help="Output compact English/code bundle")
     ps.add_argument("--cloud", action="store_true", help="Opt-in legacy Apps Script cloud orchestration")
     ps.add_argument("--async", dest="async_mode", action="store_true", help="Detach background worker and return immediately")

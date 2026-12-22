@@ -93,7 +93,7 @@
 ## Step 6. (선택) 모바일·웹 Gemini Gem & Web Bridge 설정
 
 - **PC 꺼진 상태 모바일 실행 (Cloud v7)**:
-  - `~/.ur_solver/deploy_ready/web_gemini_gem_prompt.md` 지침으로 Gem을 만들고, Account A에서 `[UR-PLAN-SUPER] 주제명` Gmail Draft를 저장하거나 허용된 발신자(Account A/B)로 `[UR-START] 주제명` 메일을 보냅니다.
+  - `~/.ur_solver/deploy_ready/web_gemini_gem_prompt.md` 지침으로 Gem을 만들고, Account A에서 `[UR-PLAN-ULTRA] 주제명` Gmail Draft를 저장하거나 허용된 발신자(Account A/B)로 `[UR-START] 주제명` 메일을 보냅니다.
 - **PC 켜진 상태 초고속 실행 (Web Bridge v7)**:
   - 별도 주 계정에서 `[UR-V7] 주제명` 메일을 보내고 싶다면 `.env`에 `ALLOWED_WEB_SENDERS=your-main@gmail.com`을 추가한 뒤, PC에서 `python ~/.ur_solver/ur_web_bridge.py`를 켜 둡니다.
 

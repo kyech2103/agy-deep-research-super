@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Replay worker latencies from real run logs through the pipeline at 60x speed (no network, no Gemini quota).
 
-  python tests/bench_replay.py super|quick [path/to/scripts]
+  python tests/bench_replay.py ultra|quick [path/to/scripts]
 
 Pass another checkout's scripts directory to compare engines. Only worker/mail latency comes from the logs;
 the scheduler, barriers and gates are the real code.
@@ -37,7 +37,7 @@ u.time = ScaledClock
 
 # Seconds from dispatch to draft; a second value is the reply to a retry, "reject" fails the canary gate.
 RUNS = {
-    "super": {  # URL6-20261222-020013, logged total 1203s
+    "ultra": {  # URL6-20261222-020013, logged total 1203s
         "W1_SPEC_BONE": [(181, "reject"), (194, "ok")],
         "W1_FLESH_ISSUES": [(114, "ok")],
         "W1_ADVERSARIAL_KILLER": [(102, "ok")],
@@ -66,7 +66,6 @@ def body_for(role, kind):
         for i in range(8)
     )
     reads = 0 if kind == "reject" else 6
-    # One open dispute keeps Wave 2 running, as it did in the logged run.
     return (
         f"## CORE\nDISAGREEMENT: sources differ on {role}\n" + "Detail line.\n" * 200
         + f"\n## EVIDENCE_LEDGER\n{rows}\nAUDIT_COUNTS: R1_search=5, R1_read={reads}, R2_search=0, R2_read=0, blocked_replaced=0"
@@ -129,6 +128,6 @@ def replay(mode):
 
 
 if __name__ == "__main__":
-    res = replay(sys.argv[1] if len(sys.argv) > 1 else "super")
+    res = replay(sys.argv[1] if len(sys.argv) > 1 else "ultra")
     print("\n".join(res.pop("timeline")) if "-v" in sys.argv else "", end="")
     print(res)

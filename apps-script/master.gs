@@ -10,13 +10,13 @@
  *     • Pre-Scout (`UrlFetchApp` GitHub API / PyPI / npm / docs health)
  *     • STORM Dynamic Persona Selection + Fixed Boundary Aspect Extraction
  *   Wave 1 (4~6 Parallel Workers across 12 Cooldown-Aware `4 Neon` Slots):
- *     • BONE_SPEC || FLESH_ISSUES || PLANB_SPOF || CONTRADICTION (+ SECURITY_POLICY || COST_LATENCY in 6-slot/ultra)
+ *     • BONE_SPEC || FLESH_ISSUES || PLANB_SPOF || CONTRADICTION (+ SECURITY_POLICY || COST_LATENCY in ultra)
  *     • 4-Layer Jina Orthogonality + Reject-First Evidence + Beast Mode on hard constraints
  *     • Straggler Quorum Grace (proceeds 3m after quorum; late stragglers quarantined cleanly)
  *   Markov Barrier Reflection (0s / $0 Code Compaction):
  *     • `ALREADY_VISITED_URLS`, `uncovered_aspects`, `active_disputes`, `source_confidence_summary`,
  *       parallel `UrlFetchApp.fetchAll` dead-404 quarantine, `LOCK/KILL/WALL` State Graph
- *   Wave 2 (Conditional 2 Parallel Workers — skipped in `--quick` or >=90% zero-dispute W1):
+ *   Wave 2 (2 Parallel Workers — skipped in quick mode):
  *     • W2_PRIMARY_CRITIC || W2_PLANB_VERIFIER (Zero-Shared-SPOF proof + blind-spot closure)
  *   Wave 3 (Clean Synthesis Judge + `0.95x` Anti-Shrink Base + `## 0.` Top Errata):
  *     • `SYNTH_JUDGE` (or `DEEP_BREAK_FINAL` in RAW_A2A mode)
@@ -177,9 +177,8 @@ function syncAdaptiveMasterTrigger_(hasActiveJobs) {
 function resolveRunProfile_(rawTag) {
   const t = String(rawTag || '').toUpperCase().trim();
   const rawA2A = t.indexOf('RAW') !== -1;
-  let mode = 'super';
-  if (t.indexOf('QUICK') !== -1 || t === 'FAST') mode = 'quick';
-  else if (t.indexOf('MAX') !== -1 || t.indexOf('ULTRA') !== -1) mode = 'ultra';
+  // FAST/SUPER/MAX are retired names that already-installed Gems may still send.
+  const mode = t.indexOf('QUICK') !== -1 || t === 'FAST' ? 'quick' : 'ultra';
   return { mode: mode, rawA2A: rawA2A, allowUltra: mode === 'ultra' };
 }
 
@@ -991,13 +990,7 @@ function reflectWave1AndRoute_(job, now) {
   };
   writeDriveContentIfChanged_(job.files.reflection, JSON.stringify(reflectionObj, null, 2));
 
-  // Decide Wave 2 necessity:
-  // Skip in quick mode; OR in super when >=90% coverage AND zero disputes/dead404
-  const needWave2 =
-    job.mode === 'ultra' ||
-    (job.mode !== 'quick' && (coverageRatio < 0.9 || disputes.length > 0));
-
-  if (!needWave2) {
+  if (job.mode === 'quick') {
     job.w2Skipped = true;
     pushTimeline_(job, '[' + formatKst_(now) + '] Markov Reflection: ' + reflectionObj.coverage_ratio + ' covered -> skipping Wave 2 directly to Wave 3');
     transitionToWave3_(job, now);
@@ -1444,7 +1437,7 @@ function finalizeHumanJobV7_(job, finalMarkdown, extraNotes, now) {
     '■ Google Docs 최종 보고서:\n' + docInfo.url + '\n\n' +
     '■ Google Drive 아카이브:\n' + job.folderUrl + '\n\n' +
     '■ 실행 요약:\n' +
-    '- Mode: ' + (job.mode || 'super') + ' (W2_SKIPPED=' + Boolean(job.w2Skipped) + ', W35_QA=' + Boolean(job.w35Dispatched) + ')\n' +
+    '- Mode: ' + (job.mode || 'ultra') + ' (W2_SKIPPED=' + Boolean(job.w2Skipped) + ', W35_QA=' + Boolean(job.w35Dispatched) + ')\n' +
     '- 소요 시간: ' + formatDuration_(now - job.createdAt) + '\n' +
     '- 호출: Account A ' + job.callsA + '회 / Account B ' + job.callsB + '회\n' +
     '- 8-Gate 품질: ' + qBadge + '\n' +
@@ -1469,7 +1462,7 @@ function writeAuditLogFile_(folder, job, now) {
     '# Run Audit Log (' + job.jobId + ')\n\n' +
       '- Title: ' + job.title + '\n' +
       '- Architecture: `Cloud v7 (3-Wave + Markov Reflection + 8-Gate)`\n' +
-      '- Mode: `' + (job.mode || 'super') + '` | W2_Skipped: `' + Boolean(job.w2Skipped) + '` | W35_QA: `' + Boolean(job.w35Dispatched) + '`\n' +
+      '- Mode: `' + (job.mode || 'ultra') + '` | W2_Skipped: `' + Boolean(job.w2Skipped) + '` | W35_QA: `' + Boolean(job.w35Dispatched) + '`\n' +
       '- State: `' + job.state + '`\n' +
       '- Calls: A=' + job.callsA + ', B=' + job.callsB + '\n' +
       '- Duration: ' + formatDuration_(now - job.createdAt) + '\n' +
@@ -1609,7 +1602,7 @@ function dispatchStageEmailV7_(job, preferredAcct, stage, body, now, opts) {
     '\nREPLY_SUBJECT: ' + resSubject +
     '\nTODAY_DATE: ' + formatDateOnly_(now) +
     '\nTOPOLOGY: CLOUD_V7_3WAVE' +
-    '\nMODE: ' + String(job.mode || 'super').toUpperCase() +
+    '\nMODE: ' + String(job.mode || 'ultra').toUpperCase() +
     '\nSLOT: ' + acct + '-S' + slot + (acct !== preferredAcct ? ' (COLD_SPILL_FROM_' + preferredAcct + ')' : '') +
     '\n---\n\n' +
     PINNED_CONSTRAINTS_BLOCK + '\n\n' +

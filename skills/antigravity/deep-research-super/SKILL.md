@@ -20,9 +20,8 @@ description: >
 
 | 트랙 / 옵션 | 소요 시간 | 호출 규모 | 특징 |
 | :--- | :--- | :--- | :--- |
-| **PC Local `--quick`** | 약 5–8분 | 3–4회 | 2-스카우트 Wave 1 + 조건부 QA |
-| **PC Local `--super` (기본)** | 약 12분 예상 | 6–12회 | STORM 페르소나 + Markov Reflection + 조건부 Wave 2 결투 + 8-Gate + 상시 QA |
-| **PC Local `--ultra` (`--max`)** | 측정값 없음 | 10–12회 | `--super`와 같은 스카우트 + 강제 Wave 2 + 상시 QA |
+| **PC Local `--mode quick`** | 약 5–8분 | 3–4회 | 2-스카우트 Wave 1 + 조건부 QA |
+| **PC Local `--mode ultra` (기본)** | 약 12분 예상 | 10–12회 | STORM 페르소나 + Markov Reflection + Wave 2 결투 + 8-Gate + 상시 QA |
 | **Cloud `--cloud` / 모바일 `[UR-PLAN*]`** | ~22–35분 | 5–12회 | PC가 꺼져 있어도 Apps Script가 12슬롯 `4 Neon`으로 완전 서버리스 실행 |
 
 ## 실행 절차 (AGY CLI)
@@ -36,7 +35,7 @@ description: >
    python ~/.ur_solver/ur_solver.py send \
      --title "<30자 이내 핵심 제목>" \
      --problem "핵심 목표: ... / 성공 기준: ... / 제약 조건: ..." \
-     --mode super --async --approved
+     --mode ultra --async --approved
    ```
    - 24시간 안에 똑같은 요청을 보내면 저장된 보고서를 바로 돌려줍니다(`CACHE: HIT`, 한도 미사용). 최신 정보가 중요하면 `--fresh` 추가.
    - PC 오프라인 서버리스 실행이 필요하면 `--cloud` 추가.

@@ -14,8 +14,7 @@ description: Delegate complex, ambiguous, or deadlocked engineering, architectur
 
 ## Modes
 - `--mode quick`: ~5–8 min (3–4 calls; 2-worker Wave 1 -> Judge -> conditional QA)
-- `--mode super` *(default)*: ~12 min expected (6–12 calls; Pre-Scout -> STORM 4–6 workers -> Markov Reflection -> conditional Wave 2 duel -> Synth Judge -> 8-Gate + Wave 3.5 QA)
-- `--mode ultra` *(or `--max`)*: not measured (10–12 calls; same scouts as super + mandatory Wave 2 + QA)
+- `--mode ultra` *(default)*: ~12 min expected (10–12 calls; Pre-Scout -> STORM 4–6 workers -> Markov Reflection -> Wave 2 duel -> Synth Judge -> 8-Gate + Wave 3.5 QA)
 - `--cloud`: Serverless Apps Script execution on Account A + B (works even if PC is turned off)
 - `--raw-a2a`: Compact English/code specification for direct agent consumption
 
@@ -30,7 +29,7 @@ description: Delegate complex, ambiguous, or deadlocked engineering, architectur
    python ~/.ur_solver/ur_solver.py send \
      --title "<concise title <= 30 chars>" \
      --problem "Goal: ... / Constraints: ... / Key comparisons: ..." \
-     --mode super --async --approved
+     --mode ultra --async --approved
    ```
    An identical request within 24h returns the saved report instantly (`CACHE: HIT`, no quota used). Add `--fresh` when current facts matter.
 3. Retrieve compact summary + `GOOGLE_DOCS_URL` + full Markdown path (`~/.ur_solver/reports/`):

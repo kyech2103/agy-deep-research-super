@@ -63,16 +63,10 @@ def parse_web_v7_subject(subject: str) -> Optional[Tuple[str, bool, str]]:
     title = m.group(2).strip()
     if not title or title.upper().startswith(("[DONE]", "[ERROR]")):
         return None
-    tag = (m.group(1) or "SUPER").upper()
+    tag = (m.group(1) or "ULTRA").upper()
     raw_a2a = tag.startswith("RAW")
-    if tag.endswith("QUICK"):
-        mode = "quick"
-    elif tag.endswith("FAST"):
-        mode = "fast"
-    elif tag.endswith("ULTRA"):
-        mode = "ultra"
-    else:
-        mode = "super"
+    # FAST/SUPER are retired names that already-installed Gems may still send.
+    mode = "quick" if tag.endswith(("QUICK", "FAST")) else "ultra"
     return mode, raw_a2a, title
 
 
@@ -152,7 +146,7 @@ def parse_web_v7_request(
             ku = k.strip().upper()
             val = v.strip()
             if ku == "MODE" and val.lower() in {"quick", "fast", "super", "ultra"}:
-                mode = val.lower()
+                mode = "quick" if val.lower() in {"quick", "fast"} else "ultra"
             elif ku == "DOMAIN" and val.lower() in {"auto", "tech", "general"}:
                 domain = val.lower()
             elif ku == "RAW_A2A":
