@@ -386,7 +386,8 @@ function sanitizeGmailText_(text) {
 
   // Unwrap google.com/url redirects and strip trailing Gmail tracking suffixes
   out = out.replace(
-    /https?:\/\/(?:www\.)?google\.com\/url\?[^\s<>]+/gi,
+    // Stop at the tracking tail: Gmail links code such as app.post("/x"), and the text after the link must survive
+    /https?:\/\/(?:www\.)?google\.com\/url\?(?:[^\s<>]+?(?:&amp;|&)source=gmail(?:&amp;|&)ust=\d+(?:(?:&amp;|&)(?:sa=[A-Z]|usg=[A-Za-z0-9_-]+))*|[^\s<>]+)/gi,
     function (fullUrl) {
       const qMatch = fullUrl.match(/[?&](?:q|url)=([^&]+)/i);
       if (!qMatch) return fullUrl;
@@ -436,7 +437,7 @@ function stripSyntheticHttp_(url) {
   if (
     /^\*\./.test(rest) ||
     /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/.test(rest) ||
-    /^[a-z0-9.-]+\.[a-z]{2,}\/?$/i.test(rest)
+    /^[a-z0-9._-]+\.[a-z]{2,}\/?$/i.test(rest)
   ) {
     return rest.replace(/\/$/, '');
   }

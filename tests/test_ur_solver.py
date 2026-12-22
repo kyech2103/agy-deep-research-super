@@ -153,6 +153,22 @@ assert not any(name.startswith("0.") for name, _, _ in py_specs), py_specs
 aspects = v.extract_user_aspects("MV3 Worker", "1. Compare MV3 service worker lifecycle and 1,000원 quota budget")
 assert aspects and "1,000원" in aspects[0] or any("1,000" in a for a in aspects), aspects
 
+# Gmail links code whose suffix is a real TLD (.post, .info, .run); the text after the link must survive
+gmail_tail = "&source=gmail&ust=1797951450553000&sa=E"
+for href, code in [
+    ("http://app.post", '@{}("/messages")'),
+    ("http://logger.info", '{}(\n    "done")'),
+    ("http://127.0.0.1:8765/api/chat/stream", 'fetch("{}", {{ method: "POST" }})'),
+]:
+    shown = href if "127.0.0.1" in href else href[7:]
+    for tail in (gmail_tail, gmail_tail + "&usg=AOvVaw0_x-1", gmail_tail.replace("&", "&amp;")):
+        assert v.sanitize_text(code.format(f"https://www.google.com/url?q={href}{tail}")) == code.format(shown), (href, tail)
+
+one_line = v.extract_user_aspects("Copilot", "설계: - 첫 응답 2.5초 이내 - SQLITE_BUSY 방지 및 정상 종료 - 1건당 1,000원 이하")
+assert one_line[:3] == ["첫 응답 2.5초 이내", "SQLITE_BUSY 방지 및 정상 종료", "1건당 1,000원 이하"], one_line
+template = v.extract_user_aspects("DB", "Goal: SSE/WebSocket 선택 / Constraints: Windows 11 / Key comparisons: 비용")
+assert template[:3] == ["Goal: SSE/WebSocket 선택", "Constraints: Windows 11", "Key comparisons: 비용"], template
+
 # 6. ur_prompts v7: domain detection & STORM dynamic personas
 assert pr.detect_domain("Chrome MV3", "SQLite WAL and asyncio lock") == "tech"
 personas = pr.build_dynamic_personas("Chrome MV3", "service worker cost security", "tech")
@@ -176,5 +192,115 @@ with tempfile.TemporaryDirectory() as td2:
     deployed_master = (out_dir / "deploy_ready" / "master.gs").read_text("utf-8")
     assert "master.real@gmail.com" in deployed_master
     assert "account_a_master@gmail.com" not in deployed_master
+
+# 8. Latency features: exact-match cache, pre-QA preview, conditional Wave 2, no pointless canary retry
+import contextlib  # noqa: E402
+import io  # noqa: E402
+import json  # noqa: E402
+
+v.verify_urls_http = lambda _t, **_kw: {"total_unique": 0, "checked": 0, "ok": 0, "restricted": 0, "dead": []}
+v.verify_packages_live = lambda _t, **_kw: {"checked_count": 0, "verified": [], "anomalies": []}
+
+
+def scout_reply(role, note="", reads=6):
+    rows = "\n".join(
+        f'[E{i}] | wal | QUOTE:"the official limit for case {i} is documented here" | https://docs.python.org/3/{role}/{i}'
+        for i in range(8)
+    )
+    return (
+        f"## CORE\n{note}\nsqlite wal busy timeout\n" + "Detail line.\n" * 200
+        + f"\n## EVIDENCE_LEDGER\n{rows}\nAUDIT_COUNTS: R1_search=5, R1_read={reads}, R2_search=0, R2_read=0, blocked_replaced=0"
+    )
+
+
+def run_pipeline(base, conc, note="", weak_role="", on_send=None):
+    outbox = []
+
+    def send(_u, _p, rcpt, subject, _body):
+        role = subject.split("][")[3].split("]")[0]
+        if on_send:
+            on_send(role)
+        outbox.append(("B" if rcpt.startswith("worker") else "A", role))
+
+    delivered = set()
+
+    def take(acct):
+        # The weak scout answers last, once everybody else is in.
+        fresh = [i for i, (a, _r) in enumerate(outbox) if a == acct and i not in delivered]
+        others_left = [i for i, (_a, r) in enumerate(outbox) if i not in delivered and r != weak_role]
+        fresh = [i for i in fresh if outbox[i][1] != weak_role or not others_left]
+        delivered.update(fresh)
+        return [(outbox[i][1], scout_reply(outbox[i][1], note, 0 if outbox[i][1] == weak_role else 6)) for i in fresh]
+
+    env_run = {
+        "GMAIL_USER": "master@gmail.com", "GMAIL_APP_PASSWORD": "abcdefghijklmnop",
+        "WORKER_B_EMAIL": "worker@gmail.com", "MAX_CONCURRENT_PER_ACCOUNT": str(conc),
+    }
+    u.run_local_v6_pipeline(
+        base, env_run, "CLI-T", "sqlite wal", "1. sqlite wal busy timeout", mode="super", domain="tech",
+        send_fn=send,
+        poll_a_fn=lambda *_a: [(r, "", b) for r, b in take("A")],
+        poll_b_fn=lambda *_a: [{"stage": r, "body": b} for r, b in take("B")],
+        publish_fn=lambda *_a: {"ok": True}, poll_interval=0.01, straggler_grace_sec=30.0,
+    )
+    return [r for _a, r in outbox]
+
+
+def fetch_output(base, final=False):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = u.cmd_fetch(argparse.Namespace(client_req_id="CLI-T", wait=0, full=False, final=final), base, {})
+    return code, out.getvalue()
+
+
+with tempfile.TemporaryDirectory() as td3:
+    base = pathlib.Path(td3)
+    (base / "reports").mkdir()
+    seen = {}
+
+    def snapshot(role):
+        if role == "W35_TRIAGE_QA":
+            seen["preview"] = fetch_output(base)
+            seen["final"] = fetch_output(base, final=True)
+
+    roles = run_pipeline(base, conc=2, on_send=snapshot)
+    assert not any(r.startswith("W2_") for r in roles), f"undisputed Wave 1 must skip Wave 2: {roles}"
+    assert seen["preview"][0] == 0 and "STATUS: PREVIEW_QA_PENDING" in seen["preview"][1]
+    assert seen["final"][0] == 1 and "STATUS: RUNNING" in seen["final"][1], "--final must not accept the preview"
+    code, text = fetch_output(base)
+    assert code == 0 and "STATUS: COMPLETED" in text and "PREVIEW_QA_PENDING" not in text
+
+with tempfile.TemporaryDirectory() as td4:
+    base = pathlib.Path(td4)
+    roles = run_pipeline(base, conc=3, note="DISAGREEMENT: sources conflict", weak_role="W1_SPEC_BONE")
+    assert sum(r.startswith("W2_") for r in roles) == 4, f"disputed Wave 1 must keep Wave 2: {roles}"
+    assert roles.count("W1_SPEC_BONE") == 1, "a reject after quorum must not burn a retry slot"
+
+req = {"title": "T", "problem": "a  b\n", "mode": "super", "raw_a2a": False}
+key = u.request_cache_key(req)
+assert key == u.request_cache_key({**req, "problem": "a b"})
+assert all(key != u.request_cache_key({**req, **d}) for d in ({"problem": "a c"}, {"mode": "ultra"}, {"raw_a2a": True}))
+
+with tempfile.TemporaryDirectory() as td5:
+    base = pathlib.Path(td5)
+    report = base / "r.md"
+    report.write_text("# cached report", encoding="utf-8")
+    (base / "runs" / "CLI-C").mkdir(parents=True)
+    state = {"status": "COMPLETED", "report_path": str(report)}
+    (base / "runs" / "CLI-C" / "state.json").write_text(json.dumps(state), encoding="utf-8")
+    args = argparse.Namespace(**{**vars(unapproved_args), "approved": True, "fresh": False, "problem": "Body"})
+    fields = {"title": "Test", "problem": "Body", "scout_a": "", "scout_b": "", "mode": "super",
+              "domain": "auto", "context_text": "", "raw_a2a": False}
+    job = {"client_req_id": "CLI-C", "cache_key": u.request_cache_key(fields), "reusable": True,
+           "report_path": str(report), "sent_at": u.datetime.now(u.KST).isoformat()}
+    u.save_jobs_db(base, [job])
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert u.cmd_send(args, base, env) == 0
+    assert "CACHE: HIT" in out.getvalue() and "# cached report" in out.getvalue()
+    assert not (base / "usage.json").exists(), "a cache hit must not use the daily limit"
+    assert u.find_cached_job(base, job["cache_key"], 0) is None, "TTL 0 disables the cache"
+    u.save_jobs_db(base, [{**job, "reusable": False}])
+    assert u.find_cached_job(base, job["cache_key"], 24) is None, "fallback reports are not reused"
 
 print("ALL UR SOLVER V7 TESTS PASSED!")

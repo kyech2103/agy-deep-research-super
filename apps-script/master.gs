@@ -2079,7 +2079,8 @@ function sanitizeText_(text) {
   );
 
   out = out.replace(
-    /https?:\/\/(?:www\.)?google\.com\/url\?[^\s<>]+/gi,
+    // Stop at the tracking tail: Gmail links code such as app.post("/x"), and the text after the link must survive
+    /https?:\/\/(?:www\.)?google\.com\/url\?(?:[^\s<>]+?(?:&amp;|&)source=gmail(?:&amp;|&)ust=\d+(?:(?:&amp;|&)(?:sa=[A-Z]|usg=[A-Za-z0-9_-]+))*|[^\s<>]+)/gi,
     function (fullUrl) {
       const qMatch = fullUrl.match(/[?&](?:q|url)=([^&]+)/i);
       if (!qMatch) return fullUrl;
@@ -2118,7 +2119,7 @@ function stripSyntheticHttp_(url) {
   const rest = url.slice(7);
   if (/^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?:[:/]|$)/i.test(rest)) return url;
   if (/^[^/\s]+:\d+(?:\/|$)/.test(rest)) return url;
-  if (/^\*\./.test(rest) || /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/.test(rest) || /^[a-z0-9.-]+\.[a-z]{2,}\/?$/i.test(rest)) {
+  if (/^\*\./.test(rest) || /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/.test(rest) || /^[a-z0-9._-]+\.[a-z]{2,}\/?$/i.test(rest)) {
     return rest.replace(/\/$/, '');
   }
   return url;

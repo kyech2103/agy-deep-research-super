@@ -32,7 +32,9 @@ description: Delegate complex, ambiguous, or deadlocked engineering, architectur
      --problem "Goal: ... / Constraints: ... / Key comparisons: ..." \
      --mode super --async --approved
    ```
+   An identical request within 24h returns the saved report instantly (`CACHE: HIT`, no quota used). Add `--fresh` when current facts matter.
 3. Retrieve compact summary + `GOOGLE_DOCS_URL` + full Markdown path (`~/.ur_solver/reports/`):
    ```bash
    python ~/.ur_solver/ur_solver.py fetch <CLIENT_REQ_ID>
    ```
+   `STATUS: PREVIEW_QA_PENDING` means the report is usable but not yet fact-checked by QA. Tell the user so, and run `fetch <CLIENT_REQ_ID> --final --wait 600` for the QA-patched version.

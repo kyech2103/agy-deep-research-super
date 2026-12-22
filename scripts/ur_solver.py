@@ -19,6 +19,7 @@ import email
 import email.header
 import email.message
 import email.policy
+import hashlib
 import imaplib
 import json
 import os
@@ -31,6 +32,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -52,9 +54,10 @@ DEFAULT_POLL_INTERVAL = 4
 DEFAULT_MAX_WAIT = 2400
 DEFAULT_DAILY_LIMIT = 24
 DEFAULT_COOLDOWN_MINUTES = 0
+DEFAULT_CACHE_TTL_HOURS = 24.0
 SLOT_COUNT = 6
 SLOT_COOLDOWN_SEC = 900.0
-SLOT_NUDGE_SEC = 270.0
+SLOT_NUDGE_SEC = 210.0  # slowest healthy reply in 2026-12-22 run logs was 195s
 SLOT_HARD_TIMEOUT_SEC = 420.0
 
 RES_SUBJECT_RE = re.compile(
@@ -572,6 +575,24 @@ def record_job(base_dir: Path, entry: Dict[str, Any]) -> None:
     save_jobs_db(base_dir, jobs)
 
 
+def request_cache_key(req: Dict[str, Any]) -> str:
+    """Exact-match key over every field that shapes the prompts; only whitespace is normalized."""
+    norm = {k: " ".join(v.split()) if isinstance(v, str) else v for k, v in req.items()}
+    return hashlib.sha256(json.dumps(norm, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def find_cached_job(base_dir: Path, key: str, ttl_hours: float) -> Optional[Dict[str, Any]]:
+    now = datetime.now(KST)
+    for j in reversed(load_jobs_db(base_dir)):
+        if j.get("cache_key") != key or not j.get("reusable"):
+            continue
+        age_h = (now - datetime.fromisoformat(j["sent_at"])).total_seconds() / 3600.0
+        state = base_dir / "runs" / j["client_req_id"] / "state.json"
+        if age_h < ttl_hours and state.exists() and Path(j.get("report_path", "")).is_file():
+            return j
+    return None
+
+
 def _write_state(run_dir: Path, state: Dict[str, Any]) -> None:
     tmp = (run_dir / "state.json").with_suffix(".json.tmp")
     tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -690,9 +711,17 @@ def run_local_v6_pipeline(
         need_a = False
         need_b = False
 
+        def _quorum_met() -> bool:
+            return (
+                straggler_quorum is not None
+                and len(completed) >= straggler_quorum
+                and (must_have_roles or set()).issubset(completed)
+            )
+
         def _try_dispatch() -> None:
             nonlocal first_dispatch_ts
             still_waiting: List[Dict[str, Any]] = []
+            outbox: List[Tuple[str, str, str]] = []
             for spec in pending_queue:
                 role = spec["role"]
                 acct = spec["acct"]
@@ -725,9 +754,7 @@ def run_local_v6_pipeline(
                 )
                 subj = f"{slot_prefix(sl)}[{job_id}][{role}] {title[:60]}"
                 rec = slot_recipient(env, chosen_acct, sl)
-                send_mail(user, pw, rec, subj, body)
-                if first_dispatch_ts is None:
-                    first_dispatch_ts = time.time()
+                outbox.append((rec, subj, body))
                 calls_by_acct[chosen_acct] += 1
                 used_slots_by_role.setdefault(role, set()).add(sl)
                 inflight[role] = {
@@ -739,6 +766,11 @@ def run_local_v6_pipeline(
                 }
                 spill_tag = " [COLD-SPILL]" if chosen_acct != acct else ""
                 _log_ev(f"Dispatched {role} -> {chosen_acct}:S{sl} ({len(body)} chars){spill_tag}")
+            if outbox:
+                with ThreadPoolExecutor(max_workers=len(outbox)) as pool:
+                    list(pool.map(lambda m: send_mail(user, pw, *m), outbox))
+                if first_dispatch_ts is None:
+                    first_dispatch_ts = time.time()
             pending_queue[:] = still_waiting
             state["roles_pending"] = [s["role"] for s in pending_queue] + list(inflight.keys())
             _write_state(run_dir, state)
@@ -750,15 +782,18 @@ def run_local_v6_pipeline(
             need_b = any(v["acct"] == "B" for v in inflight.values())
             arrivals: List[Tuple[str, str, str]] = []
 
-            if need_a:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                fut_a = pool.submit(poll_a, user, pw, job_id) if need_a else None
+                fut_b = pool.submit(poll_b, env, job_id) if need_b else None
+            if fut_a:
                 try:
-                    for stage, _subj, body in poll_a(user, pw, job_id):
+                    for stage, _subj, body in fut_a.result():
                         arrivals.append(("A", stage, body))
                 except Exception as exc:
                     warnings.append(f"IMAP poll warning: {exc}")
-            if need_b:
+            if fut_b:
                 try:
-                    for item in poll_b(env, job_id):
+                    for item in fut_b.result():
                         arrivals.append(("B", str(item.get("stage", "")).upper(), str(item.get("body", ""))))
                 except Exception as exc:
                     warnings.append(f"WebApp B poll warning: {exc}")
@@ -788,6 +823,12 @@ def run_local_v6_pipeline(
                     ok_can, reason_can = ur_verify.check_canary_v6(
                         stage_key, body, strict_read=(min_reads > 0)
                     )
+                    if not ok_can and info and _quorum_met():
+                        # The wave advances before a retry could answer; retrying only burns the slot QA needs.
+                        inflight.pop(stage_key, None)
+                        warnings.append(f"[CANARY_DROP] {stage_key} ({reason_can}) after quorum -> no retry")
+                        _log_ev(f"CANARY REJECT {stage_key} ({reason_can}) -> dropped, quorum already met")
+                        continue
                     if not ok_can and stage_key not in canary_retried and info:
                         canary_retried.add(stage_key)
                         warnings.append(f"[CANARY_RETRY] {stage_key} ({reason_can}) -> spare slot retry")
@@ -820,7 +861,7 @@ def run_local_v6_pipeline(
                     inflight.pop(stage, None)
                     warnings.append(f"{stage} timed out after {int(elapsed)}s -> proceeding cleanly")
                     _log_ev(f"Timeout {stage} ({int(elapsed)}s)")
-                elif elapsed >= SLOT_NUDGE_SEC and not info["nudged"]:
+                elif elapsed >= SLOT_NUDGE_SEC and not info["nudged"] and not _quorum_met():
                     # Release stuck slot BEFORE acquiring spare slot so concurrency_per_acct doesn't block retry
                     info["nudged"] = True
                     acct = info["acct"]
@@ -872,8 +913,7 @@ def run_local_v6_pipeline(
 
             # Straggler quorum grace advance (prevents tail latency blocking Wave 2/3)
             if straggler_quorum is not None and not pending_queue:
-                must_ok = (not must_have_roles) or must_have_roles.issubset(completed.keys())
-                if len(completed) >= straggler_quorum and must_ok:
+                if _quorum_met():
                     if quorum_reached_ts is None:
                         quorum_reached_ts = time.time()
                     elif (time.time() - quorum_reached_ts) >= straggler_grace_sec:
@@ -892,7 +932,9 @@ def run_local_v6_pipeline(
 
     # === WAVE 1: Hyper-Parallel Orthogonal Discovery ===
     w1_specs = ur_prompts.get_wave1_specs(conc, mode, eff_domain, personas=personas)
-    w1_quorum = 5 if len(w1_specs) >= 6 else None
+    w1_quorum = {6: 5, 4: 3}.get(len(w1_specs))
+    # Losing 1 of 6 scouts is cheap; losing 1 of 4 is not, so the 4-scout wave keeps the longer grace.
+    w1_grace = min(straggler_grace_sec, 20.0) if len(w1_specs) >= 6 else straggler_grace_sec
     w1_raw = _run_wave(
         "WAVE1_DISCOVERY",
         w1_specs,
@@ -901,7 +943,7 @@ def run_local_v6_pipeline(
         max_lookups=16,
         min_reads=4,
         straggler_quorum=w1_quorum,
-        straggler_grace_sec=straggler_grace_sec,
+        straggler_grace_sec=w1_grace,
     )
     w1_arts = {k: ur_verify.parse_structured_artifact(k, v) for k, v in w1_raw.items()}
     w1_all_text = "\n\n".join(w1_raw.values())
@@ -918,6 +960,21 @@ def run_local_v6_pipeline(
 
     # === WAVE 2: Markov Reflection Parallel Synthesis-Duel & Verification ===
     w2_specs = ur_prompts.get_wave2_specs(conc, mode, eff_domain)
+    w2_skip_reason = "--mode quick"
+    # Same rule as master.gs reflectWave1AndRoute_: the duel only runs when Wave 1 left something open.
+    n_aspects = len(required_aspects)
+    covered = 1.0 - len(reflection1["uncovered_aspects"]) / n_aspects if n_aspects else 1.0
+    if (
+        w2_specs
+        and mode == "super"
+        and len(w1_arts) == len(w1_specs)
+        and covered >= 0.9
+        and not reflection1["active_disputes"]
+        and not barrier1["pruned_dead_entries"]
+        and not b1_pkg.get("anomalies")
+    ):
+        w2_specs = []
+        w2_skip_reason = f"Wave 1 covered {covered:.0%}, no disputes or dead links"
     if w2_specs:
         b1_context = ur_prompts.compile_barrier_context(spec_seed, barrier1, w1_arts, reflection=reflection1)
         w2_quorum = 3 if len(w2_specs) >= 4 else None
@@ -948,7 +1005,7 @@ def run_local_v6_pipeline(
         barrier2 = barrier1
         reflection2 = reflection1
         (run_dir / "barrier2.json").write_text(json.dumps(barrier2, ensure_ascii=False, indent=2), encoding="utf-8")
-        _log_ev("Wave 2 skipped (--mode quick): advancing directly to Wave 3 Judge")
+        _log_ev(f"Wave 2 skipped ({w2_skip_reason}): advancing directly to Wave 3 Judge")
 
     # === WAVE 3: Clean Anonymized Judge Synthesis ===
     w2_context = ur_prompts.compile_barrier_context(spec_seed, barrier2, w2_arts or w1_arts, reflection=reflection2)
@@ -971,7 +1028,8 @@ def run_local_v6_pipeline(
         output_mode_fn=lambda _s: "RAW_A2A" if raw_a2a else "PLAYBOOK_KO",
     )
     judge_md = ur_verify.sanitize_text(w3_raw.get(judge_role, ""))
-    if not judge_md:
+    judge_ok = bool(judge_md)
+    if not judge_ok:
         # Emergency local synthesis fallback if Judge timed out
         judge_md = f"# {title} (비상 로컬 합성 — Wave 1/2 원장 기반)\n\n" + w2_context[:16000]
         warnings.append("Wave 3 Judge empty/timeout -> fell back to Barrier #2 bundle")
@@ -993,7 +1051,19 @@ def run_local_v6_pipeline(
 
     # === WAVE 3.5: Closed-Loop Adversarial Triage QA (ultra OR if mechanical anomalies found!) ===
     qa_md = ""
-    run_qa = (mode == "ultra") or mech_audit["need_auto_patch"]
+    # The mechanical gate cannot see wrong API usage; logged QA runs caught it, so only quick mode may skip QA.
+    run_qa = (mode != "quick") or mech_audit["need_auto_patch"]
+    report_path = base_dir / "reports" / f"{job_id}.md"
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    if run_qa and not raw_a2a and judge_ok:
+        # QA can wait minutes for a cold slot, so expose the judged report now; the final write replaces it.
+        report_path.write_text(ur_verify.apply_closed_loop_patches(judge_md, "", mech_audit), encoding="utf-8")
+        state["preview_ready"] = True
+        state["preview_sec"] = round(time.time() - started_ts, 2)
+        state["report_path"] = str(report_path)
+        state["quality_gate"] = f"PRELIMINARY ({mech_audit['score']}/{mech_audit['max_score']}, QA pending)"
+        _log_ev("Preview ready (before QA)")
+        _write_state(run_dir, state)
     if run_qa and not raw_a2a:
         qa_ctx = (
             f"## JUDGE_PLAYBOOK_TO_AUDIT\n{judge_md[:24000]}\n\n"
@@ -1026,8 +1096,6 @@ def run_local_v6_pipeline(
     qv_m = re.search(r"QA_VERDICT\s*:\s*(CLEAN_PASS|PASS_WITH_PATCHES|NEEDS_ATTENTION)", qa_md, re.I)
     qa_verdict = qv_m.group(1).upper() if qv_m else ("LOCAL_GATE_CLEAN" if not run_qa else "COMPLETED")
 
-    report_path = base_dir / "reports" / f"{job_id}.md"
-    report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(final_md, encoding="utf-8")
     (run_dir / "00_FINAL_REPORT.md").write_text(final_md, encoding="utf-8")
 
@@ -1140,6 +1208,7 @@ def run_local_v6_pipeline(
             j.update(
                 {
                     "status": "COMPLETED",
+                    "reusable": judge_ok,
                     "job_id": job_id,
                     "duration_sec": duration_sec,
                     "report_path": str(report_path),
@@ -1301,6 +1370,7 @@ def print_result_summary(result: Dict[str, Any], show_full: bool = False) -> int
         ("client_req_id", "CLIENT_REQ_ID"),
         ("job_id", "JOB_ID"),
         ("duration_sec", "DURATION_SEC"),
+        ("preview_sec", "PREVIEW_READY_SEC"),
         ("quality_gate", "QUALITY_GATE"),
         ("qa_verdict", "QA_VERDICT"),
         ("execution_mode", "EXECUTION_MODE"),
@@ -1320,7 +1390,7 @@ def print_result_summary(result: Dict[str, Any], show_full: bool = False) -> int
         pct = round((1.0 - len(summary) / max(1, len(full_md))) * 100, 1) if len(full_md) > len(summary) else 0.0
         print(f"[COMPACT SUMMARY — {len(summary)}/{len(full_md)} chars, {pct}% context saved]\n")
         print(summary)
-    return 0 if result.get("status") == "COMPLETED" else 2
+    return 0 if result.get("status") in ("COMPLETED", "PREVIEW_QA_PENDING") else 2
 
 
 # ============================================================================
@@ -1386,6 +1456,24 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
                 return 1
             time.sleep(max(10, args.interval))
 
+    cache_key = request_cache_key(
+        {
+            "title": args.title,
+            "problem": problem,
+            "scout_a": args.scout_a or "",
+            "scout_b": args.scout_b or "",
+            "mode": mode,
+            "domain": args.domain,
+            "context_text": ctx_txt,
+            "raw_a2a": bool(args.raw_a2a),
+        }
+    )
+    ttl_hours = float(env.get("CACHE_TTL_HOURS", DEFAULT_CACHE_TTL_HOURS))
+    hit = None if args.fresh else find_cached_job(base_dir, cache_key, ttl_hours)
+    if hit:
+        print(f"CACHE: HIT (sent_at={hit['sent_at']}; 새로 조사하려면 --fresh)")
+        return cmd_fetch(argparse.Namespace(client_req_id=hit["client_req_id"], wait=0, full=args.full, final=True), base_dir, env)
+
     # Default v6 Local Hyper-Parallel Zero-Wait Mode
     with acquire_send_lock(base_dir):
         check_and_record_rate_limit(base_dir, env, dry_run=True)
@@ -1413,6 +1501,7 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
                 "title": args.title,
                 "engine": "v6",
                 "mode": mode,
+                "cache_key": cache_key,
                 "sent_at": datetime.now(KST).isoformat(timespec="seconds"),
                 "status": "RUNNING",
             },
@@ -1529,6 +1618,10 @@ def cmd_fetch(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> 
                     "full_markdown": Path(st["report_path"]).read_text(encoding="utf-8"),
                 }
                 return print_result_summary(res, show_full=args.full)
+            if st.get("preview_ready") and not args.final:
+                print("NOTE: QA 전 미리보기입니다. QA 반영본은 잠시 후 `fetch --final`로 받으세요.")
+                md = Path(st["report_path"]).read_text(encoding="utf-8")
+                return print_result_summary({**st, "status": "PREVIEW_QA_PENDING", "full_markdown": md}, show_full=args.full)
             if time.monotonic() >= deadline:
                 print(f"STATUS: {st.get('status', 'RUNNING')}")
                 print(f"CLIENT_REQ_ID: {target_id}")
@@ -1619,6 +1712,7 @@ def build_parser() -> argparse.ArgumentParser:
     ps.add_argument("--wait", type=int, default=0, help="Wait synchronously (or 0 = async)")
     ps.add_argument("--interval", type=int, default=DEFAULT_POLL_INTERVAL, help="Poll interval seconds")
     ps.add_argument("--full", action="store_true", help="Print full Markdown instead of compact summary")
+    ps.add_argument("--fresh", action="store_true", help="Ignore a cached report for the same request")
     ps.add_argument("--approved", action="store_true", help="Explicit user approval gate")
 
     pw = sub.add_parser("_worker", help=argparse.SUPPRESS)
@@ -1631,6 +1725,7 @@ def build_parser() -> argparse.ArgumentParser:
     pf.add_argument("client_req_id", nargs="?", default="", help="CLIENT_REQ_ID (omit for latest)")
     pf.add_argument("--wait", type=int, default=0, help="Poll up to N seconds if not finished")
     pf.add_argument("--interval", type=int, default=DEFAULT_POLL_INTERVAL, help="Poll interval seconds")
+    pf.add_argument("--final", action="store_true", help="Ignore the pre-QA preview and wait for the finished report")
     pf.add_argument("--full", action="store_true", help="Print full Markdown instead of compact summary")
 
     sub.add_parser("status", help="Live Web App, IMAP, concurrency & job status")

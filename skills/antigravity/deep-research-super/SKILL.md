@@ -38,10 +38,12 @@ description: >
      --problem "핵심 목표: ... / 성공 기준: ... / 제약 조건: ..." \
      --mode super --async --approved
    ```
+   - 24시간 안에 똑같은 요청을 보내면 저장된 보고서를 바로 돌려줍니다(`CACHE: HIT`, 한도 미사용). 최신 정보가 중요하면 `--fresh` 추가.
    - PC 오프라인 서버리스 실행이 필요하면 `--cloud` 추가.
    - 코딩 에이전트 직결 초압축 영문/코드 스펙이 필요하면 `--raw-a2a` 추가.
 3. 결과 회수:
    ```bash
    python ~/.ur_solver/ur_solver.py fetch <CLIENT_REQ_ID>
    ```
+   - `STATUS: PREVIEW_QA_PENDING`은 QA 팩트체크 전 미리보기입니다. 사용자에게 그렇게 알리고, QA 반영본은 `fetch <CLIENT_REQ_ID> --final --wait 600`으로 받습니다.
    - 전체 보고서는 `~/.ur_solver/reports/<JOB_ID>.md` 및 Google Docs/Drive `UltimateResearch`에 저장됩니다.

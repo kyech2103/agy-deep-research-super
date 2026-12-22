@@ -339,4 +339,11 @@ function loadScript(relPath, extra = {}) {
   assert.equal(pub.google_docs_url, "https://docs.google.com/open?id=doc-v7");
 }
 
+// Gmail links code such as app.post("/x") (.post is a real TLD); the text after the link must survive
+{
+  const raw = '@https://www.google.com/url?q=http://app.post&source=gmail&ust=1797951450553000&sa=E("/messages")';
+  assert.equal(loadScript("apps-script/worker.gs").ctx.sanitizeGmailText_(raw), '@app.post("/messages")');
+  assert.equal(loadScript("apps-script/master.gs").ctx.sanitizeText_(raw), '@app.post("/messages")');
+}
+
 console.log("ALL APPS SCRIPT V7 TESTS PASSED!");

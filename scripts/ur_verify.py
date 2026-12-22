@@ -44,7 +44,7 @@ def strip_synthetic_http(url: str) -> str:
     if (
         rest.startswith("*.")
         or re.match(r"^\d{1,3}(?:\.\d{1,3}){3}/\d{1,2}$", rest)
-        or re.match(r"^[a-z0-9.-]+\.[a-z]{2,}/?$", rest, re.I)
+        or re.match(r"^[a-z0-9._-]+\.[a-z]{2,}/?$", rest, re.I)
     ):
         return rest.rstrip("/")
     return url
@@ -75,7 +75,15 @@ def sanitize_text(text: str) -> str:
             decoded = nxt
         return _strip_gmail_url_suffix(strip_synthetic_http(decoded))
 
-    out = re.sub(r"https?://(?:www\.)?google\.com/url\?[^\s<>]+", _unwrap_google, out, flags=re.I)
+    # Gmail links code such as `app.post("/x")` (.post is a real TLD), so stop at the tracking tail and keep what follows it.
+    out = re.sub(
+        r"https?://(?:www\.)?google\.com/url\?(?:"
+        r"[^\s<>]+?(?:&amp;|&)source=gmail(?:&amp;|&)ust=\d+(?:(?:&amp;|&)(?:sa=[A-Z]|usg=[A-Za-z0-9_-]+))*"
+        r"|[^\s<>]+)",
+        _unwrap_google,
+        out,
+        flags=re.I,
+    )
 
     for _ in range(3):
         prev = out
@@ -472,11 +480,15 @@ def extract_user_aspects(title: str, problem: str) -> List[str]:
             candidates.append(cleaned)
 
     # 1. Explicit bullets / numbered lines / colon criteria
-    for line in str(problem or "").splitlines():
+    # Briefs often arrive on one line: "...: - item - item" or "Goal: ... / Constraints: ...".
+    brief = re.sub(r"\s+/\s+(?=[A-Za-z가-힣][A-Za-z0-9가-힣 _-]{1,27}\s*[:：])", "\n", str(problem or ""))
+    if len(re.findall(r"\s-\s+(?=\S)", brief)) >= 2:
+        brief = re.sub(r"[ \t]-\s+(?=\S)", "\n- ", brief)
+    for line in brief.splitlines():
         st = line.strip()
         m_bul = re.match(r"^(?:[-*•]|\d+[.)])\s*(.+)$", st)
         if m_bul:
-            _add_asp(m_bul.group(1)[:80])
+            _add_asp(m_bul.group(1)[:90])
             continue
         m_kv = re.match(r"^([A-Za-z0-9가-힣 _/-]{2,28})\s*[:：]\s*(.+)$", st)
         if m_kv and not m_kv.group(1).lower().startswith("http"):
@@ -494,7 +506,7 @@ def extract_user_aspects(title: str, problem: str) -> List[str]:
     for seg in re.split(r"[·+/|\n]+|(?<!\d),(?!\d)", title or ""):
         _add_asp(seg)
     if len(candidates) < 4:
-        for seg in re.split(r"[·;\n]+|(?<!\d),(?!\d)", (problem or "")[:500]):
+        for seg in re.split(r"[·;\n]+|(?<!\d),(?!\d)", brief[:500]):
             _add_asp(seg)
 
     return candidates[:8]
@@ -1076,8 +1088,8 @@ def apply_closed_loop_patches(
         # Extract concise patch bullets ("기존 → 수정" or top bullets)
         patches = [
             ln.strip() for ln in contradicted_lines
-            if re.search(r"기존\s*→|수정:|충돌\s*요약|^\s*###\s+|^\s*\d+\.", ln)
-        ][:12]
+            if re.search(r"기존\s*[→:]|수정\s*:|문제\s*:|충돌\s*(?:요약|내용)|^\s*###\s+|^\s*\d+[.)]", ln)
+        ][:24]
         errata_bullets.append("### [Wave 3.5 적대적 팩트체크 수정 지시 (`CONTRADICTED_WITH_QUOTE`)]")
         if patches:
             errata_bullets.extend(patches)

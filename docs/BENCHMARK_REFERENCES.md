@@ -14,6 +14,11 @@
 | 8 | [`google/adk-samples`](https://github.com/google/adk-samples) + Anthropic Research | ~10.8k★ + 공식 | Planner/Critic/Verifier 교차 역할 분리 및 최종 보고서 축약 방지(`0.95x` Anti-Shrink) | `ur_verify.apply_closed_loop_patches()`, `master.gs:applyAntiShrinkAndErrataMerge_()` |
 | 9 | [`jina-ai/node-DeepResearch`](https://github.com/jina-ai/node-DeepResearch) | ~5.2k★ | 4-Layer 직교 축(`Search / Read / Reason / Reject`), Reject-First 검증, Beast Mode 하드 제약 돌파 | `ur_prompts.get_wave1_specs()`, `ur_verify.check_canary_v6()`, `master.gs:buildWave1RolePayload_()` |
 
+지연 단축에 참고한 자료:
+
+- [`zilliztech/GPTCache`](https://github.com/zilliztech/GPTCache), [LiteLLM caching](https://docs.litellm.ai/docs/proxy/caching): 요청 전체를 키로 쓰는 정확 일치 캐시와 TTL -> `ur_solver.request_cache_key()`, `find_cached_job()`
+- [The Tail at Scale](https://research.google/pubs/pub40801/) (Dean & Barroso, 2013): 느린 응답에만 예비 요청을 보내는 지연 헤지 -> `SLOT_NUDGE_SEC`
+
 ---
 
 ## 벤치마크 적용 원칙 (Zero-Bloat Guard)
