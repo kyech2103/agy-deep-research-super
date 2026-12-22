@@ -19,7 +19,11 @@ function makeSandbox(extra = {}) {
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: (k) => (props.has(k) ? props.get(k) : null),
-        setProperty: (k, v) => props.set(k, String(v)),
+        setProperty: (k, v) => {
+          // Same 9 KB per-value limit as the real service.
+          assert.ok(Buffer.byteLength(String(v)) <= 9 * 1024, `property too large: ${k}`);
+          props.set(k, String(v));
+        },
         deleteProperty: (k) => props.delete(k),
       }),
     },
@@ -176,7 +180,7 @@ function loadScript(relPath, extra = {}) {
     editAsText: () => fakeTextObj,
   };
 
-  const { ctx } = loadScript("apps-script/master.gs", {
+  const { ctx, props } = loadScript("apps-script/master.gs", {
     MimeType: { PLAIN_TEXT: "text/plain" },
     GmailApp: {
       getDrafts: () => drafts,
@@ -335,6 +339,32 @@ function loadScript(relPath, extra = {}) {
   }
   ctx.advanceActiveJobs_(startMs + 5 * 60000);
   assert.equal(ctx.loadJob_(quickId).state, "WAVE3_JUDGE");
+
+  // Two requests in one tick get their own IDs, and long Korean briefs survive the property size limit.
+  const longPlan = ["## PROBLEM", ...Array.from({ length: 12 }, (_, i) => `${i + 1}. 항목${i} ${"한국어 요구사항 ".repeat(20)}`), "===END_UR_PLAN==="].join("\n");
+  for (const t of ["Twin A", "Twin B"]) {
+    drafts.push({ getMessage: () => ({ getSubject: () => `[UR-PLAN-ULTRA] ${t}`, getPlainBody: () => longPlan, getBody: () => "" }), deleteDraft: () => {} });
+  }
+  const twinMs = startMs + 3600000;
+  ctx.detectPlanDraftTriggers_(twinMs);
+  drafts.length = 0;
+  const twins = ctx.loadJobIndex_().map((id) => ctx.loadJob_(id)).filter((j) => j.title.startsWith("Twin"));
+  assert.equal(new Set(twins.map((j) => j.jobId)).size, 2);
+  assert.equal(twins[0].requiredAspects.length, 12);
+
+  // A partial Wave 1 below quorum must move on at the hard timeout instead of waiting forever.
+  const [twin] = twins;
+  ctx.ingestStageResultV7_(twin.jobId, "W1_BONE_SPEC", "A", makeW1Body("W1_BONE_SPEC"), twinMs + 60000);
+  ctx.advanceActiveJobs_(twinMs + 11 * 60000);
+  assert.equal(ctx.loadJob_(twin.jobId).state, "WAVE1_DISCOVERY");
+  ctx.advanceActiveJobs_(twinMs + 25 * 60000);
+  assert.equal(ctx.loadJob_(twin.jobId).state, "WAVE2_DUEL_AND_VERIFY");
+
+  // Pruning removes every part of a finished job.
+  const doneJob = ctx.loadJob_(twin.jobId);
+  ctx.saveJob_({ ...doneJob, state: "COMPLETED", completedAt: 1 });
+  ctx.pruneOldJobs_(twinMs);
+  assert.ok(![...props.keys()].some((k) => k.includes(twin.jobId)));
 
   // doPost wake + publish_job
   const woke = JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify({ secret: "test-secret-v7", action: "wake" }) } }).getContent());

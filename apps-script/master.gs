@@ -882,9 +882,11 @@ function advanceSingleJobV7_(job, now) {
     const quorumGraceReady =
       job.w1QuorumReachedAt > 0 && (now - job.w1QuorumReachedAt) >= CONFIG.STRAGGLER_GRACE_MS;
 
-    if (got >= total || quorumGraceReady) {
+    const partialTimeout = got > 0 && elapsedMin >= CONFIG.STAGE_HARD_TIMEOUT_MIN;
+
+    if (got >= total || quorumGraceReady || partialTimeout) {
       if (got < total) {
-        pushWarning_(job, 'Wave 1 Quorum Grace(' + got + '/' + total + ') 도달 -> 지각 슬롯 격리 후 다음 단계 진행');
+        pushWarning_(job, (quorumGraceReady ? 'Wave 1 Quorum Grace(' : 'Wave 1 부분 타임아웃(') + got + '/' + total + ') 도달 -> 지각 슬롯 격리 후 다음 단계 진행');
       }
       reflectWave1AndRoute_(job, now);
       changed = true;
@@ -2203,13 +2205,30 @@ function registerJobId_(jobId) {
 }
 
 function loadJob_(jobId) {
-  const raw = PropertiesService.getScriptProperties().getProperty(MASTER_KEYS.JOB_PREFIX + jobId);
+  const props = PropertiesService.getScriptProperties();
+  let raw = '';
+  for (let i = 0, part; (part = props.getProperty(jobPartKey_(jobId, i))); i++) raw += part;
   if (!raw) return null;
   try { return JSON.parse(raw); } catch (e) { return null; }
 }
 
+// A script property holds 9 KB at most, and a Korean ultra job outgrows that; 2800 chars is under 9 KB in UTF-8.
+function jobPartKey_(jobId, i) {
+  return MASTER_KEYS.JOB_PREFIX + jobId + (i ? '#' + i : '');
+}
+
 function saveJob_(job) {
-  PropertiesService.getScriptProperties().setProperty(MASTER_KEYS.JOB_PREFIX + job.jobId, JSON.stringify(job));
+  const props = PropertiesService.getScriptProperties();
+  const raw = JSON.stringify(job);
+  let i = 0;
+  for (; i * 2800 < raw.length; i++) {
+    props.setProperty(jobPartKey_(job.jobId, i), raw.slice(i * 2800, (i + 1) * 2800));
+  }
+  deleteJobPartsFrom_(props, job.jobId, i);
+}
+
+function deleteJobPartsFrom_(props, jobId, i) {
+  for (; props.getProperty(jobPartKey_(jobId, i)); i++) props.deleteProperty(jobPartKey_(jobId, i));
 }
 
 function pruneOldJobs_(now) {
@@ -2221,7 +2240,7 @@ function pruneOldJobs_(now) {
     const job = loadJob_(idx[i]);
     if (!job) continue;
     if ((job.state === 'COMPLETED' || job.state === 'FAILED') && job.completedAt && job.completedAt < cutoff) {
-      props.deleteProperty(MASTER_KEYS.JOB_PREFIX + job.jobId);
+      deleteJobPartsFrom_(props, job.jobId, 0);
       continue;
     }
     kept.push(idx[i]);
@@ -2254,6 +2273,12 @@ function recordQuotaUsage_(acct, jobId, stage, now) {
 }
 
 function generateJobId_(now) {
+  // Two requests picked up in one tick share `now`; the second would overwrite the first.
+  while (loadJob_(formatJobId_(now))) now += 1000;
+  return formatJobId_(now);
+}
+
+function formatJobId_(now) {
   const d = new Date(now + 9 * 60 * 60 * 1000);
   const pad = function (n) { return n < 10 ? '0' + n : '' + n; };
   return (
