@@ -136,6 +136,7 @@ def format_dispatch_email(
     max_lookups: int = 22,
     min_reads: int = 4,
     output_mode: str = "A2A_EN_RECORD",
+    assigned_inbox: str = "",
 ) -> str:
     res_subject = f"[UR][RES][{job_id}][{role}] {title.strip()[:80]}"
     return "\n".join(
@@ -143,6 +144,9 @@ def format_dispatch_email(
             f"JOB_ID: {job_id}",
             f"ROLE: {role}",
             f"REPLY_SUBJECT: {res_subject}",
+            # Account A keeps a Sent copy of every request to B with the same prefix, and its slot can pick that one up.
+            f"ASSIGNED_INBOX: {assigned_inbox} (if this mail is addressed to another account or sits in your Sent folder, "
+            "skip it and process the unread INBOX mail with the same prefix)",
             f"TODAY_DATE: {today_str}",
             f"DOMAIN: {domain.upper()}",
             f"OUTPUT_MODE: {output_mode}",

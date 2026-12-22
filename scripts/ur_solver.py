@@ -739,6 +739,7 @@ def run_local_v6_pipeline(
                     continue
                 out_mode = output_mode_fn(spec) if output_mode_fn else "A2A_EN_RECORD"
                 ctx_txt = context_for_role(spec)
+                rec = slot_recipient(env, chosen_acct, sl)
                 body = ur_prompts.format_dispatch_email(
                     job_id=job_id,
                     role=role,
@@ -751,9 +752,9 @@ def run_local_v6_pipeline(
                     max_lookups=max_lookups,
                     min_reads=min_reads,
                     output_mode=out_mode,
+                    assigned_inbox=rec,
                 )
                 subj = f"{slot_prefix(sl)}[{job_id}][{role}] {title[:60]}"
-                rec = slot_recipient(env, chosen_acct, sl)
                 outbox.append((rec, subj, body))
                 calls_by_acct[chosen_acct] += 1
                 used_slots_by_role.setdefault(role, set()).add(sl)
@@ -879,6 +880,7 @@ def run_local_v6_pipeline(
                         spec = info["spec"]
                         out_mode = output_mode_fn(spec) if output_mode_fn else "A2A_EN_RECORD"
                         ctx_txt = context_for_role(spec)
+                        rec = slot_recipient(env, target_acct, spare)
                         body = ur_prompts.format_dispatch_email(
                             job_id=job_id,
                             role=stage,
@@ -895,9 +897,10 @@ def run_local_v6_pipeline(
                             max_lookups=max_lookups,
                             min_reads=min_reads,
                             output_mode=out_mode,
+                            assigned_inbox=rec,
                         )
                         subj = f"{slot_prefix(spare)}[{job_id}][{stage}] {title[:52]} [SPARE]"
-                        send_mail(user, pw, slot_recipient(env, target_acct, spare), subj, body)
+                        send_mail(user, pw, rec, subj, body)
                         calls_by_acct[target_acct] += 1
                         used_slots_by_role.setdefault(stage, set()).add(spare)
                         info["acct"] = target_acct

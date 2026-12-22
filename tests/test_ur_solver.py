@@ -216,7 +216,8 @@ def scout_reply(role, note="", reads=6):
 def run_pipeline(base, conc, note="", weak_role="", on_send=None):
     outbox = []
 
-    def send(_u, _p, rcpt, subject, _body):
+    def send(_u, _p, rcpt, subject, body):
+        assert f"ASSIGNED_INBOX: {rcpt} " in body, "a slot must be able to tell its own request from A's Sent copy of B's"
         role = subject.split("][")[3].split("]")[0]
         if on_send:
             on_send(role)
