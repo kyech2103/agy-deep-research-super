@@ -287,6 +287,22 @@ for m, raw in (("quick", False), ("ultra", False), ("ultra", True)):
 u.send_email_smtp = real_smtp
 assert sent == ["[UR-QUICK] T", "[UR-ULTRA] T", "[UR-RAW-ULTRA] T"]
 
+v = u.ur_verify
+tail = "&source=gmail&ust=1797951450553000&sa=E"
+assert v.sanitize_text(f"(`https://www.google.com/url?q=https://a.dev/x%60{tail}) ok") == "(`https://a.dev/x`) ok"
+assert v.sanitize_text(f"(`https://a.dev/x%60{tail}) ok") == "(`https://a.dev/x`) ok"
+assert v.sanitize_text(f"see https://www.google.com/url?q=https://a.dev/x{tail} ok") == "see https://a.dev/x ok"
+
+# A killed role or a killed companion is not a killed API; a killed package still is.
+sec1 = "## 1. 최종 권장 해법\n```python\nsubprocess.Popen(x)\nk32.CreateMutexW(None)\nimport filelock\n```\n## 2. 기각\n"
+assert v.detect_killed_leaks(sec1, ["Detached `subprocess.Popen` as a supervisor", "`GetLastError()` after `CreateMutexW` (bug)"]) == []
+assert len(v.detect_killed_leaks(sec1, ["Third-party `filelock` (CVE)"])) == 1
+
+md = "본문 [E1] [E2] [E9]\n[E2] | https://b.dev | q\n## STATE_DIFF\nLOCK: x\nAUDIT_COUNTS: a\n## 끝\nz\nBLOCKED_DOMAINS: none"
+out_md = v.append_cited_sources(v.strip_machine_sections(md), ["[E1] | https://a.dev | q", "[E2] | https://b.dev | q", "[E3] | https://c.dev"])
+assert "LOCK:" not in out_md and "BLOCKED_DOMAINS" not in out_md and "AUDIT_COUNTS: a" in out_md and "z" in out_md
+assert "- [E1] | https://a.dev" in out_md and out_md.count("https://b.dev") == 1 and "c.dev" not in out_md
+
 req = {"title": "T", "problem": "a  b\n", "mode": "ultra", "raw_a2a": False}
 key = u.request_cache_key(req)
 assert key == u.request_cache_key({**req, "problem": "a b"})

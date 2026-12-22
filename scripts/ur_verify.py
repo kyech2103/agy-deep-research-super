@@ -55,6 +55,13 @@ def _strip_gmail_url_suffix(url: str) -> str:
     return u.rstrip("`'\".,;:")
 
 
+def _closing_backtick(m: "re.Match[str]", tail: str) -> str:
+    """Gmail pulls the closing backtick of `https://...` into the link; put it back when the opening one is there."""
+    src = m.string
+    opened = m.start() > 0 and src[m.start() - 1] == "`"
+    return "`" if opened and re.search(r"`|%60", tail, re.I) and src[m.end():m.end() + 1] != "`" else ""
+
+
 def sanitize_text(text: str) -> str:
     """Clean Gmail redirect wrappers, leaked tracking tails, synthetic http://, and zero-width/BOM noise."""
     if not text:
@@ -73,7 +80,8 @@ def sanitize_text(text: str) -> str:
             if nxt == decoded:
                 break
             decoded = nxt
-        return _strip_gmail_url_suffix(strip_synthetic_http(decoded))
+        base = _strip_gmail_url_suffix(strip_synthetic_http(decoded))
+        return base + _closing_backtick(m, decoded)
 
     # Gmail links code such as `app.post("/x")` (.post is a real TLD), so stop at the tracking tail and keep what follows it.
     out = re.sub(
@@ -92,7 +100,7 @@ def sanitize_text(text: str) -> str:
             junk = m.group(2) or ""
             if junk and junk[0] in (")", "]", '"', "'", ","):
                 return base + junk[0]
-            return base
+            return base + _closing_backtick(m, junk)
         out = GMAIL_TAIL_RE.sub(_gmail_tail_repl, out)
         if out == prev:
             break
@@ -913,7 +921,10 @@ def detect_killed_leaks(markdown: str, killed_items: List[str]) -> List[str]:
         "sigterm", "sigkill", "sigbreak", "sigint",
     }
     for kill_entry in killed_items:
-        head_entry = re.split(r"\s+(?:—|--|\(|\bwithout\b|\binside\b|\bor\b)\s*|:\s+", kill_entry, maxsplit=1)[0]
+        parts = re.split(r"\s+(—|--|\(|\b(?:without|inside|or|as|after|on|when|for)\b)\s*|:\s+", kill_entry, maxsplit=1)
+        if len(parts) > 1 and parts[1] == "as":
+            continue  # "`X` as a supervisor" rejects a role for X, not X itself
+        head_entry = parts[0]
         tokens = re.findall(r"`([A-Za-z][A-Za-z0-9._:-]{3,})`", head_entry)
         for tok in tokens:
             tl = tok.lower()
@@ -1058,6 +1069,34 @@ def audit_final_playbook(
     }
 
 
+def strip_machine_sections(markdown: str) -> str:
+    """Drop worker-to-worker sections from a report meant for people; audit receipts stay."""
+    out: List[str] = []
+    skipping = False
+    for ln in str(markdown or "").splitlines():
+        if re.match(r"^##?\s|^---\s*$", ln):
+            skipping = bool(re.match(r"^##\s+(?:STATE_DIFF|META_REVIEW_OUT)\b", ln))
+        keep = re.match(r"^(?:AUDIT_COUNTS|AUDIT_SUMMARY|QA_SUMMARY|blocked_replaced)\b", ln)
+        if not re.match(r"^BLOCKED_DOMAINS\s*:", ln) and (not skipping or keep):
+            out.append(ln)
+    return "\n".join(out).strip()
+
+
+def append_cited_sources(markdown: str, ledger: List[str]) -> str:
+    """List the ledger entry of every [E#] the report cites but never defines, so readers can follow it."""
+    # A definition is a line whose first [E#] comes with a URL.
+    defined = {
+        m.group(1)
+        for ln in markdown.splitlines()
+        if "https://" in ln and (m := re.match(r"^\s*(?:[-*]|\d+\.)?\s*[`*]*\[(E\d+)\]", ln))
+    }
+    missing = set(re.findall(r"\[(E\d+)\]", markdown)) - defined
+    rows = [e for e in ledger if (m := re.match(r"\s*\[(E\d+)\]", e)) and m.group(1) in missing]
+    if not rows:
+        return markdown
+    return markdown.rstrip() + "\n\n## 5. 본문 인용 근거 추가 목록\n\n" + "\n".join(f"- {r.strip()}" for r in rows) + "\n"
+
+
 def apply_closed_loop_patches(
     judge_md: str,
     qa_md: str,
@@ -1080,7 +1119,7 @@ def apply_closed_loop_patches(
     contradicted_body = "\n".join(contradicted_lines).strip()
     has_qa_contradictions = bool(
         contradicted_body
-        and not re.fullmatch(r"[-*]?\s*(?:없음|None|N/A)\.?", contradicted_body, re.I)
+        and not re.match(r"[-*]?\s*(?:없음|None|N/A)\.?\s*(?:\n|$)", contradicted_body, re.I)
     )
 
     errata_bullets: List[str] = []

@@ -394,4 +394,14 @@ function loadScript(relPath, extra = {}) {
   assert.equal(loadScript("apps-script/master.gs").ctx.sanitizeText_(raw), '@app.post("/messages")');
 }
 
+// The closing backtick of `https://...` must survive the link cleanup, and none may be invented.
+for (const [raw, want] of [
+  ["(`https://www.google.com/url?q=https://a.dev/x%60&source=gmail&ust=1797951450553000&sa=E) ok", "(`https://a.dev/x`) ok"],
+  ["(`https://a.dev/x%60&source=gmail&ust=1797951450553000&sa=E) ok", "(`https://a.dev/x`) ok"],
+  ["see https://www.google.com/url?q=https://a.dev/x&source=gmail&ust=1797951450553000&sa=E ok", "see https://a.dev/x ok"],
+]) {
+  assert.equal(loadScript("apps-script/worker.gs").ctx.sanitizeGmailText_(raw), want);
+  assert.equal(loadScript("apps-script/master.gs").ctx.sanitizeText_(raw), want);
+}
+
 console.log("ALL APPS SCRIPT V7 TESTS PASSED!");

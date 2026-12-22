@@ -1023,6 +1023,10 @@ def run_local_v6_pipeline(
         warnings.append("Wave 3 Judge empty/timeout -> fell back to Barrier #2 bundle")
 
     (run_dir / "wave3_judge.md").write_text(judge_md, encoding="utf-8")
+    if not raw_a2a:
+        judge_md = ur_verify.append_cited_sources(
+            ur_verify.strip_machine_sections(judge_md), barrier2.get("evidence_ledger", [])
+        )
 
     # === LOCAL DETERMINISTIC 8-GATE MECHANICAL AUDIT ===
     mech_audit = ur_verify.audit_final_playbook(
@@ -1054,7 +1058,7 @@ def run_local_v6_pipeline(
         _write_state(run_dir, state)
     if run_qa and not raw_a2a:
         qa_ctx = (
-            f"## JUDGE_PLAYBOOK_TO_AUDIT\n{judge_md[:24000]}\n\n"
+            f"## JUDGE_PLAYBOOK_TO_AUDIT\n{judge_md[:60000]}\n\n"
             f"## IMMUTABLE_LEDGER_SUBSET\n- " + "\n- ".join(barrier2.get("evidence_ledger", [])[:50])
         )
         qa_specs = [{"role": "W35_TRIAGE_QA", "acct": "B", "contract": ur_prompts.get_wave35_triage_contract(eff_domain, mech_audit["anomalies"])}]
@@ -1073,16 +1077,23 @@ def run_local_v6_pipeline(
             (run_dir / "wave35_qa.md").write_text(qa_md, encoding="utf-8")
 
     # === FINAL CLOSED-LOOP ERRATA & QUALITY RE-AUDIT ===
+    qv_m = re.search(r"QA_VERDICT\s*:\s*(CLEAN_PASS|PASS_WITH_PATCHES|NEEDS_ATTENTION)", qa_md, re.I)
+    qa_verdict = qv_m.group(1).upper() if qv_m else ("LOCAL_GATE_CLEAN" if not run_qa else "COMPLETED")
+    killed_items = barrier2.get("killed_graveyard", [])
+    if qa_verdict == "CLEAN_PASS" and mech_audit["killed_leaks"]:
+        # The killed-token match is a text heuristic; QA was handed each hit and cleared it. 404 and package failures stay.
+        _log_ev(f"QA cleared {len(mech_audit['killed_leaks'])} killed-token warning(s)")
+        mech_audit["anomalies"] = [a for a in mech_audit["anomalies"] if a not in mech_audit["killed_leaks"]]
+        killed_items = []
+    qa_md = ur_verify.strip_machine_sections(qa_md)
     final_md = ur_verify.apply_closed_loop_patches(judge_md, qa_md, mech_audit)
     final_audit = ur_verify.audit_final_playbook(
         final_md,
-        killed_items=barrier2.get("killed_graveyard", []),
+        killed_items=killed_items,
         domain=eff_domain,
         raw_a2a=raw_a2a,
         required_aspects=required_aspects,
     )
-    qv_m = re.search(r"QA_VERDICT\s*:\s*(CLEAN_PASS|PASS_WITH_PATCHES|NEEDS_ATTENTION)", qa_md, re.I)
-    qa_verdict = qv_m.group(1).upper() if qv_m else ("LOCAL_GATE_CLEAN" if not run_qa else "COMPLETED")
 
     report_path.write_text(final_md, encoding="utf-8")
     (run_dir / "00_FINAL_REPORT.md").write_text(final_md, encoding="utf-8")

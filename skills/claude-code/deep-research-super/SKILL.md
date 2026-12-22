@@ -14,7 +14,7 @@ description: Delegate complex, ambiguous, or deadlocked engineering, architectur
 
 ## Modes
 - `--mode quick`: ~5–8 min (3–4 calls; 2-worker Wave 1 -> Judge -> conditional QA)
-- `--mode ultra` *(default)*: ~12 min expected (10–12 calls; Pre-Scout -> STORM 4–6 workers -> Markov Reflection -> Wave 2 duel -> Synth Judge -> 8-Gate + Wave 3.5 QA)
+- `--mode ultra` *(default)*: ~12 min (10–12 calls; Pre-Scout -> STORM 4–6 workers -> Markov Reflection -> Wave 2 duel -> Synth Judge -> 8-Gate + Wave 3.5 QA)
 - `--cloud`: Serverless Apps Script execution on Account A + B (works even if PC is turned off)
 - `--raw-a2a`: Compact English/code specification for direct agent consumption
 

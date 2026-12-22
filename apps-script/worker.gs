@@ -388,7 +388,7 @@ function sanitizeGmailText_(text) {
   out = out.replace(
     // Stop at the tracking tail: Gmail links code such as app.post("/x"), and the text after the link must survive
     /https?:\/\/(?:www\.)?google\.com\/url\?(?:[^\s<>]+?(?:&amp;|&)source=gmail(?:&amp;|&)ust=\d+(?:(?:&amp;|&)(?:sa=[A-Z]|usg=[A-Za-z0-9_-]+))*|[^\s<>]+)/gi,
-    function (fullUrl) {
+    function (fullUrl, at, src) {
       const qMatch = fullUrl.match(/[?&](?:q|url)=([^&]+)/i);
       if (!qMatch) return fullUrl;
       let decoded = qMatch[1];
@@ -402,7 +402,7 @@ function sanitizeGmailText_(text) {
           break;
         }
       }
-      return stripGmailUrlSuffixW_(stripSyntheticHttp_(decoded));
+      return stripGmailUrlSuffixW_(stripSyntheticHttp_(decoded)) + closingBacktickW_(src, at, fullUrl, decoded);
     }
   );
 
@@ -410,9 +410,9 @@ function sanitizeGmailText_(text) {
   const gmailTailRe = /(https?:\/\/[^\s<>"'`\])]+?)((?:%60|%29|\)|%25[0-9A-F]{2})[^\s]*?)?(?:%(?:25)*26|&amp;|&)source(?:%(?:25)*3D|=)gmail(?:%(?:25)*26|&amp;|&)ust(?:%(?:25)*3D|=)\d+(?:(?:%(?:25)*26|&amp;|&)(?:sa|usg)(?:%(?:25)*3D|=)[A-Za-z0-9_-]+)*/gi;
   for (let pass = 0; pass < 3; pass++) {
     const prev = out;
-    out = out.replace(gmailTailRe, function (_, baseUrl, junk) {
+    out = out.replace(gmailTailRe, function (hit, baseUrl, junk, at, src) {
       const ch = junk ? junk.charAt(0) : '';
-      return stripGmailUrlSuffixW_(baseUrl) + (')]"\','.indexOf(ch) !== -1 ? ch : '');
+      return stripGmailUrlSuffixW_(baseUrl) + (')]"\','.indexOf(ch) !== -1 ? ch : closingBacktickW_(src, at, hit, junk));
     });
     if (out === prev) break;
   }
@@ -423,6 +423,12 @@ function sanitizeGmailText_(text) {
   );
   out = out.replace(/\n{4,}/g, '\n\n\n');
   return out.trim();
+}
+
+// Gmail pulls the closing backtick of `https://...` into the link; put it back when the opening one is there.
+function closingBacktickW_(src, at, matched, tail) {
+  const end = at + matched.length;
+  return src.charAt(at - 1) === '`' && /`|%60/i.test(tail || '') && src.charAt(end) !== '`' ? '`' : '';
 }
 
 function stripGmailUrlSuffixW_(url) {

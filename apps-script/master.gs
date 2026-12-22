@@ -1140,7 +1140,7 @@ function buildWave35QaPayload_(job, wave3Body, gate, urlAudit) {
     '- Failed Gates: ' + (gate && gate.failedReasons ? gate.failedReasons.join(' | ') : 'UNKNOWN') + '\n' +
     '- Dead 404 URLs to remove/replace:\n' + deadList + '\n' +
     '- ANTI-SHRINK RULE: Output the COMPLETE corrected Korean playbook (>= 95% length of Wave 3, keeping all valid sections and code blocks), update `## 0. 핵심 정정 및 전제 주의사항 (Top Errata)`, fill missing Required Aspects, fix any dead 404 URLs, and remove any leaked killed items.\n\n' +
-    '## WAVE 3 DRAFT TO PATCH\n' + boundText_(wave3Body, 28000)
+    '## WAVE 3 DRAFT TO PATCH\n' + boundText_(wave3Body, 60000)
   );
 }
 
@@ -2076,7 +2076,7 @@ function sanitizeText_(text) {
   out = out.replace(
     // Stop at the tracking tail: Gmail links code such as app.post("/x"), and the text after the link must survive
     /https?:\/\/(?:www\.)?google\.com\/url\?(?:[^\s<>]+?(?:&amp;|&)source=gmail(?:&amp;|&)ust=\d+(?:(?:&amp;|&)(?:sa=[A-Z]|usg=[A-Za-z0-9_-]+))*|[^\s<>]+)/gi,
-    function (fullUrl) {
+    function (fullUrl, at, src) {
       const qMatch = fullUrl.match(/[?&](?:q|url)=([^&]+)/i);
       if (!qMatch) return fullUrl;
       let decoded = qMatch[1];
@@ -2089,20 +2089,26 @@ function sanitizeText_(text) {
           break;
         }
       }
-      return stripGmailUrlSuffixM_(stripSyntheticHttp_(decoded));
+      return stripGmailUrlSuffixM_(stripSyntheticHttp_(decoded)) + closingBacktickM_(src, at, fullUrl, decoded);
     }
   );
   const gmailTailRe = /(https?:\/\/[^\s<>"'`\])]+?)((?:%60|%29|\)|%25[0-9A-F]{2})[^\s]*?)?(?:%(?:25)*26|&amp;|&)source(?:%(?:25)*3D|=)gmail(?:%(?:25)*26|&amp;|&)ust(?:%(?:25)*3D|=)\d+(?:(?:%(?:25)*26|&amp;|&)(?:sa|usg)(?:%(?:25)*3D|=)[A-Za-z0-9_-]+)*/gi;
   for (let pass = 0; pass < 3; pass++) {
     const prev = out;
-    out = out.replace(gmailTailRe, function (_, baseUrl, junk) {
-      return stripGmailUrlSuffixM_(baseUrl) + (junk && junk.charAt(0) === ')' ? ')' : '');
+    out = out.replace(gmailTailRe, function (hit, baseUrl, junk, at, src) {
+      return stripGmailUrlSuffixM_(baseUrl) + (junk && junk.charAt(0) === ')' ? ')' : closingBacktickM_(src, at, hit, junk));
     });
     if (out === prev) break;
   }
   out = out.replace(/\bhttp:\/\/(\*\.[^\s/)\]]+|\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2})/gi, '$1');
   out = out.replace(/\n{4,}/g, '\n\n\n');
   return out.trim();
+}
+
+// Gmail pulls the closing backtick of `https://...` into the link; put it back when the opening one is there.
+function closingBacktickM_(src, at, matched, tail) {
+  const end = at + matched.length;
+  return src.charAt(at - 1) === '`' && /`|%60/i.test(tail || '') && src.charAt(end) !== '`' ? '`' : '';
 }
 
 function stripGmailUrlSuffixM_(url) {
