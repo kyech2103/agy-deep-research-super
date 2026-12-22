@@ -15,7 +15,7 @@
   - PC가 꺼져 있어도 Account A/B의 Apps Script + 12개 `4 Neon` 예약 작업이 3-Wave 병렬 리서치를 끝내고 **Google Docs + `[UR 완료]` 메일**을 보내줍니다.
 - **방법 B (PC 켜짐 · 초고속 Web Bridge v7)**:
   - PC에서 `python ~/.ur_solver/ur_web_bridge.py` 데몬을 켜 두고, 주 계정 또는 Account A Gemini에서 제목 `[UR-V7]`(또는 `[UR-V7-QUICK]`, `[UR-V7-ULTRA]`)으로 요청합니다.
-  - PC 엔진(`ur_solver.py`)이 7~10분 만에 로컬 Hyper-Parallel 파이프라인을 실행해 회신 + Google Docs를 생성합니다.
+  - PC 엔진(`ur_solver.py`)이 로컬 Hyper-Parallel 파이프라인을 실행해 회신 + Google Docs를 생성합니다.
 
 ---
 
@@ -59,5 +59,5 @@
 (PC Web Bridge `[UR-V7*]` 모드일 때는 마지막 줄에 `===END_UR_V7===` 사용)
 
 4. 생성 후 사용자에게:
-   - 트리거 제목, 모드, 예상 소요 시간(PC Bridge 7~10분 / Cloud v7 22~35분), 완료 시 Gmail 및 Google Drive `UltimateResearch` 폴더에 저장됨을 짧게 안내하라.
+   - 트리거 제목, 모드, 예상 소요 시간(PC Bridge quick 5~8분, super 약 12분 / Cloud v7 22~35분), 완료 시 Gmail 및 Google Drive `UltimateResearch` 폴더에 저장됨을 짧게 안내하라.
 ```

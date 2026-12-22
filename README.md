@@ -7,9 +7,9 @@
 
 외부 유료 Search/LLM API 비용 **\$0**로 동작하는 **Dual-Track 12슬롯 `4 Neon` 딥리서치 오케스트레이터**입니다.
 
-- **PC 켜짐 (Track 1 · Local Zero-Wait)**: 로컬 Python 오케스트레이터([ur_solver.py](scripts/ur_solver.py))가 Account A IMAP Draft + Account B Web App 브리지를 직접 폴링해 **약 7–10분** 내 3-Wave 초병렬 리서치 + 8-Gate 검수 + 실시간 HTTP/PyPI/npm 검증을 마치고 Google Docs와 로컬 Markdown을 생성합니다.
+- **PC 켜짐 (Track 1 · Local Zero-Wait)**: 로컬 Python 오케스트레이터([ur_solver.py](scripts/ur_solver.py))가 Account A IMAP Draft + Account B Web App 브리지를 직접 폴링합니다. 3-Wave 병렬 리서치, 8-Gate 검수, HTTP/PyPI/npm 실존 확인을 거쳐 Google Docs와 로컬 Markdown을 만듭니다. `--quick`은 실측 약 5–8분입니다([소요 시간](#소요-시간)).
 - **PC 꺼짐 (Track 2 · Cloud Serverless)**: 모바일/웹 Gemini에서 Gmail에 `[UR-PLAN*]` 또는 `[UR-START]`를 올리면 Account A/B의 Apps Script([master.gs](apps-script/master.gs), [worker.gs](apps-script/worker.gs))가 **12개 격리 `4 Neon` 슬롯**을 15분 쿨다운·크로스 계정 Cold-Spill로 지휘해 **약 22–35분** 내 Google Docs + `[UR 완료]` 메일을 보냅니다.
-- **모바일 ↔ PC 실시간 브리지 ([ur_web_bridge.py](scripts/ur_web_bridge.py))**: PC가 켜져 있을 때 모바일/웹 Gemini에서 `[UR-V7]`으로 요청하면 PC 엔진이 7–10분 만에 완료 후 회신합니다.
+- **모바일 ↔ PC 실시간 브리지 ([ur_web_bridge.py](scripts/ur_web_bridge.py))**: PC가 켜져 있을 때 모바일/웹 Gemini에서 `[UR-V7]`으로 요청하면 PC 엔진이 처리한 뒤 회신합니다.
 
 ---
 
@@ -17,14 +17,15 @@
 
 | 영역 | v5 (구버전 Pure-Google) | **v7 (Dual-Track · 9-Repo Benchmarked)** |
 | :--- | :--- | :--- |
-| **PC 실행 속도** | 약 38–58분 (Apps Script 1분 폴링 대기) | **약 7–10분** (`--super`), **~4–7분** (`--quick`) Zero-Wait 폴링 |
+| **PC 실행 속도** | 약 38–58분 (Apps Script 1분 폴링 대기) | `--quick` 실측 약 5–8분, `--super` 약 12분 예상 ([소요 시간](#소요-시간)) |
 | **PC 오프라인 모바일** | 6~7-Wave 고정 루프 | **Cloud v7 3-Wave** (Pre-Scout + STORM + Markov Reflection + 8-Gate) |
 | **모드 선택** | 단일/MAX | **`--quick`** / **`--super`** (기본) / **`--ultra`** / **`--raw-a2a`** / **`--cloud`** |
 | **탐색 다양성** | 고정 Bone/Flesh 스카우트 | **STORM 동적 페르소나 + Jina 4-Layer 직교 분해 + Reject-First + Beast Mode** |
 | **컨텍스트 오염 차단** | Wave 4.5 조건부 전체 리셋 | **Wave 간 Markov Barrier Reflection** (`ALREADY_VISITED_URLS`, `uncovered_aspects`, `active_disputes`) |
-| **지각 워커 방어** | 18~24분 타임아웃 대기 | **Straggler Quorum Grace** (정족수+3분 통과) + **지각 응답 자동 격리** |
+| **지각 워커 방어** | 18~24분 타임아웃 대기 | **정족수 + 짧은 유예**: PC는 5/6명 + 20초 또는 3/4명 + 65초, 클라우드는 3분 |
 | **품질 및 축소 방어** | 5항목 게이트 + Wave 6 Triage | **8-Gate 자동 감사** + **404/PyPI/npm 실존 검사** + **`0.95x` Anti-Shrink + `## 0.` Top Errata** |
-| **Gmail 위생** | 리다이렉트 해제 + 추적 꼬리 제거 | **이중/연쇄 인코딩 추적 꼬리 + 한국어/영문 자동 인용 답장 꼬리(`작성:`/`wrote:`) 완전 절단** |
+| **Gmail 위생** | 리다이렉트 해제 + 추적 꼬리 제거 | **이중/연쇄 인코딩 추적 꼬리 + 한국어/영문 자동 인용 답장 꼬리(`작성:`/`wrote:`) 제거**, Gmail이 링크로 바꾼 코드(`app.post`, `asyncio.run` 등) 복원 |
+| **결과 확인** | 완료까지 대기 | QA 전 **미리보기** 공개, `fetch --final`로 최종본 대기, 똑같은 요청은 24시간 캐시(`--fresh`로 무시) |
 | **초기 세팅 난이도** | 수동 `.env` / 스크립트 수정 | **[setup_wizard.py](scripts/setup_wizard.py) 원스톱 위자드** (`deploy_ready/` 자동 생성) |
 
 ---
@@ -33,37 +34,58 @@
 
 ```mermaid
 flowchart TD
-    U["사용자 (AGY CLI / Claude Code / 모바일·웹 Gemini)"] -->|"CLI: ur_solver.py send (--super)"| PC["Track 1: PC Local v7 엔진 (ur_solver.py)"]
-    U -->|"웹/모바일 (PC ON): [UR-V7] 메일·Draft"| WB["Web Bridge 데몬 (ur_web_bridge.py)"]
+    U["사용자 (Antigravity / Claude Code / 모바일·웹 Gemini)"] -->|"ur_solver.py send"| CACHE{"24시간 안에 똑같은 요청?"}
+    CACHE -->|"예: 저장된 보고서 재사용"| U
+    CACHE -->|"아니오 또는 --fresh"| PC["Track 1: PC 엔진 (ur_solver.py)"]
+    U -->|"PC 켜짐: [UR-V7] 메일·Draft"| WB["Web Bridge (ur_web_bridge.py)"]
     WB --> PC
-    U -->|"웹/모바일 (PC OFF): [UR-PLAN*] / [UR-START]"| GAS_A["Track 2: Account A Apps Script (master.gs)"]
+    U -->|"PC 꺼짐: [UR-PLAN*] / [UR-START]"| GAS_A["Track 2: Account A Apps Script (master.gs)"]
 
-    PC -->|"URL6-* 요청 (A/B 각 6슬롯 SMTP)"| SLOTS["12개 격리 4-Neon 예약 작업 (A:S0..S5 / B:S0..S5)"]
-    GAS_A -->|"UR-* 요청 (15분 쿨다운 + Cold-Spill)"| SLOTS
+    PC -->|"URL6-* 요청 메일 (SMTP)"| SLOTS["Gemini 4 Neon 예약 작업 12개 (A: S0~S5 / B: S0~S5)"]
+    GAS_A -->|"UR-* 요청 메일"| SLOTS
 
-    SLOTS -->|"Account A Drafts 저장"| PC
-    SLOTS -->|"Account B Drafts 저장"| GAS_B["Account B Web App (worker.gs)"]
-    GAS_B -->|"Zero-Wait poll 응답"| PC
-    GAS_B -->|"Cloud 폴백 전달 (URL6-* 제외)"| GAS_A
+    SLOTS -->|"A 답변 Draft: IMAP으로 회수"| PC
+    SLOTS -->|"B 답변 Draft"| GAS_B["Account B Web App (worker.gs)"]
+    SLOTS -->|"A 답변 Draft (UR-*)"| GAS_A
+    GAS_B -->|"poll 응답 (URL6-*)"| PC
+    GAS_B -->|"답변 전달 (UR-*)"| GAS_A
 
-    PC -->|"publish_job (Google Docs + Drive)"| GAS_A
-    PC -->|"로컬 .md + 압축 요약 반환"| U
-    GAS_A -->|"Google Docs + [UR 완료] 메일"| U
+    PC -->|"publish_job"| DOCS["Google Docs + Drive 보관"]
+    PC -->|"로컬 .md + 요약 (미리보기 → 최종본)"| U
+    GAS_A --> DOCS
+    GAS_A -->|"[UR 완료] 메일"| U
 ```
 
 ## v7 3-Wave 초병렬 리서치 파이프라인
 
 ```mermaid
-flowchart LR
-    W0["Wave 0: 0s/$0 Pre-Scout + STORM 페르소나 + Aspect 추출"] --> W1["Wave 1: 4~6 병렬 스카우트 (4-Layer 직교 + Reject-First)"]
-    W1 -->|"정족수 + Quorum Grace (지각 응답 격리)"| MB["Markov Barrier Reflection + HTTP 404/PyPI/npm 실존 검증"]
-    MB -->|"Coverage >= 90% & 분쟁 0 & --quick 제외 시 스킵"| W2["Wave 2: 조건부 2-way 결투 (Primary Critic vs Plan B SPOF)"]
-    MB -->|"스킵 시 직행"| W3["Wave 3: Synth Judge (## 0. Top Errata 포함)"]
+flowchart TD
+    W0["Wave 0: 요구사항 추출, 링크·패키지 사전 확인, 페르소나 배정"] --> W1["Wave 1: 병렬 조사 (quick 2명 / super·ultra 4~6명)"]
+    W1 -->|"정족수 + 짧은 유예"| MB["Barrier: 근거 압축, 링크·PyPI·npm 실존 확인"]
+    MB --> Q2{"Wave 2가 필요한가?"}
+    Q2 -->|"ultra, 또는 super에서 빈틈·분쟁·죽은 링크 발견"| W2["Wave 2: 4명 교차 반박 + 플랜 B"]
+    Q2 -->|"quick, 또는 super에서 빈틈 없음"| W3["Wave 3: 종합 판정"]
     W2 --> W3
-    W3 -->|"8-Gate Audit < 8/8 또는 FAIL 시만 발동"| W35["Wave 3.5: 조건부 QA_PATCH_MERGE (0.95x Anti-Shrink)"]
-    W3 -->|"8/8 PASS"| OUT["Google Docs + Drive 아카이브 + Markdown 플레이북"]
-    W35 --> OUT
+    W3 --> G["8-Gate 기계 검수"]
+    G --> Q3{"QA가 필요한가?"}
+    Q3 -->|"super·ultra는 항상, quick은 검수에서 문제 발견 시"| PV["미리보기 공개 (PREVIEW_QA_PENDING)"]
+    PV --> QA["Wave 3.5: QA 팩트체크 + 수정본 병합"]
+    Q3 -->|"quick 통과"| OUT["최종 보고서: Markdown + Google Docs"]
+    QA --> OUT
 ```
+
+위 그림은 PC 트랙입니다. 클라우드 트랙은 Wave 2가 2명이고, QA는 8-Gate를 통과하지 못했을 때만 실행하며, 미리보기와 캐시가 없습니다.
+
+## 소요 시간
+
+| 실행 | 시간 | 근거 |
+| :--- | :--- | :--- |
+| `--quick` | 약 5–8분 | 같은 질문 실측 3회: 278초, 290초, 484초(슬롯 필터 설정 오류가 있던 실행) |
+| `--super` | 약 12분 예상, 첫 보고서는 약 9분 | 이전 실행(1,203초) 로그 재생 결과이며, **현재 버전의 실제 실행으로는 아직 확인하지 않음** |
+| `--ultra` | 측정값 없음 | Wave 2와 QA가 항상 실행되어 `--super`보다 오래 걸릴 수 있음 |
+| 24시간 안에 똑같은 요청 | 약 1초 | 저장된 보고서 재사용 |
+
+Gemini 응답 속도에 따라 달라집니다. `python tests/bench_replay.py super`로 네트워크와 쿼터를 쓰지 않고 로그 재생을 다시 해볼 수 있습니다.
 
 ---
 
@@ -125,7 +147,16 @@ Account A(Master) Gmail, 16자리 앱 비밀번호, Account B(Worker) Gmail을 �
 
 ### Step 4. 양 계정에 `4 Neon` 예약 작업 등록
 
-- Account A·B 모두 **`gemini.google.com/app` → `태스크` 탭 → `4 Neon` 선택 상태**에서 Gmail 트리거 예약 작업을 생성한 뒤, `~/.ur_solver/deploy_ready/gemini_worker_prompt.md`를 지침으로 붙여넣습니다(최대 슬롯 6개×2계정 = 12개).
+- Account A·B 모두 **`gemini.google.com/app` → `태스크` 탭 → `4 Neon` 선택 상태**에서 Gmail 트리거 예약 작업을 생성한 뒤, `~/.ur_solver/deploy_ready/gemini_worker_prompt.md`를 지침으로 붙여넣습니다. 엔진이 모든 슬롯에 요청을 나눠 보내므로 **6개 × 2계정 = 12개를 모두** 만드세요.
+- 작업마다 아래 Gmail 조건을 넣습니다. `<A>`는 요청을 보내는 Account A 주소, `<계정>`은 그 작업을 만드는 계정의 아이디입니다.
+
+  | 슬롯 | Gmail 조건 |
+  | :--- | :--- |
+  | S0 | `from:<A> to:<계정>+ur@gmail.com subject:"[UR][REQ]["` |
+  | S1~S5 | `from:<A> to:<계정>+urN@gmail.com subject:"[UR-SN][REQ]["` (N = 1~5) |
+
+> [!WARNING]
+> `to:` 조건을 빼지 마세요. 빠지면 Account A의 작업이 보낸편지함에 있는 Account B용 요청까지 처리해 응답이 크게 늦어집니다.
 
 ### Step 5. 연결 확인 및 첫 실행
 
@@ -143,6 +174,9 @@ python ~/.ur_solver/ur_solver.py send \
   --title "PostgreSQL vs DuckDB 로컬 분석" \
   --problem "1. 단일 노드 10GB Parquet 집계 p95 지연 비교 / 2. Python 임베디드 운영 함정 및 차선책" \
   --mode super --approved --wait 900
+
+# 미리보기(PREVIEW_QA_PENDING)를 받은 뒤 QA 반영본 기다리기
+python ~/.ur_solver/ur_solver.py fetch <CLIENT_REQ_ID> --final --wait 600
 ```
 
 - **PC가 꺼져 있을 때 모바일 실행**: Account A Gemini에 [prompts/web_gemini_gem_prompt.md](prompts/web_gemini_gem_prompt.md) Gem을 등록한 뒤 `[UR-PLAN-SUPER] 주제명` Draft를 저장하면 Cloud v7 파이프라인이 자동 가동됩니다.
@@ -178,5 +212,6 @@ agy-deep-research-super/
 └── tests/
     ├── test_ur_solver.py
     ├── test_web_bridge.py
+    ├── bench_replay.py             # 실행 로그 재생 벤치마크 (네트워크·쿼터 미사용)
     └── test_apps_script.mjs
 ```

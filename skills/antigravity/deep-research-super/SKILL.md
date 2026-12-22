@@ -20,9 +20,9 @@ description: >
 
 | 트랙 / 옵션 | 소요 시간 | 호출 규모 | 특징 |
 | :--- | :--- | :--- | :--- |
-| **PC Local `--quick`** | ~4–7분 | 5–6회 | 빠른 4-스카우트 Wave 1 + 조건부 QA |
-| **PC Local `--super` (기본)** | ~7–10분 | 8–10회 | STORM 페르소나 + Markov Reflection + 조건부 Wave 2 결투 + 8-Gate + Top Errata |
-| **PC Local `--ultra` (`--max`)** | ~10–14분 | 최대 12회 | 6-워커 풀 스카우트 + 강제 Wave 2 + 비상 재시도 |
+| **PC Local `--quick`** | 약 5–8분 | 3–4회 | 2-스카우트 Wave 1 + 조건부 QA |
+| **PC Local `--super` (기본)** | 약 12분 예상 | 6–12회 | STORM 페르소나 + Markov Reflection + 조건부 Wave 2 결투 + 8-Gate + 상시 QA |
+| **PC Local `--ultra` (`--max`)** | 측정값 없음 | 10–12회 | `--super`와 같은 스카우트 + 강제 Wave 2 + 상시 QA |
 | **Cloud `--cloud` / 모바일 `[UR-PLAN*]`** | ~22–35분 | 5–12회 | PC가 꺼져 있어도 Apps Script가 12슬롯 `4 Neon`으로 완전 서버리스 실행 |
 
 ## 실행 절차 (AGY CLI)

@@ -29,7 +29,7 @@ Gemini 예약 작업은 동일 슬롯 모니터에 짧은 간격으로 요청이
 
 ## 3. Markov Barrier Reflection & Straggler Quorum Grace
 
-- **Straggler Quorum Grace**: Wave 1에서 정족수(4슬롯 중 3개, 또는 6슬롯 중 4개)가 모이고 유예 시간(기본 3분)이 지나면 지각 워커를 기다리지 않고 즉시 다음 단계로 넘어갑니다. 뒤늦게 도착한 Wave 1 응답은 `quarantinedLate` 및 별도 Drive 파일로 격리되어 후속 Wave 상태를 오염시키지 않습니다.
+- **Straggler Quorum Grace** (클라우드 기준, 로컬은 아래 참고): Wave 1에서 정족수(4슬롯 중 3개, 또는 6슬롯 중 4개)가 모이고 유예 시간(기본 3분)이 지나면 지각 워커를 기다리지 않고 즉시 다음 단계로 넘어갑니다. 뒤늦게 도착한 Wave 1 응답은 `quarantinedLate` 및 별도 Drive 파일로 격리되어 후속 Wave 상태를 오염시키지 않습니다.
 - **Markov Barrier Compaction**: Wave 1의 방대한 원문을 그대로 넘기지 않고, 코드 계층(`ur_verify.py` / `reflectWave1AndRoute_`)이 아래 5가지만 압축 산출합니다.
   1. `ALREADY_VISITED_URLS`: 중복 크롤링 차단 목록
   2. `uncovered_aspects`: 초기 요구사항 대비 아직 다뤄지지 않은 항목
@@ -62,7 +62,7 @@ Wave 3 합성 보고서(`SYNTH_JUDGE`)는 최종 발송 전 코드 계층에서 
 7. `killed_leak_guard`: `killedGraveyard` 항목이 1번(최종 권장 해법) 섹션에 몰래 부활하지 않았는지 감시(OS/DB 일반 키워드 stopword 필터 적용)
 8. `audit_receipt_and_errata`: `AUDIT_COUNTS` / `AUDIT_SUMMARY` 및 상단 `## 0. 핵심 정정 및 전제 주의사항 (Top Errata)` 존재
 
-8-Gate를 통과하지 못하면 **조건부 Wave 3.5 QA(`QA_PATCH_MERGE`)**만 추가 실행하며, QA 수정본이 Wave 3 원문의 `0.95배` 미만으로 축약되면(`applyAntiShrinkAndErrataMerge_`) 자동으로 Wave 3 원문에 QA의 `## 0.` Top Errata만 결합해 정보 손실을 차단합니다.
+클라우드 트랙과 로컬 `--quick`은 8-Gate를 통과하지 못했을 때만 **Wave 3.5 QA(`QA_PATCH_MERGE`)**를 실행하고, 로컬 `--super`/`--ultra`는 항상 실행합니다. QA 수정본이 Wave 3 원문의 `0.95배` 미만으로 축약되면(`applyAntiShrinkAndErrataMerge_`) 자동으로 Wave 3 원문에 QA의 `## 0.` Top Errata만 결합해 정보 손실을 차단합니다.
 
 ---
 

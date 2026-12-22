@@ -81,9 +81,10 @@
 > 반드시 **`gemini.google.com/app`의 `태스크` 탭에서 `4 Neon`을 선택한 뒤 생성**하세요.
 
 1. Account A와 Account B 각각 `gemini.google.com/app` → **`태스크`** 선택 → 모델 **`4 Neon`** 확인.
-2. 슬롯 1~6개를 필요한 수만큼 생성합니다(기본 S0만 2계정 × 1개 등록해도 동작하며, 6개씩 12슬롯을 등록하면 최대 초병렬 `10~14분` 및 쿨다운 스필이 가동됩니다):
-   - S0 접두사: `[UR][REQ][` (수신 주소 `+ur` 별칭)
-   - S1~S5 접두사: `[UR-S1][REQ][` ~ `[UR-S5][REQ][` (수신 주소 `+ur1` ~ `+ur5`)
+2. 계정마다 S0~S5 6개씩, 총 12개를 모두 생성합니다. 엔진이 모든 슬롯에 요청을 나눠 보내므로 빠진 슬롯이 있으면 그 요청은 응답을 받지 못합니다. Gmail 조건은 다음과 같습니다(`<A>`는 Account A 주소, `<계정>`은 작업을 만드는 계정의 아이디):
+   - S0: `from:<A> to:<계정>+ur@gmail.com subject:"[UR][REQ]["`
+   - S1~S5: `from:<A> to:<계정>+urN@gmail.com subject:"[UR-SN][REQ]["` (N = 1~5)
+   - **`to:` 조건은 필수입니다.** 빠지면 Account A의 작업이 보낸편지함에 있는 Account B용 요청까지 처리해 응답이 크게 늦어집니다.
 3. `gemini.google.com/scheduled`에서 각 작업을 열어 `~/.ur_solver/deploy_ready/gemini_worker_prompt.md`를 붙여넣고 저장한 뒤 **`채팅으로 이동`** 시 하단 모델이 `Neon`인지 확인합니다.
 4. 양 계정 Gemini **설정 → 연결된 앱 → Google Workspace(Gmail)** 활성화 확인.
 
