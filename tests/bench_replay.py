@@ -103,6 +103,7 @@ def replay(mode):
         return {"total_unique": 0, "checked": 0, "ok": 0, "restricted": 0, "dead": [], "network_errors": []}
 
     u.ur_verify.verify_urls_http = http_stub
+    u.ur_verify.verify_quotes = lambda _t, **_kw: {"checked": 5, "confirmed": 5, "unreadable": 0, "not_found": []}
     u.ur_verify.verify_packages_live = lambda _t, **_kw: {"checked_count": 0, "verified": [], "anomalies": []}
     with tempfile.TemporaryDirectory() as td:
         base = pathlib.Path(td)

@@ -197,6 +197,8 @@ import contextlib  # noqa: E402
 import io  # noqa: E402
 import json  # noqa: E402
 
+real_verify_quotes = v.verify_quotes
+v.verify_quotes = lambda _t, **_kw: {"checked": 5, "confirmed": 5, "unreadable": 0, "not_found": []}
 v.verify_urls_http = lambda _t, **_kw: {"total_unique": 0, "checked": 0, "ok": 0, "restricted": 0, "dead": []}
 v.verify_packages_live = lambda _t, **_kw: {"checked_count": 0, "verified": [], "anomalies": []}
 
@@ -329,5 +331,64 @@ with tempfile.TemporaryDirectory() as td5:
     assert u.find_cached_job(base, job["cache_key"], 0) is None, "TTL 0 disables the cache"
     u.save_jobs_db(base, [{**job, "reusable": False}])
     assert u.find_cached_job(base, job["cache_key"], 24) is None, "fallback reports are not reused"
+
+# 9. Report accuracy: injected schemes, quotes, fix status, QA patches, environment
+for bad, good in (
+    ("ssh -R 127.0.0.1:18787:http://127.0.0.1:8787 u@h", "ssh -R 127.0.0.1:18787:127.0.0.1:8787 u@h"),
+    ("ssh -L 8787:http://localhost:80 u@h", "ssh -L 8787:localhost:80 u@h"),
+    ("proxy --listen http://127.0.0.1:8787 --x", "proxy --listen 127.0.0.1:8787 --x"),
+    ("proxy --listen\nhttp://127.0.0.1:8787 --x", "proxy --listen\n127.0.0.1:8787 --x"),
+    ("curl http://127.0.0.1:8787/a", "curl http://127.0.0.1:8787/a"),
+    ("service: http://127.0.0.1:8787", "service: http://127.0.0.1:8787"),
+):
+    assert v.sanitize_text(bad) == good, bad
+
+pages = {"https://a.dev/x": "The server side fix is already deployed today. " * 9, "https://b.dev/y": ""}
+v._page_alnum = lambda url, *_a: v._alnum(pages.get(url, ""))
+qa_res = real_verify_quotes(
+    '- https://a.dev/x | QUOTE:"server-side fix is already deployed"\n'
+    '- https://a.dev/x | QUOTE:"this was never written on the page"\n'
+    '- https://b.dev/y | QUOTE:"nobody can read this page here"\n'
+)
+assert (qa_res["checked"], qa_res["confirmed"], qa_res["unreadable"]) == (3, 1, 1)
+assert qa_res["not_found"] == [("https://a.dev/x", "this was never written on the page")]
+stub, v.verify_quotes = v.verify_quotes, real_verify_quotes
+fake = "# T\n## 1. 최종 권장 해법\nStep 1 [E01] [E02]\n" + "가" * 6000 + "\n## 2. 돌파\n## 3. 플랜 B\n## 4. 출처\n"
+fake += "\n".join(f'https://a.dev/x QUOTE:"invented sentence number {w} for the gate"' for w in "abcdefgh")
+v.verify_urls_http = lambda _t, **_kw: {"total_unique": 9, "checked": 9, "ok": 9, "restricted": 0, "dead": []}
+gate = v.audit_final_playbook(fake + "\nAUDIT_COUNTS: x\nAUDIT_SUMMARY: y\n", domain="general")
+assert not gate["passed"] and sum(a.startswith("QUOTE_NOT_FOUND") for a in gate["anomalies"]) == 8
+v.verify_quotes = stub
+
+facts = v.extract_status_facts({"W1_X": {"core_body": "- Bug #21746 (v1.98; server-side fix deployed Oct 31, 2026 via #21114) [E3]\n- fixed bandwidth limits apply\n"}})
+assert len(facts) == 1 and "#21114" in facts[0]
+barrier_min = {k: [] for k in ("meta_rules", "locked_axioms", "killed_graveyard", "active_walls", "evidence_ledger", "unknown_unknowns")}
+assert "#21114" in pr.compile_barrier_context("seed", barrier_min, {}, status_facts=facts)
+
+assert v.qa_verdict_of("QA_VERDICT: CLEAN_PASS\nAUDIT_SCOPE: FULL") == "CLEAN_PASS"
+assert v.qa_verdict_of("QA_VERDICT: CLEAN_PASS\nAUDIT_SCOPE: PARTIAL") == "NEEDS_ATTENTION"
+assert v.qa_verdict_of("QA_VERDICT: CLEAN_PASS") == "NEEDS_ATTENTION"
+
+judged = (
+    "# T\n\n## 1. 최종 권장 해법\n### 실행 단계 (Step 1 ~ Step 3)\n#### Step 1. 시작\n```powershell\nproxy `\n  --listen 127.0.0.1:1 `\n  --bad-flag x\n```\n"
+    "#### Step 2. 확인\n```powershell\ncurl https://dead.dev/a\n```\n본문 https://dead.dev/a 참고\n#### Step 3. 끝\nother\n\n## 2. 기각\nStep 2 x\n"
+)
+qa_doc = (
+    "QA_VERDICT: PASS_WITH_PATCHES\nAUDIT_SCOPE: FULL\n## 1. [CONTRADICTED_WITH_QUOTE] 명백한 충돌\n"
+    "1. [C1] 없는 옵션 (Section 1 Step 1)\n- 판정: 1.0 버전에 없음\n기존:\n```\nproxy --listen 127.0.0.1:1 --bad-flag x\n```\n수정:\n```\nproxy --listen 127.0.0.1:1 --good-flag x\n```\n"
+    "2. [C2] 설명뿐인 지적 (Section 1 Step 2)\n기존: 본문 전반의 이런저런 주소\n수정: 다른 주소로 통일\n## 2. [FLAGGED_UNVERIFIED]\n없음\n"
+)
+patched = v.apply_closed_loop_patches(judged, qa_doc, {"anomalies": [], "url_audit": {"dead": [("https://dead.dev/a", "404")]}})
+main_part = patched.split("## 1. 최종 권장 해법", 1)[1].split("## 6.", 1)[0]
+assert "--good-flag x" in main_part and "--bad-flag" not in main_part
+assert "본문 반영됨" in patched and "본문 미반영" in patched
+assert "Step 2. 확인\n\n> ⚠️" in main_part and main_part.count("⚠️") == 1
+assert "curl https://dead.dev/a\n" in main_part and "본문 https://dead.dev/a [404/DEAD:404]" in main_part
+_, hit = v._apply_patch("run tool --flag-long-name now", {"title": "", "old": "run tool --flag-long", "new": "x"})
+assert not hit, "a patch must not match inside a longer flag"
+
+env_line = u.collect_env_facts("python 버전과 rm -rf 이야기")
+assert "OS: " in env_line and "python: 3." in env_line and "git:" not in env_line
+assert pathlib.Path.home().name.lower() not in env_line.lower()
 
 print("ALL UR SOLVER V7 TESTS PASSED!")

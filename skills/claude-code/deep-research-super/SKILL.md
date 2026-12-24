@@ -31,6 +31,7 @@ description: Delegate complex, ambiguous, or deadlocked engineering, architectur
      --problem "Goal: ... / Constraints: ... / Key comparisons: ..." \
      --mode ultra --async --approved
    ```
+   Put the installed versions of the software involved and every must-keep condition (for example, a logged-in browser) in `--problem`; without them the report may fix bugs you do not have. The OS edition and versions of common tools named in the request are attached automatically (`ENV_ATTACHED`); tell the user this when asking.
    An identical request within 24h returns the saved report instantly (`CACHE: HIT`, no quota used). Add `--fresh` when current facts matter.
 3. Retrieve compact summary + `GOOGLE_DOCS_URL` + full Markdown path (`~/.ur_solver/reports/`):
    ```bash

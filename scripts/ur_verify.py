@@ -13,6 +13,8 @@ Stdlib-only helpers:
 
 from __future__ import annotations
 
+import functools
+import html
 import ipaddress
 import re
 import socket
@@ -111,6 +113,11 @@ def sanitize_text(text: str) -> str:
         maxsplit=1,
     )[0]
 
+    # Gmail also links bare host:port. A scheme is never valid after `port:` (ssh -R/-L) or in a bind flag, so drop it there.
+    hostport = r"(?=(?:localhost|[\w-]+(?:\.[\w-]+)+)?:\d+)"
+    out = re.sub(r"([:\s]\d{2,5}:)http://" + hostport, r"\1", out, flags=re.I)
+    out = re.sub(r"(--(?:listen|bind|addr|address)(?:=|\s+)[\"']?)http://" + hostport, r"\1", out, flags=re.I)
+
     out = re.sub(r"\*\.http://", "*.", out, flags=re.I)
     out = re.sub(r"\bhttp://(\*\.[^\s/)\]]+|\d{1,3}(?:\.\d{1,3}){3}/\d{1,2})", r"\1", out, flags=re.I)
     out = re.sub(r"\n{4,}", "\n\n\n", out)
@@ -142,6 +149,8 @@ def is_placeholder_url(url: str) -> bool:
     } or re.match(r"^(?:127\.|10\.|192\.168\.|0\.)", host):
         return True
     if host.endswith((".local", ".internal", ".localhost", ".example")):
+        return True
+    if re.search(r"(?:^|[.-])(?:my|your)-(?:[a-z]+-)?domain\.", host):
         return True
     return False
 
@@ -275,6 +284,61 @@ def verify_urls_http(markdown_text: str, max_urls: int = 48, timeout_sec: float 
         "ok_urls": ok_urls,
         "restricted_urls": restricted_urls,
         "dead": dead,
+    }
+
+
+def _alnum(text: str) -> str:
+    return re.sub(r"[\W_]+", "", text.lower())
+
+
+@functools.lru_cache(maxsize=96)
+def _page_alnum(url: str, timeout_sec: float = 8.0) -> str:
+    """Letters and digits of a public page, tags removed; "" when it cannot be read."""
+    if is_placeholder_url(url) or not _is_public_http_host(url, resolve_dns=True)[0]:
+        return ""
+    req = urllib.request.Request(
+        urllib.parse.quote(url, safe=":/?#[]@!$&'()*+,;=%~"),
+        headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Accept-Language": "en",
+        },
+    )
+    try:
+        with urllib.request.build_opener(_SafeRedirectHandler()).open(req, timeout=timeout_sec) as resp:
+            raw = resp.read(3_000_000).decode(resp.headers.get_content_charset() or "utf-8", errors="replace")
+    except Exception:
+        return ""
+    # Pages such as GitHub keep the text in embedded JSON, so decode its escapes before dropping tags.
+    raw = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), raw)
+    raw = re.sub(r"\\[nrt]", " ", raw)
+    return _alnum(html.unescape(re.sub(r"</?[a-zA-Z][^>]*>", "", raw)))
+
+
+def verify_quotes(markdown_text: str, max_quotes: int = 48) -> Dict[str, Any]:
+    """Check that each QUOTE:"..." really occurs on the URL written just before it."""
+    pairs: Dict[Tuple[str, str], None] = {}
+    text = str(markdown_text or "")
+    for m in re.finditer(r'QUOTE\s*:\s*"((?:\\.|[^"\\])+)"', text, re.I):
+        urls = extract_urls(text[max(0, m.start() - 500):m.start()])
+        quote = m.group(1).replace('\\"', '"').strip()
+        if urls and len(_alnum(quote)) >= 15:
+            pairs[(urls[-1], quote)] = None
+    todo = list(pairs)[:max_quotes]
+
+    def _check(pair: Tuple[str, str]) -> str:
+        page = _page_alnum(pair[0])
+        if len(page) < 200:
+            return "unreadable"
+        parts = [_alnum(html.unescape(re.sub(r"</?[a-zA-Z][^>]*>", "", p))) for p in re.split(r"\.{3}|…", pair[1])]
+        return "confirmed" if all(p in page for p in parts) else "not_found"
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        states = list(pool.map(_check, todo))
+    return {
+        "checked": len(todo),
+        "confirmed": states.count("confirmed"),
+        "unreadable": states.count("unreadable"),
+        "not_found": [p for p, s in zip(todo, states) if s == "not_found"],
     }
 
 
@@ -579,6 +643,35 @@ def extract_key_findings_preserved(core_body: str, max_chars: int = 3800) -> str
     if len(out) < len(text):
         out += "\n...(구조화 압축 보존: 핵심 팩트·수치·경고 전량 유지)"
     return out
+
+
+STATUS_STRONG_RE = re.compile(
+    r"\b(?:fixed (?:in|by|on)|fix (?:deployed|released|merged)|patched|resolved|closed|deployed|no longer|deprecated|superseded|"
+    r"unpatched|unfixed|no fix|not fixed)\b|수정됨|수정 완료|해결됨|패치됨|미패치|종료됨",
+    re.I,
+)
+STATUS_ANCHOR_RE = re.compile(r"#\d+|CVE-\d+|\bv?\d+\.\d+|\b20\d\d\b", re.I)
+
+
+def extract_status_facts(artifacts: Dict[str, Dict[str, Any]], max_chars: int = 5000) -> List[str]:
+    """Fix status and affected versions, which summaries tend to drop and a verdict must not miss."""
+    facts: List[str] = []
+    seen: Set[str] = set()
+    used = 0
+    for stage, art in artifacts.items():
+        for line in (art.get("core_body") or "").splitlines():
+            pos = 0
+            while m := STATUS_STRONG_RE.search(line, pos):
+                start, end = max(pos, m.start() - 170), min(len(line), m.end() + 130)
+                pos = end
+                snippet = re.sub(r"\s+", " ", line[start:end]).strip()
+                key = _alnum(snippet)[:80]
+                if not STATUS_ANCHOR_RE.search(snippet) or key in seen or used + len(snippet) > max_chars:
+                    continue
+                seen.add(key)
+                used += len(snippet)
+                facts.append(f"[{stage}] {snippet}")
+    return facts
 
 
 def parse_structured_artifact(stage: str, text: str) -> Dict[str, Any]:
@@ -988,9 +1081,12 @@ def audit_final_playbook(
     checks.append(("live_urls", ok_urls))
 
     quotes = extract_verbatim_quotes(clean, min_words=5)
-    ok_quotes = len(quotes) >= 5
+    quote_audit = verify_quotes(clean)
+    ok_quotes = len(quotes) >= 5 and quote_audit["confirmed"] >= 5
     if not ok_quotes:
-        failed_reasons.append(f"원문 5단어+ 인용 부족({len(quotes)} < 5)")
+        failed_reasons.append(
+            f"원문 대조된 인용 부족(확인 {quote_audit['confirmed']} < 5, 불일치 {len(quote_audit['not_found'])}, 열람 불가 {quote_audit['unreadable']})"
+        )
     checks.append(("verbatim_quotes", ok_quotes))
 
     ok_audit = bool(re.search(r"AUDIT_COUNTS[`*]*\s*:", clean, re.I) and re.search(r"AUDIT_SUMMARY[`*]*\s*:", clean, re.I))
@@ -1041,13 +1137,15 @@ def audit_final_playbook(
 
     score = sum(1 for _, ok in checks if ok)
     max_score = len(checks)
-    passed = ok_len and ok_sec and ok_steps and ok_urls and ok_grounding
+    passed = ok_len and ok_sec and ok_steps and ok_urls and ok_quotes and ok_grounding
 
     anomalies: List[str] = []
     for ma in missing_aspects:
         anomalies.append(f"MISSING_ASPECT: {ma}")
     for u, code in url_audit["dead"]:
         anomalies.append(f"DEAD_URL [{code}] {u}")
+    for u, q in quote_audit["not_found"]:
+        anomalies.append(f"QUOTE_NOT_FOUND_ON_PAGE {u} :: {q[:120]}")
     anomalies.extend(pkg_audit.get("anomalies", []))
     anomalies.extend(killed_leaks)
     if gmail_leaks:
@@ -1063,6 +1161,7 @@ def audit_final_playbook(
         "failed_reasons": failed_reasons,
         "anomalies": anomalies,
         "url_audit": url_audit,
+        "quote_audit": quote_audit,
         "pkg_audit": pkg_audit,
         "killed_leaks": killed_leaks,
         "need_auto_patch": need_auto_patch,
@@ -1097,6 +1196,62 @@ def append_cited_sources(markdown: str, ledger: List[str]) -> str:
     return markdown.rstrip() + "\n\n## 5. 본문 인용 근거 추가 목록\n\n" + "\n".join(f"- {r.strip()}" for r in rows) + "\n"
 
 
+def qa_verdict_of(qa_md: str) -> str:
+    """QA's verdict; CLEAN_PASS only counts when QA states it saw the whole report."""
+    m = re.search(r"QA_VERDICT\s*:\s*(CLEAN_PASS|PASS_WITH_PATCHES|NEEDS_ATTENTION)", qa_md or "", re.I)
+    if not m:
+        return ""
+    verdict = m.group(1).upper()
+    if verdict == "CLEAN_PASS" and not re.search(r"AUDIT_SCOPE[`*]*\s*:\s*[`*]*FULL\b", qa_md, re.I):
+        return "NEEDS_ATTENTION"
+    return verdict
+
+
+def _patch_text(raw: str) -> str:
+    fence = re.search(r"```[^\n]*\n(.*?)\n?[ \t]*```", raw, re.S)
+    if fence:
+        return fence.group(1).strip("\n")
+    return re.sub(r"\s+", " ", raw).strip().strip("`").strip()
+
+
+def parse_qa_patches(section: str) -> List[Dict[str, str]]:
+    """`기존:` / `수정:` pairs, fenced or wrapped over several lines, with the item title that locates them."""
+    patches: List[Dict[str, str]] = []
+    for item in re.split(r"(?m)^(?=[ \t]*(?:#+[ \t]*)?\d+[.)][ \t]+\S)", section):
+        title = re.sub(r"\s+", " ", re.split(r"\n\s*[-*]\s", item, maxsplit=1)[0]).strip()[:220]
+        for m in re.finditer(
+            r"(?ms)^[ \t]*[-*]?[ \t]*기존[ \t]*:(?P<old>.*?)^[ \t]*[-*]?[ \t]*수정[ \t]*:(?P<new>.*?)(?=^[ \t]*[-*]?[ \t]*기존[ \t]*:|^[ \t]*[-*][ \t]|\Z)",
+            item,
+        ):
+            patches.append({"title": title, "old": _patch_text(m.group("old")), "new": _patch_text(m.group("new"))})
+    return patches
+
+
+def _apply_patch(body: str, patch: Dict[str, str]) -> Tuple[str, bool]:
+    # Mail wraps lines and shells continue them with ` or \\, so only the tokens have to match.
+    tokens = [t for t in patch["old"].split() if t not in ("`", "\\")]
+    if len("".join(tokens)) < 12 or not patch["new"] or tokens == patch["new"].split():
+        return body, False
+    gap = r"(?:[ \t]*[`\\]?[ \t]*\n[ \t]*|[ \t]+)"
+    # Token edges keep `--foo` from matching inside `--foo-bar`.
+    out, n = re.subn(r"(?<![\w-])" + gap.join(map(re.escape, tokens)) + r"(?![\w-])", lambda _m: patch["new"], body)
+    return out, n > 0
+
+
+def _warn_at_step(body: str, patch: Dict[str, str]) -> str:
+    """Put an unapplied correction under the heading its title names, so the wrong command is not copied unseen."""
+    sec = re.search(r"(?:Section|섹션)\s*(\d)", patch["title"], re.I)
+    step = re.search(r"Step\s*(\d+)", patch["title"], re.I)
+    base = re.search(rf"(?m)^##\s+{sec.group(1)}\..*$", body) if sec else None
+    if not base:
+        return body
+    nxt = re.search(r"(?m)^##\s", body[base.end():])
+    limit = base.end() + nxt.start() if nxt else len(body)
+    hit = re.compile(rf"(?m)^#{{3,6}}\s.*Step\s*{step.group(1)}\b(?!\s*~).*$", re.I).search(body, base.end(), limit) if step else None
+    at = (hit or base).end()
+    return body[:at] + f"\n\n> ⚠️ **검수에서 오류가 지적됐지만 본문에 반영하지 못함**: {patch['title']} — 0장을 확인하기 전에는 실행하지 마십시오.\n" + body[at:]
+
+
 def apply_closed_loop_patches(
     judge_md: str,
     qa_md: str,
@@ -1106,12 +1261,6 @@ def apply_closed_loop_patches(
     cleaned = sanitize_text(judge_md)
     url_audit = mech_audit.get("url_audit") or {}
     dead_list = url_audit.get("dead") or []
-
-    # Mark dead URLs inline if not already annotated
-    for bad_url, code in dead_list:
-        tag = f"[404/DEAD:{code}]"
-        if bad_url in cleaned and f"{bad_url} {tag}" not in cleaned:
-            cleaned = cleaned.replace(bad_url, f"{bad_url} {tag}")
 
     # Inspect QA contradicted items
     qa_clean = sanitize_text(qa_md)
@@ -1124,16 +1273,29 @@ def apply_closed_loop_patches(
 
     errata_bullets: List[str] = []
     if has_qa_contradictions:
-        # Extract concise patch bullets ("기존 → 수정" or top bullets)
-        patches = [
-            ln.strip() for ln in contradicted_lines
-            if re.search(r"기존\s*[→:]|수정\s*:|문제\s*:|충돌\s*(?:요약|내용)|^\s*###\s+|^\s*\d+[.)]", ln)
-        ][:24]
         errata_bullets.append("### [Wave 3.5 적대적 팩트체크 수정 지시 (`CONTRADICTED_WITH_QUOTE`)]")
-        if patches:
-            errata_bullets.extend(patches)
-        else:
+        patches = parse_qa_patches(contradicted_body)
+        unapplied: List[Dict[str, str]] = []
+        for patch in patches:
+            cleaned, applied = _apply_patch(cleaned, patch)
+            if not applied:
+                unapplied.append(patch)
+            errata_bullets.append(
+                f"- **[{'본문 반영됨' if applied else '본문 미반영 — 직접 확인 필요'}]** {patch['title']}\n\n"
+                f"````text\n기존: {patch['old']}\n수정: {patch['new']}\n````"
+            )
+        for patch in reversed(unapplied):
+            cleaned = _warn_at_step(cleaned, patch)
+        if not patches:
             errata_bullets.append(contradicted_body[:1500])
+
+    # Mark dead URLs in prose only: a tag inside a code block would break the command.
+    blocks = re.split(r"(?ms)(^[ \t]*```.*?^[ \t]*```[ \t]*$)", cleaned)
+    for bad_url, code in dead_list:
+        tag = f"[404/DEAD:{code}]"
+        url_re = re.compile(re.escape(bad_url) + r"(?![\w/.?#%&=-])(?! \[404/DEAD)")
+        blocks[::2] = [url_re.sub(lambda _m: f"{bad_url} {tag}", b) for b in blocks[::2]]
+    cleaned = "".join(blocks)
 
     anomalies = mech_audit.get("anomalies") or []
     if anomalies:
@@ -1157,8 +1319,7 @@ def apply_closed_loop_patches(
             cleaned = sec0 + cleaned
 
     if qa_clean:
-        qv_m = re.search(r"QA_VERDICT\s*:\s*(CLEAN_PASS|PASS_WITH_PATCHES|NEEDS_ATTENTION)", qa_clean, re.I)
-        qv = qv_m.group(1).upper() if qv_m else "VERIFIED"
+        qv = qa_verdict_of(qa_clean) or "VERIFIED"
         cleaned = (
             cleaned.rstrip()
             + f"\n\n---\n\n## 6. 독립 3티어 팩트체크 검증 리포트 (Wave 3.5 Triage QA · {qv})\n\n"
@@ -1171,8 +1332,7 @@ def apply_closed_loop_patches(
     if base_clean_len > 0 and len(final_out) < int(base_clean_len * 0.95):
         fallback_base = sanitize_text(judge_md)
         if qa_clean:
-            qv_m = re.search(r"QA_VERDICT\s*:\s*(CLEAN_PASS|PASS_WITH_PATCHES|NEEDS_ATTENTION)", qa_clean, re.I)
-            qv = qv_m.group(1).upper() if qv_m else "VERIFIED"
+            qv = qa_verdict_of(qa_clean) or "VERIFIED"
             fallback_base += f"\n\n---\n\n## 6. 독립 3티어 팩트체크 검증 리포트 (Wave 3.5 Triage QA · {qv})\n\n{qa_clean}\n"
         return fallback_base.strip() + "\n"
     return final_out

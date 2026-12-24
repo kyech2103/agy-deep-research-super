@@ -274,6 +274,7 @@ def compile_barrier_context(
     artifacts: Dict[str, Dict[str, Any]],
     extra_sections: str = "",
     reflection: Optional[Dict[str, Any]] = None,
+    status_facts: Optional[List[str]] = None,
 ) -> str:
     """Build IterResearch Markov Barrier context (ZERO raw bloat + gap vector + visited-URL exclusions)."""
     import ur_verify
@@ -346,6 +347,12 @@ def compile_barrier_context(
         if body:
             compressed = ur_verify.extract_key_findings_preserved(body, max_chars=3800)
             chunks.append(f"## DISTILLED_{stage}\n{compressed}")
+
+    if status_facts:
+        chunks.append(
+            "## STATUS_AND_VERSION_FACTS (scouts' own words — say whether each bug is still open before using it)\n- "
+            + "\n- ".join(status_facts)
+        )
 
     if extra_sections:
         chunks.append(extra_sections.strip())
@@ -446,6 +453,8 @@ def get_wave3_judge_contract(
         f"- **STORM Executive Lead + Zero-Redundancy Polish**: Start Section 1 with a crisp 3-sentence Executive Summary (`핵심 결론 요약`) + `REQUIRED_ASPECTS` 커버리지 매트릭스.{aspects_note} Eliminate cross-section repetition.\n"
         f"- **Jina Definitive + Freshness (2025-2026) + Dialectical Adjudication**: Take a firm, unambiguous stance (no hedging) and resolve ALL `ACTIVE_DISPUTES_TO_ADJUDICATE`, `TO_PASS_MUST:`, `FALSIFIED_CLAIMS`, and `MECHANICAL_PKG_ANOMALIES` BEFORE writing Step 1~N! NEVER place any package/tool from `KILLED_GRAVEYARD` inside install/code blocks.\n"
         f"- **Anthropic Citation Grounding + DeerFlow Confidence Tiers + Mermaid Architecture**: Every major recommendation in Section 1 MUST cite inline `[E##]` (or sequential `[1]`, `[2]`) and carry a confidence tier (`[HIGH 90%+ | 2+ 독립 출처]`, `[MEDIUM 70-89% | 단일 1차 출처]`, `[LOW | 추정/미확인]`). Include 1 clean `mermaid` (`flowchart TD` or `flowchart LR`) diagram illustrating the recommended execution/failover architecture.\n"
+        "- **BUG STATUS RULE**: For every bug, CVE or outage you cite, state whether it is still open, and the fixed version or date, from `STATUS_AND_VERSION_FACTS` or the ledger. A fixed bug is NOT a reason to reject an option. Compare with the versions in `LOCAL_GROUND_TRUTH_CONTEXT`; if the user's version is unknown, write `버전 확인 필요` instead of assuming it is vulnerable.\n"
+        "- **ENVIRONMENT & COMMAND RULE**: Recommend only what runs on the OS edition in `LOCAL_GROUND_TRUTH_CONTEXT`. Use only CLI flags you read in primary docs or source; tag any other flag `[미확인 옵션]`.\n"
         f"- **No Gmail URL Noise / No Placeholder URLs**: Never emit `google.com/url?q=`, `source=gmail&ust=`, `http://<PC_IP`, or `example.com`.\n"
         f"- **분량 10,000~18,000자 목표(최소 {min_chars}자 엄수)**, **한국어**(기술 용어·명령어 원문 병기), 아래 **정확한 5개 섹션** 필수:\n"
         f"  1. `## 1. 최종 권장 해법 및 실행 단계` (`핵심 결론 3줄 요약` + `요구사항 커버리지 표` + `SPEC_CONTRACT` + `CoT-List` + `Minimum-Baseline Delta` 표 + 1 `mermaid` 다이어그램 + 인라인 `[E##]`·신뢰도 배지 기반 실행 가능한 `Step 1`~`Step N` 절차·검증·롤백)\n"
@@ -467,7 +476,9 @@ def get_wave35_triage_contract(domain: str, mech_anomalies: List[str]) -> str:
         f"{anom_txt}\n\n"
         "- Mandatory exact format (Korean):\n"
         "  Line 1: `QA_VERDICT: CLEAN_PASS | PASS_WITH_PATCHES | NEEDS_ATTENTION`\n"
+        "  Line 2: `AUDIT_SCOPE: FULL` if you received the playbook through its last line `END_OF_PLAYBOOK`, otherwise `AUDIT_SCOPE: PARTIAL` (CLEAN_PASS is then not allowed)\n"
         "  `## 1. [CONTRADICTED_WITH_QUOTE] 명백한 충돌 및 필수 수정 패치` (충돌/404/버전오류마다 원문 5단어+ `QUOTE:\"...\"` + 살아있는 URL + `기존 -> 수정` 패치 명시; 0건이면 `없음`)\n"
+        "  패치는 로컬 프로그램이 본문에 자동 적용한다. 항목 제목에 `(Section N Step M)`을 쓰고, `기존:` 다음 줄에 본문에서 **그대로 복사한** 최소 범위를 ``` 코드 블록으로, `수정:` 다음 줄에 바꿀 전체 내용을 ``` 코드 블록으로 쓴다. 설명문은 코드 블록에 넣지 않는다.\n"
         "  `## 2. [FLAGGED_UNVERIFIED] 미확인 / 교차검증 필요 배지 목록`\n"
         "  `## 3. [SUPPORTED] 핵심 검증 통과 요약`\n"
         "  Footer: `AUDIT_COUNTS: R1_search=N, R1_read=N, R2_search=N, R2_read=N, blocked_replaced=N` + `QA_SUMMARY: supported=N, flagged=N, contradicted=N`"

@@ -23,8 +23,10 @@ import hashlib
 import imaplib
 import json
 import os
+import platform
 import re
 import secrets
+import shutil
 import smtplib
 import ssl
 import subprocess
@@ -593,6 +595,34 @@ def find_cached_job(base_dir: Path, key: str, ttl_hours: float) -> Optional[Dict
     return None
 
 
+# Fixed list: text from the request must never decide which program runs.
+ENV_TOOLS = ("python", "node", "npm", "uv", "git", "docker", "tailscale", "cloudflared", "ffmpeg", "java", "go", "rustc")
+
+
+def collect_env_facts(text: str) -> str:
+    """OS edition plus versions of the listed tools the request names. No user, host or path names."""
+    if os.name == "nt":
+        win = sys.getwindowsversion()
+        edition = {"Core": "Home", "CoreCountrySpecific": "Home", "CoreSingleLanguage": "Home", "Professional": "Pro"}
+        ed = platform.win32_edition() or "unknown"
+        facts = [f"OS: Windows {'11' if win.build >= 22000 else '10'} {edition.get(ed, ed)} (build {win.build})"]
+    else:
+        facts = [f"OS: {platform.system()} {platform.release()}"]
+    for tool in ENV_TOOLS:
+        exe = shutil.which(tool) if re.search(rf"(?<![\w-]){tool}(?![\w-])", text, re.I) else None
+        if not exe:
+            continue
+        arg = "version" if tool in ("tailscale", "go") else "-version" if tool in ("java", "ffmpeg") else "--version"
+        try:
+            res = subprocess.run([exe, arg], capture_output=True, text=True, errors="replace", timeout=8, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        ver = re.search(r"\d+(?:\.\d+)+", res.stdout or res.stderr or "")
+        if ver:
+            facts.append(f"{tool}: {ver.group(0)}")
+    return "INSTALLED_ENVIRONMENT (measured on the user's PC): " + "; ".join(facts)
+
+
 def _write_state(run_dir: Path, state: Dict[str, Any]) -> None:
     tmp = (run_dir / "state.json").with_suffix(".json.tmp")
     tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -996,7 +1026,14 @@ def run_local_v6_pipeline(
         _log_ev("Wave 2 skipped (--mode quick): advancing directly to Wave 3 Judge")
 
     # === WAVE 3: Clean Anonymized Judge Synthesis ===
-    w2_context = ur_prompts.compile_barrier_context(spec_seed, barrier2, w2_arts or w1_arts, reflection=reflection2)
+    # The judge reads Wave 2 bodies only, so hand over what Wave 1 found about fixes and affected versions.
+    w2_context = ur_prompts.compile_barrier_context(
+        spec_seed,
+        barrier2,
+        w2_arts or w1_arts,
+        reflection=reflection2,
+        status_facts=ur_verify.extract_status_facts({**w1_arts, **w2_arts}),
+    )
     judge_role = "W3_RAW_A2A_FINAL" if raw_a2a else "W3_CLEAN_JUDGE"
     judge_specs = [
         {
@@ -1058,7 +1095,7 @@ def run_local_v6_pipeline(
         _write_state(run_dir, state)
     if run_qa and not raw_a2a:
         qa_ctx = (
-            f"## JUDGE_PLAYBOOK_TO_AUDIT\n{judge_md[:60000]}\n\n"
+            f"## JUDGE_PLAYBOOK_TO_AUDIT\n{judge_md[:60000]}\n{'END_OF_PLAYBOOK' if len(judge_md) <= 60000 else ''}\n\n"
             f"## IMMUTABLE_LEDGER_SUBSET\n- " + "\n- ".join(barrier2.get("evidence_ledger", [])[:50])
         )
         qa_specs = [{"role": "W35_TRIAGE_QA", "acct": "B", "contract": ur_prompts.get_wave35_triage_contract(eff_domain, mech_audit["anomalies"])}]
@@ -1077,8 +1114,7 @@ def run_local_v6_pipeline(
             (run_dir / "wave35_qa.md").write_text(qa_md, encoding="utf-8")
 
     # === FINAL CLOSED-LOOP ERRATA & QUALITY RE-AUDIT ===
-    qv_m = re.search(r"QA_VERDICT\s*:\s*(CLEAN_PASS|PASS_WITH_PATCHES|NEEDS_ATTENTION)", qa_md, re.I)
-    qa_verdict = qv_m.group(1).upper() if qv_m else ("LOCAL_GATE_CLEAN" if not run_qa else "COMPLETED")
+    qa_verdict = ur_verify.qa_verdict_of(qa_md) or ("LOCAL_GATE_CLEAN" if not run_qa else "COMPLETED")
     killed_items = barrier2.get("killed_graveyard", [])
     if qa_verdict == "CLEAN_PASS" and mech_audit["killed_leaks"]:
         # The killed-token match is a text heuristic; QA was handed each hit and cleared it. 404 and package failures stay.
@@ -1407,15 +1443,16 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
     if not problem.strip():
         raise RuntimeError("--problem 또는 --problem-file 중 하나는 필수입니다.")
     ctx_txt = Path(args.context_file).read_text(encoding="utf-8-sig") if getattr(args, "context_file", "") else ""
-
     mode = args.mode
 
     # Cloud Fallback Mode (Apps Script serverless orchestrator)
     if getattr(args, "cloud", False):
+        env_facts = collect_env_facts(f"{args.title}\n{problem}")
+        print(f"ENV_ATTACHED: {env_facts}")
         with acquire_send_lock(base_dir):
             check_and_record_rate_limit(base_dir, env, dry_run=True)
             client_req_id = generate_client_req_id()
-            body = build_request_body(client_req_id, problem, args.scout_a or "", args.scout_b or "")
+            body = build_request_body(client_req_id, f"{problem}\n\n{env_facts}", args.scout_a or "", args.scout_b or "")
             subject = send_start_email(user, pw, args.title, body, mode=mode, raw_a2a=args.raw_a2a)
             check_and_record_rate_limit(base_dir, env, dry_run=False, client_req_id=client_req_id, title=args.title)
             record_job(
@@ -1471,6 +1508,10 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
     if hit:
         print(f"CACHE: HIT (sent_at={hit['sent_at']}; 새로 조사하려면 --fresh)")
         return cmd_fetch(argparse.Namespace(client_req_id=hit["client_req_id"], wait=0, full=args.full, final=True), base_dir, env)
+
+    env_facts = collect_env_facts(f"{args.title}\n{problem}")
+    print(f"ENV_ATTACHED: {env_facts}")
+    ctx_txt = f"{env_facts}\n{ctx_txt}".strip()
 
     # Default v6 Local Hyper-Parallel Zero-Wait Mode
     with acquire_send_lock(base_dir):
