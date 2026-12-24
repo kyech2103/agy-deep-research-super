@@ -198,6 +198,7 @@ import io  # noqa: E402
 import json  # noqa: E402
 
 real_verify_quotes = v.verify_quotes
+v._page_raw = lambda _u, *_a: ""
 v.verify_quotes = lambda _t, **_kw: {"checked": 5, "confirmed": 5, "unreadable": 0, "not_found": []}
 v.verify_urls_http = lambda _t, **_kw: {"total_unique": 0, "checked": 0, "ok": 0, "restricted": 0, "dead": []}
 v.verify_packages_live = lambda _t, **_kw: {"checked_count": 0, "verified": [], "anomalies": []}
@@ -352,6 +353,9 @@ qa_res = real_verify_quotes(
 )
 assert (qa_res["checked"], qa_res["confirmed"], qa_res["unreadable"]) == (3, 1, 1)
 assert qa_res["not_found"] == [("https://a.dev/x", "this was never written on the page")]
+pages["https://b.dev/y"] = "one two three four five six " * 20
+assert real_verify_quotes('https://a.dev/x. QUOTE:"one two three four five" (https://b.dev/y)')["confirmed"] == 1
+assert len(real_verify_quotes('https://a.dev/x QUOTE:"one two three four five"\nhttps://b.dev/y')["not_found"]) == 1
 stub, v.verify_quotes = v.verify_quotes, real_verify_quotes
 fake = "# T\n## 1. 최종 권장 해법\nStep 1 [E01] [E02]\n" + "가" * 6000 + "\n## 2. 돌파\n## 3. 플랜 B\n## 4. 출처\n"
 fake += "\n".join(f'https://a.dev/x QUOTE:"invented sentence number {w} for the gate"' for w in "abcdefgh")
@@ -386,9 +390,74 @@ assert "Step 2. 확인\n\n> ⚠️" in main_part and main_part.count("⚠️") =
 assert "curl https://dead.dev/a\n" in main_part and "본문 https://dead.dev/a [404/DEAD:404]" in main_part
 _, hit = v._apply_patch("run tool --flag-long-name now", {"title": "", "old": "run tool --flag-long", "new": "x"})
 assert not hit, "a patch must not match inside a longer flag"
+slow_body = "a \n" * 20000
+assert v._apply_patch(slow_body, {"old": "a " * 60 + "b", "new": "c"}) == (slow_body, False), "trailing spaces must not hang"
+assert v._apply_patch("x `run --aa \n  --bb c`, y", {"old": "run --aa --bb c", "new": "Z"}) == ("x `Z`, y", True)
+qa_items = v.parse_qa_patches(
+    "1. [C1] a\n기존: `--old-option-name`\n수정: 이 옵션은 없으므로 지우십시오\n"
+    "2. [C2] b\n기존:\n```\n1. first line\n2. second line\n```\n수정:\n```\n1. new line\n- keep\n```\n"
+    "3. [C3] 쌍이 없는 지적\n- 사유: 틀림\n"
+)
+assert [bool(p["manual"]) for p in qa_items] == [True, False, True]
+assert qa_items[1]["old"] == "1. first line\n2. second line" and qa_items[1]["new"] == "1. new line\n- keep"
+port_patch = {"old": "docker run -p 127.0.0.1:8787:8787 img", "new": "docker run -p 127.0.0.1:8788:8788 img"}
+port_text = "값은 `-p 127.0.0.1:8787:8787`이며 프록시는 127.0.0.1:8787, 나쁜 예는 `-p 8787:8787`.\n"
+assert v._carry_patch_through(port_text, port_patch) == (port_text.replace("127.0.0.1:8787:8787", "127.0.0.1:8788:8788"), [])
+other_cmd = port_text + "```\nother -p 127.0.0.1:8787:8787\n```\n"
+assert v._carry_patch_through(other_cmd, port_patch) == (other_cmd, [("127.0.0.1:8787:8787", "127.0.0.1:8788:8788", 2)]), "a value another command still uses must stay"
+assert v._carry_patch_through("run fast now", {"old": "tool fast", "new": "tool slow"}) == ("run fast now", []), "plain words are not values"
+wrapped = v.parse_qa_patches("1. a\n기존:\n```\ntool --a \n1:2\n```\n수정:\n```powershell\ntool --listen \n1:2 `\n  --b\nnext\n```\n")[0]
+assert wrapped["old"] == "tool --a 1:2" and wrapped["new"] == "tool --listen 1:2 `\n  --b\nnext", "mail wraps joined, real lines kept"
+assert v.extract_urls("[a](https://a.dev/x) https://a.dev/y(v=ws.11) (https://a.dev/z)") == [
+    "https://a.dev/x", "https://a.dev/y(v=ws.11)", "https://a.dev/z"
+]
+assert "C3" in v.apply_closed_loop_patches(judged, "## 1. [CONTRADICTED_WITH_QUOTE]\n3. [C3] 쌍이 없는 지적\n- 사유: 틀림\n", {}).split("## 1. 최종")[0]
 
 env_line = u.collect_env_facts("python 버전과 rm -rf 이야기")
 assert "OS: " in env_line and "python: 3." in env_line and "git:" not in env_line
 assert pathlib.Path.home().name.lower() not in env_line.lower()
+
+# 10. Topics other than software
+assert pr.detect_domain("청년 월세 지원 신청 조건", "지자체별 지원금과 마감일") == "general"
+assert pr.detect_domain("MCP 서버", "powershell 연결") == "tech"
+for topic in ("BMW iX3와 Tesla Model Y 유지비 비교", "TOEFL IELTS 유학 점수", "제주 로컬 맛집과 캐시백 카드", "Best time to visit Kyoto"):
+    assert pr.detect_domain(topic, "") == "general", topic
+for topic in ("Docker를 쓸 때 메모리 누수", "엑셀 매크로 오류 해결", "python으로 메일 자동화"):
+    assert pr.detect_domain(topic, "") == "tech", topic
+assert "CLI flags" not in pr.get_wave3_judge_contract(False, "general") and "CLI flags" in pr.get_wave3_judge_contract(False, "tech")
+for line in ("해당 고시는 2025-12-31 폐지되고 개정안이 시행됨", "모집은 2026년 3월 31일 마감", "The subsidy program ended on 2025-12-31"):
+    assert v.extract_status_facts({"W1": {"core_body": line}}), line
+fee = "접수는 2026-03-31까지, 요금은 월 9,900원입니다. 위약금은 없습니다.\n| B 요금제 | 월 9,900원 |\n"
+fixed, ok = v._apply_patch(fee, {"old": "요금은 월 9,900원입니다.", "new": "요금은 월 12,900원입니다."})
+assert ok and "요금은 월 12,900원입니다." in fixed
+assert v._carry_patch_through(fixed, {"old": "월 9,900원입니다.", "new": "월 12,900원입니다."}) == (fixed, [("9,900", "12,900", 1)]), "another plan may cost the same"
+assert v._apply_patch(fee, {"old": "위약금은 없습니다.", "new": "위약금은 10%입니다."})[1]
+assert not v._apply_patch("신청 가능, 신청 가능", {"old": "신청 가능", "new": "신청 불가"})[1], "short and repeated text is ambiguous"
+page = "<p>접수 기간: 2026. 3. 31.까지, 지원금 월 200,000원, 자부담 10%</p>" + "<p>안내문입니다</p>" * 300
+assert v.facts_missing_on_page("2026년 3월 31일 마감, 월 20만원(200,000원), 10%", page) == []
+assert v.facts_missing_on_page("Mar 30, 2026 마감, 250,000원", page) == ["2026-03-30", "250,000"]
+v._page_raw = lambda url, *_a: page if "a.go.kr" in url else "<script>x</script>"
+marked = v.mark_unsupported_notes(['[E01] | https://a.go.kr/x | QUOTE:"접수 기간" | 250,000원', '[E02] | https://b.go.kr/x | QUOTE:"접수 기간" | 250,000원'])
+assert marked[0].endswith("NOT_ON_CITED_PAGE: 250,000") and "NOT_ON" not in marked[1]
+claims = v.state_claims("본문 폐지 [E02]\n| 제도 | **시행** 중 | [E01] |\n관련 없음 [E01]\n", marked)
+assert len(claims) == 2 and claims[0].startswith("STATE_CLAIM [E01] https://a.go.kr/x")
+assert "STATE_CLAIM [E01]" in pr.get_wave35_triage_contract("general", [], claims)
+
+# 11. What the cited page declares about itself outranks the note and the report
+assert v.page_states('"state":"OPEN","state":"UNAVAILABLE"') == ["OPEN"]
+assert v.page_states('"state":"OPEN" "state":"CLOSED"') == [], "a list or a linked item is speaking"
+assert v.page_states('"availability":"https:\\/\\/schema.org\\/Discontinued"') == ["Discontinued"]
+state_ledger = ['[E01] | [W1] | DOC | https://a.dev/1 | QUOTE:"x" | n | PAGE_STATE: OPEN', '[E02] | [W1] | DOC | https://shop.kr/2 | QUOTE:"x" | n | PAGE_STATE: Discontinued', "[E03] | [W1] | DOC | https://a.dev/3 | n"]
+state_md = "# T\n\n## 1. 최종 권장 해법\n| 버그 `[E01]` | **FIXED** | 비고 `[E03]` |\n이 제품은 현재 판매 중 `[E02]`.\n아직 수정됨이 아님 `[E01]`. 다른 건은 수정 완료 `[E03]`.\n```\necho FIXED [E01]\n```\n"
+assert [(c["ref"], c["claim"]) for c in v.state_conflicts(state_md, state_ledger)] == [("E01", "FIXED"), ("E02", "판매 중")]
+state_out = v.apply_closed_loop_patches(state_md, "", {}, state_ledger)
+assert "**FIXED(⚠ 출처 페이지 표시는 OPEN)**" in state_out and "판매 중(⚠ 출처 페이지 표시는 Discontinued)" in state_out
+assert "echo FIXED [E01]" in state_out and "출처 페이지의 현재 상태와 다른 서술" in state_out.split("## 1. 최종")[0]
+
+# A date or price that a fix changed in one place is pointed out where it remains, but not inside code.
+left_md = "# T\n\n## 1. 최종 권장 해법\n#### Step 1. 신청\n접수는 2026-03-31까지 받습니다.\n마감 2026-03-31부터는 불가.\n```\n--until 2026-03-31\n```\n"
+left_qa = "## 1. [CONTRADICTED_WITH_QUOTE] 충돌\n1. [C1] 마감 (Section 1 Step 1)\n기존:\n```\n접수는 2026-03-31까지 받습니다.\n```\n수정:\n```\n접수는 2026-04-30까지 받습니다.\n```\n"
+left_out = v.apply_closed_loop_patches(left_md, left_qa, {}).split("## 1. 최종")[1].split("## 6.")[0]
+assert "마감 2026-03-31(⚠ 다른 곳은 2026-04-30로 수정됨, 확인 필요)부터는" in left_out and "--until 2026-03-31\n" in left_out
 
 print("ALL UR SOLVER V7 TESTS PASSED!")

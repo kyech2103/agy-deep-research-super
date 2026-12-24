@@ -610,7 +610,8 @@ def collect_env_facts(text: str) -> str:
         facts = [f"OS: {platform.system()} {platform.release()}"]
     for tool in ENV_TOOLS:
         exe = shutil.which(tool) if re.search(rf"(?<![\w-]){tool}(?![\w-])", text, re.I) else None
-        if not exe:
+        # Windows also looks in the current folder, which may hold files somebody else wrote.
+        if not exe or Path(exe).resolve().parent == Path.cwd():
             continue
         arg = "version" if tool in ("tailscale", "go") else "-version" if tool in ("java", "ffmpeg") else "--version"
         try:
@@ -983,6 +984,7 @@ def run_local_v6_pipeline(
     b1_http = ur_verify.verify_urls_http(w1_all_text, max_urls=48)
     b1_pkg = ur_verify.verify_packages_live(w1_all_text) if eff_domain == "tech" else {"checked_count": 0, "verified": [], "anomalies": []}
     barrier1 = ur_verify.merge_barrier_state(w1_arts, b1_http, b1_pkg)
+    barrier1["evidence_ledger"] = ur_verify.mark_unsupported_notes(barrier1["evidence_ledger"])
     reflection1 = ur_verify.compute_barrier_reflection(w1_arts, barrier1, required_aspects)
     barrier1["reflection"] = reflection1
     (run_dir / "barrier1.json").write_text(json.dumps(barrier1, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -1014,6 +1016,7 @@ def run_local_v6_pipeline(
         b2_pkg = ur_verify.verify_packages_live(w2_all_text) if eff_domain == "tech" else {"checked_count": 0, "verified": [], "anomalies": []}
         all_arts = {**w1_arts, **w2_arts}
         barrier2 = ur_verify.merge_barrier_state(all_arts, b2_http, b2_pkg)
+        barrier2["evidence_ledger"] = ur_verify.mark_unsupported_notes(barrier2["evidence_ledger"])
         reflection2 = ur_verify.compute_barrier_reflection(all_arts, barrier2, required_aspects)
         barrier2["reflection"] = reflection2
         (run_dir / "barrier2.json").write_text(json.dumps(barrier2, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -1086,7 +1089,7 @@ def run_local_v6_pipeline(
     report_path.parent.mkdir(parents=True, exist_ok=True)
     if run_qa and not raw_a2a and judge_ok:
         # QA can wait minutes for a cold slot, so expose the judged report now; the final write replaces it.
-        report_path.write_text(ur_verify.apply_closed_loop_patches(judge_md, "", mech_audit), encoding="utf-8")
+        report_path.write_text(ur_verify.apply_closed_loop_patches(judge_md, "", mech_audit, barrier2.get("evidence_ledger", [])), encoding="utf-8")
         state["preview_ready"] = True
         state["preview_sec"] = round(time.time() - started_ts, 2)
         state["report_path"] = str(report_path)
@@ -1098,7 +1101,12 @@ def run_local_v6_pipeline(
             f"## JUDGE_PLAYBOOK_TO_AUDIT\n{judge_md[:60000]}\n{'END_OF_PLAYBOOK' if len(judge_md) <= 60000 else ''}\n\n"
             f"## IMMUTABLE_LEDGER_SUBSET\n- " + "\n- ".join(barrier2.get("evidence_ledger", [])[:50])
         )
-        qa_specs = [{"role": "W35_TRIAGE_QA", "acct": "B", "contract": ur_prompts.get_wave35_triage_contract(eff_domain, mech_audit["anomalies"])}]
+        claims = ur_verify.state_claims(judge_md, barrier2.get("evidence_ledger", []))
+        conflicts = [
+            f"[STATE_CONFLICT] {c['ref']}: 본문 \"{c['claim']}\" / 출처 페이지 표시 {c['state']}"
+            for c in ur_verify.state_conflicts(judge_md, barrier2.get("evidence_ledger", []))
+        ]
+        qa_specs = [{"role": "W35_TRIAGE_QA", "acct": "B", "contract": ur_prompts.get_wave35_triage_contract(eff_domain, conflicts + mech_audit["anomalies"], claims)}]
         w35_raw = _run_wave(
             "WAVE35_CLOSED_LOOP_QA",
             qa_specs,
@@ -1122,7 +1130,7 @@ def run_local_v6_pipeline(
         mech_audit["anomalies"] = [a for a in mech_audit["anomalies"] if a not in mech_audit["killed_leaks"]]
         killed_items = []
     qa_md = ur_verify.strip_machine_sections(qa_md)
-    final_md = ur_verify.apply_closed_loop_patches(judge_md, qa_md, mech_audit)
+    final_md = ur_verify.apply_closed_loop_patches(judge_md, qa_md, mech_audit, barrier2.get("evidence_ledger", []))
     final_audit = ur_verify.audit_final_playbook(
         final_md,
         killed_items=killed_items,
@@ -1445,14 +1453,17 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
     ctx_txt = Path(args.context_file).read_text(encoding="utf-8-sig") if getattr(args, "context_file", "") else ""
     mode = args.mode
 
+    is_tech = (ur_prompts.detect_domain(args.title, problem) if args.domain == "auto" else args.domain) == "tech"
+
     # Cloud Fallback Mode (Apps Script serverless orchestrator)
     if getattr(args, "cloud", False):
-        env_facts = collect_env_facts(f"{args.title}\n{problem}")
-        print(f"ENV_ATTACHED: {env_facts}")
+        env_facts = collect_env_facts(f"{args.title}\n{problem}") if is_tech else ""
+        if env_facts:
+            print(f"ENV_ATTACHED: {env_facts}")
         with acquire_send_lock(base_dir):
             check_and_record_rate_limit(base_dir, env, dry_run=True)
             client_req_id = generate_client_req_id()
-            body = build_request_body(client_req_id, f"{problem}\n\n{env_facts}", args.scout_a or "", args.scout_b or "")
+            body = build_request_body(client_req_id, f"{problem}\n\n{env_facts}".strip(), args.scout_a or "", args.scout_b or "")
             subject = send_start_email(user, pw, args.title, body, mode=mode, raw_a2a=args.raw_a2a)
             check_and_record_rate_limit(base_dir, env, dry_run=False, client_req_id=client_req_id, title=args.title)
             record_job(
@@ -1509,9 +1520,10 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
         print(f"CACHE: HIT (sent_at={hit['sent_at']}; 새로 조사하려면 --fresh)")
         return cmd_fetch(argparse.Namespace(client_req_id=hit["client_req_id"], wait=0, full=args.full, final=True), base_dir, env)
 
-    env_facts = collect_env_facts(f"{args.title}\n{problem}")
-    print(f"ENV_ATTACHED: {env_facts}")
-    ctx_txt = f"{env_facts}\n{ctx_txt}".strip()
+    if is_tech:
+        env_facts = collect_env_facts(f"{args.title}\n{problem}")
+        print(f"ENV_ATTACHED: {env_facts}")
+        ctx_txt = f"{env_facts}\n{ctx_txt}".strip()
 
     # Default v6 Local Hyper-Parallel Zero-Wait Mode
     with acquire_send_lock(base_dir):

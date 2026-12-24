@@ -345,6 +345,14 @@ function extractAspectKeywords_(aspectText) {
 
 function pickStormPersonas_(problemText, title) {
   const txt = (String(title || '') + ' ' + String(problemText || '')).toLowerCase();
+  if (detectDomain_(problemText, title) === 'general') {
+    return [
+      { id: 'PRIMARY_RULES', name: 'Official Policy, Terms & Primary Registry Auditor', lens: 'Authoritative rules, eligibility, prices, dates and limits from the body that sets them.' },
+      { id: 'FIELD_CASES', name: 'Field User & Real-Case Investigator', lens: 'Refusals, hidden friction, complaints and outcomes that official pages leave out.' },
+      { id: 'ALT_STRATEGIST', name: 'Independent Alternative Strategist', lens: 'A different route to the same goal that shares no failure point with the first.' },
+      { id: 'RISK_COST', name: 'Cost, Deadline & Second-Order Risk Analyst', lens: 'Total cost, deadlines, cancellation, penalties and what changes after the decision.' },
+    ];
+  }
   const personas = [
     {
       id: 'SYSTEMS_ARCH',
@@ -536,6 +544,7 @@ function createAndLaunchJobV7_(
     jobId: jobId,
     clientReqId: clientReqId || '',
     title: title,
+    domain: detectDomain_(problemBrief, title),
     source: source,
     mode: prof.mode,
     rawA2A: Boolean(prof.rawA2A),
@@ -953,6 +962,7 @@ function advanceSingleJobV7_(job, now) {
 }
 
 function reflectWave1AndRoute_(job, now) {
+  annotateLedger_(job);
   const combinedTexts = [];
   for (let i = 0; i < job.w1Roles.length; i++) {
     const r = job.w1Roles[i];
@@ -1010,6 +1020,7 @@ function reflectWave1AndRoute_(job, now) {
 }
 
 function transitionToWave3_(job, now) {
+  annotateLedger_(job);
   job.state = 'WAVE3_JUDGE';
   job.stageStartedAt = now;
   job.nudgeSentStage = '';
@@ -1028,7 +1039,20 @@ function buildWave1RolePayload_(job, role, idx) {
   const personas = job.personas || [];
   const p = personas.length ? personas[idx % personas.length] : { id: 'GENERAL', name: 'Lead Researcher', lens: 'Primary evidence' };
 
-  const instructionsMap = {
+  const instructionsMap = job.domain === 'general' ? {
+    W1_BONE_SPEC:
+      'Focus ONLY on the bodies that set the rule: laws, official notices, terms, registries and price lists, with the date each took effect. Reject stale blog posts.',
+    W1_FLESH_ISSUES:
+      'Focus ONLY on real cases: refusals, complaints, hidden conditions, discontinued or changed terms, and outcomes that contradict the official description.',
+    W1_PLANB_SPOF:
+      'Question the assumed means (Inherited vs Real Limits) and find an independent alternative that shares ZERO failure points with the primary choice.',
+    W1_CONTRADICTION:
+      'Hunt contradictions, uncovered aspects, and the cheapest check a person can do in 5 minutes to prove a claim wrong. Apply Reject-First verification to every claim.',
+    W1_SECURITY_POLICY:
+      'Audit eligibility, legal duties, privacy, contract and cancellation terms, penalties, and what cannot be undone.',
+    W1_COST_LATENCY:
+      'Quantify total cost, fees, deadlines and processing time, and compare alternatives using primary price pages and official statistics.',
+  } : {
     W1_BONE_SPEC:
       'Focus ONLY on official primary specs, API/SDK contracts, hard quotas, platform boundaries, and exact version requirements. Reject stale blog posts; prefer primary vendor docs.',
     W1_FLESH_ISSUES:
@@ -1084,19 +1108,24 @@ function buildWave3JudgePayload_(job) {
   const ledgerBlock = buildEvidenceLedgerBlock_(job, 75);
 
   const artifactSnippets = [];
+  const fullTexts = [];
   for (let i = 0; i < job.w1Roles.length; i++) {
     const r = job.w1Roles[i];
     if (job.w1Status[r] && job.w1Status[r].fileId) {
-      artifactSnippets.push('### ' + r + '\n' + boundText_(readDriveFile_(job.w1Status[r].fileId), 3200));
+      fullTexts.push(readDriveFile_(job.w1Status[r].fileId));
+      artifactSnippets.push('### ' + r + '\n' + boundText_(fullTexts[fullTexts.length - 1], 3200));
     }
   }
   const w2Keys = Object.keys(job.w2Status || {});
   for (let i = 0; i < w2Keys.length; i++) {
     const r = w2Keys[i];
     if (job.w2Status[r] && job.w2Status[r].fileId) {
-      artifactSnippets.push('### ' + r + '\n' + boundText_(readDriveFile_(job.w2Status[r].fileId), 3500));
+      fullTexts.push(readDriveFile_(job.w2Status[r].fileId));
+      artifactSnippets.push('### ' + r + '\n' + boundText_(fullTexts[fullTexts.length - 1], 3500));
     }
   }
+  const facts = statusFacts_(fullTexts, 5000);
+  const factsBlock = facts.length ? '## STATUS_AND_VERSION_FACTS\n' + facts.join('\n') + '\n\n' : '';
 
   if (job.rawA2A) {
     return (
@@ -1105,6 +1134,7 @@ function buildWave3JudgePayload_(job) {
       '- Address ALL `Required Aspects`, cite live `https://` URLs, include `FINAL_WINNER_SPEC`, `VERIFIED_PLAN_B_SPEC`, `KILLED_AND_TRAP_SUMMARY`, `VERIFIED_URLS`, and `AUDIT_COUNTS`.\n\n' +
       (stateBlock ? stateBlock + '\n\n' : '') +
       (ledgerBlock ? ledgerBlock + '\n\n' : '') +
+      factsBlock +
       '## ORIGINAL PROBLEM\n' + boundText_(brief, 5500) +
       '\n\n## WORKER EVIDENCE\n' + artifactSnippets.join('\n\n')
     );
@@ -1112,19 +1142,21 @@ function buildWave3JudgePayload_(job) {
 
   return (
     '## CLOUD V7 WAVE 3: SYNTH_JUDGE (CLEAN PLAYBOOK SYNTHESIS)\n' +
-    '- Write a complete Korean executive engineering playbook (>= ' + (job.mode === 'quick' ? CONFIG.MIN_QUICK_CHARS : CONFIG.MIN_FINAL_CHARS) + ' chars) covering ALL Required Aspects.\n' +
+    '- Write a complete Korean ' + (job.domain === 'general' ? 'decision and action report' : 'executive engineering playbook') + ' (>= ' + (job.mode === 'quick' ? CONFIG.MIN_QUICK_CHARS : CONFIG.MIN_FINAL_CHARS) + ' chars) covering ALL Required Aspects.\n' +
     '- Mandatory Top Section `## 0. 핵심 정정 및 전제 주의사항 (Top Errata)` summarizing key traps & unverified risks.\n' +
     '- Required Sections:\n' +
     '  - `## 0. 핵심 정정 및 전제 주의사항 (Top Errata)`\n' +
-    '  - `## 1. 최종 권장 해법 (Primary Solution)` with numbered `Step 1..N` actionable commands/steps\n' +
+    '  - `## 1. 최종 권장 해법 (Primary Solution)` with numbered `Step 1..N` actionable ' + (job.domain === 'general' ? 'steps' : 'commands/steps') + '\n' +
     '  - `## 2. 돌파 및 기각 이력 (Breakthrough & Killed Graveyard)`\n' +
     '  - `## 3. 독립 차선책 플랜 B (Zero-Shared-SPOF Plan B)`\n' +
-    '  - `## 4. 검증 근거 및 출처 원장 (Verified Sources & Ledger)` with `>= ' + (job.mode === 'quick' ? CONFIG.MIN_QUICK_URLS : CONFIG.MIN_FINAL_URLS) + '` live `https://` URLs + `[E#]` / `QUOTE:"..."`\n' +
+    '  - `## 4. 검증 근거 및 출처 원장 (Verified Sources & Ledger)` with `>= ' + (job.mode === 'quick' ? CONFIG.MIN_QUICK_URLS : CONFIG.MIN_FINAL_URLS) + '` live `https://` URLs, one line per source: `[E#] | QUOTE:"..." | https://...` (>= 5 quotes copied verbatim; each is checked against its page)\n' +
+    '- CURRENT STATE RULE: For every law, programme, deadline, price, product or bug you rely on, state whether it is current today and since or until when. `PAGE_STATE` in the ledger is what the page itself declares and overrides the note beside it. Values after `NOT_ON_CITED_PAGE` are unconfirmed: verify them or tag them `[추정/미확인]`.\n' +
     '- STRICT RULE: NEVER revive items in `KILLED_GRAVEYARD` as primary recommendations.\n' +
     '- End with `AUDIT_COUNTS: claims=N, verified_urls=N, killed_respected=N` and `AUDIT_SUMMARY: ...`.\n\n' +
     '## MARKOV REFLECTION\n' + reflectionRaw + '\n\n' +
     (stateBlock ? stateBlock + '\n\n' : '') +
     (ledgerBlock ? ledgerBlock + '\n\n' : '') +
+    factsBlock +
     '## PROBLEM BRIEF\n' + boundText_(brief, 5500) +
     '\n\n## COLLECTED WORKER REPORTS\n' + boundText_(artifactSnippets.join('\n\n'), 18000)
   );
@@ -1134,11 +1166,13 @@ function buildWave35QaPayload_(job, wave3Body, gate, urlAudit) {
   const deadList = urlAudit && urlAudit.dead && urlAudit.dead.length
     ? urlAudit.dead.map(function (d) { return '- [' + d.code + '] ' + d.url; }).join('\n')
     : '- None';
+  const claims = stateClaims_(wave3Body, job, 8);
   return (
     '## CLOUD V7 WAVE 3.5: QA_PATCH_MERGE (CONDITIONAL CLOSED-LOOP FIX)\n' +
     '- Wave 3 scored ' + (gate ? gate.score : 0) + '/8 on the automated 8-Gate Audit.\n' +
     '- Failed Gates: ' + (gate && gate.failedReasons ? gate.failedReasons.join(' | ') : 'UNKNOWN') + '\n' +
     '- Dead 404 URLs to remove/replace:\n' + deadList + '\n' +
+    '- Current-state claims: reopen these sources first and correct any state the page does not support (`PAGE_STATE` was read from the page by the program):\n' + (claims.join('\n') || '- None') + '\n' +
     '- ANTI-SHRINK RULE: Output the COMPLETE corrected Korean playbook (>= 95% length of Wave 3, keeping all valid sections and code blocks), update `## 0. 핵심 정정 및 전제 주의사항 (Top Errata)`, fill missing Required Aspects, fix any dead 404 URLs, and remove any leaked killed items.\n\n' +
     '## WAVE 3 DRAFT TO PATCH\n' + boundText_(wave3Body, 60000)
   );
@@ -1227,8 +1261,7 @@ function evaluateEightGateAudit_(job, text, urlAudit, opts) {
   if (!okSteps) failedReasons.push('실행 단계(Step 1~N) 부재');
 
   // Gate 4: Live URLs + Zero Dead 404
-  const urlMatches = clean.match(/https?:\/\/[^\s)>\]"',;`]+/gi) || [];
-  const uniqueUrls = new Set(urlMatches).size;
+  const uniqueUrls = extractUrls_(clean).length;
   const deadCount = urlAudit && urlAudit.dead ? urlAudit.dead.length : 0;
   const liveUrls = Math.max(0, uniqueUrls - deadCount);
   const okUrls = liveUrls >= minUrls && deadCount === 0;
@@ -1241,10 +1274,15 @@ function evaluateEightGateAudit_(job, text, urlAudit, opts) {
   checks.push({ name: 'aspect_completeness', ok: okAspects });
   if (!okAspects) failedReasons.push('누락 요구사항 ' + uncovered.length + '건');
 
-  // Gate 6: Citation Grounding (QUOTE / [E#])
-  const okGrounding = /(?:QUOTE\s*:\s*"[^"]{15,}"|\[E\d+\])/i.test(clean) || uniqueUrls >= minUrls;
+  // Gate 6: Citation Grounding (quotes found on their pages, no state the source page contradicts)
+  const quotes = verifyQuotes_(clean);
+  const conflicts = stateConflicts_(clean, job);
+  const okGrounding = quotes.ok && conflicts.length === 0;
   checks.push({ name: 'citation_grounding', ok: okGrounding });
-  if (!okGrounding) failedReasons.push('근거 인용/QUOTE 부족');
+  if (!okGrounding) {
+    failedReasons.push('인용 원문 대조(확인 ' + quotes.confirmed + ', 불일치 ' + quotes.notFound + ', 열람 불가 ' + quotes.unreadable + ')' +
+      conflicts.slice(0, 5).map(function (c) { return ' / [' + c.ref + '] 본문 "' + c.claim + '" ↔ 출처 페이지 ' + c.state; }).join(''));
+  }
 
   // Gate 7: Killed Graveyard Leak Guard
   const leaks = detectKilledLeaks_(job, clean);
@@ -1288,6 +1326,279 @@ function applyAntiShrinkAndErrataMerge_(w3Body, w35Body) {
 }
 
 // ============================================================================
+// Evidence checks against the cited pages (same rules as scripts/ur_verify.py)
+// ============================================================================
+
+const TECH_RE = /(?<![A-Za-z0-9])(?:api|sdk|cli|python|node|nodejs|node\.js|next\.js|react|typescript|javascript|java|kotlin|rust|golang|luau|roblox|apps\s*script|gmailapp|imap|smtp|sql|sqlite|postgres|postgresql|mysql|redis|supabase|firebase|docker|kubernetes|git|github|linux|ubuntu|macos|windows\s*1[01]|wsl2?|powershell|bash|chrome|mv3|browser\s+extension|asyncio|fastmcp|mcp|fastapi|uvicorn|django|flask|llm|onnx|cuda|regex|oauth|http|webhook|localhost|tailscale|cloudflare|nginx|vpn|aws|bug|debug|error|exception|stack\s*trace)(?![A-Za-z0-9])|소스\s*코드|코드베이스|코딩|(?<![가-힣])코드|아키텍처|프로토콜|버그|디버깅|로컬\s*(?:서버|폴더|파일|환경)|캐시(?!백)|동시성|파서|스크립트|빌드|서버|쿼터|파이썬|자바스크립트|윈도우|리눅스|매크로|프로그래밍|소프트웨어|데이터베이스|깃허브|도커|확장\s*프로그램/gi;
+const GENERAL_RE = /시장|고객|유저|커뮤니티|사이트|레퍼런스|쇼핑|예약|정책|노무|세무|채용|이직|자소서|면접|마케팅|수익화|트래픽|리텐션|가격정책|사업|일상|병원|부동산|여행|맛집|비교표|업체|브랜드|제약|바이오/gi;
+const STATUS_RE = /\b(?:fixed(?= (?:in|by|on)\b)|fix (?:deployed|released|merged)|patched|resolved|closed|no longer|deprecated|superseded|unpatched|unfixed|no fix|not fixed|ended|expired|repealed|abolished|discontinued|suspended|withdrawn|amended|replaced by|in force|takes effect|took effect|effective (?:from|as of|on))\b|\bFIXED\b|\bOPEN\b|수정됨|수정 완료|해결됨|패치됨|미패치|미해결|폐지|개정|시행|단종|마감|만료|철회|유예|(?:신규 가입|판매|접수|모집|지원|서비스) ?(?:중단|종료)|종료(?:됨|되)|인상|인하/g;
+const PAGE_STATE_RE = /(?:"(?:state|stateReason|availability|eventStatus)"\s*:\s*"|itemprop="(?:availability|eventStatus)"\s+(?:href|content)=")(?:https?:\\?\/\\?\/schema\.org\\?\/)?(OPEN|CLOSED|MERGED|NOT_PLANNED|InStock|OutOfStock|SoldOut|Discontinued|EventScheduled|EventCancelled|EventPostponed|EventRescheduled)"/g;
+const OPPOSED_STATES = [
+  [['OPEN'], ['CLOSED', 'MERGED', 'NOT_PLANNED']],
+  [['InStock'], ['OutOfStock', 'SoldOut', 'Discontinued']],
+  [['EventScheduled'], ['EventCancelled', 'EventPostponed']],
+];
+const STATE_CONFLICTS = [
+  [['OPEN'], /\bFIXED\b|(?<!not )(?<!un)\b(?:fixed (?:in|by|on)|patched|resolved)\b|수정 완료|수정됨|해결됨|해결 완료|패치됨|패치 완료/g],
+  [['OutOfStock', 'SoldOut', 'Discontinued'], /\bin stock\b|판매 ?중|구매 가능|재고 있/g],
+  [['InStock'], /\bdiscontinued\b|\bsold out\b|단종|품절|판매 ?(?:중단|종료)/g],
+  [['EventCancelled', 'EventPostponed'], /개최 예정|예정대로|정상 개최/g],
+];
+const UNRESOLVED_RE = /미해결|미수정|미패치|아직|않|아님|아니|\bOPEN\b|\b(?:not|un)[ -]?(?:fixed|patched|resolved)\b/i;
+const PAGE_CACHE_ = {};
+
+function detectDomain_(problemText, title) {
+  const txt = (String(title || '') + '\n' + String(problemText || '')).replace(/https?:\/\/\S+/g, ' ');
+  const tech = (txt.match(TECH_RE) || []).length;
+  return tech && tech >= (txt.match(GENERAL_RE) || []).length ? 'tech' : 'general';
+}
+
+// Microsoft Learn and Wikipedia URLs contain balanced parentheses.
+function extractUrls_(text) {
+  const raw = String(text || '').match(/https?:\/\/(?:[^\s()>\]"',;`]|\([^\s()<>\]"',;`]*\))+/gi) || [];
+  return Array.from(new Set(raw.map(stripGmailUrlSuffixM_))).filter(function (u) { return !isPlaceholderUrl_(u); });
+}
+
+function alnum_(text) {
+  return String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+function unescapeHtml_(text) {
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+  return text
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, function (all, n) {
+      const code = /^x/i.test(n) ? parseInt(n.slice(1), 16) : Number(n);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
+    })
+    .replace(/&(amp|lt|gt|quot|apos|nbsp);/g, function (all, n) { return named[n]; });
+}
+
+function fetchPages_(urls) {
+  const todo = Array.from(new Set(urls)).filter(function (u) { return !(u in PAGE_CACHE_) && !isPlaceholderUrl_(u); }).slice(0, 90); // the ledger holds at most 90 entries
+  for (let at = 0; at < todo.length; at += 12) {
+    const slice = todo.slice(at, at + 12);
+    const reqs = slice.map(function (url) {
+      return { url: url, method: 'get', muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; URSolverLinkAudit/7.0)', 'Accept-Language': 'en' } };
+    });
+    let resps = null;
+    try { resps = UrlFetchApp.fetchAll(reqs); } catch (e) { resps = null; }
+    slice.forEach(function (url, i) {
+      PAGE_CACHE_[url] = '';
+      try {
+        const resp = resps ? resps[i] : UrlFetchApp.fetch(url, reqs[i]);
+        if (resp.getResponseCode() !== 200) return;
+        const raw = String(resp.getContentText() || '').slice(0, 1500000);
+        if (raw.slice(0, 5) === '%PDF-') return;
+        // Pages such as GitHub keep the text in embedded JSON, so decode its escapes too.
+        PAGE_CACHE_[url] = unescapeHtml_(raw
+          .replace(/\\u([0-9a-fA-F]{4})/g, function (all, h) { return String.fromCharCode(parseInt(h, 16)); })
+          .replace(/\\[nrt]/g, ' '));
+      } catch (e) {
+        logM_('Page not readable: ' + String(e).slice(0, 80));
+      }
+    });
+  }
+}
+
+function pageText_(url) {
+  return (PAGE_CACHE_[url] || '').replace(/<(script|style)\b[\s\S]*?<\/\1>|<[^>]+>/gi, ' ').replace(/\s+/g, ' ');
+}
+
+const DATE_RES = [
+  [/\b(20\d\d)\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})(?!\d)/g, [1, 2, 3]],
+  [/\b([A-Z][a-z]{2})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d\d)/g, [3, 1, 2]],
+  [/\b(\d{1,2})\s+([A-Z][a-z]{2})[a-z]*\.?,?\s+(20\d\d)/g, [3, 2, 1]],
+];
+
+function datesIn_(text) {
+  const found = new Set();
+  DATE_RES.forEach(function (rule) {
+    for (const m of text.matchAll(rule[0])) {
+      const mon = m[rule[1][1]];
+      const month = /^\d/.test(mon) ? Number(mon) : ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(mon.toLowerCase()) + 1;
+      if (month >= 1 && month <= 12) found.add(m[rule[1][0]] + '-' + String(month).padStart(2, '0') + '-' + m[rule[1][2]].padStart(2, '0'));
+    }
+  });
+  return found;
+}
+
+function factsMissingOnPage_(note, page) {
+  const onPage = datesIn_(page);
+  const missing = Array.from(datesIn_(note)).filter(function (d) { return !onPage.has(d); }).sort();
+  DATE_RES.forEach(function (rule) { note = note.replace(rule[0], ' '); });
+  const digits = page.replace(/,/g, '');
+  const amountRe = /(?<![\w.#/-])v?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)+|\d+(?=\s?(?:%|원|만|억|달러|USD))|(?<=\$)\d+)(?![\w-]*\d)/g;
+  for (const m of note.matchAll(amountRe)) {
+    const plain = m[1].replace(/,/g, '');
+    const unit = { '만': 10000, '억': 100000000 }[note.slice(m.index + m[0].length).trimStart().charAt(0)];
+    const forms = [plain].concat(unit && plain.split('.').length < 3 ? [String(Math.round(Number(plain) * unit))] : []);
+    const seen = forms.some(function (f) { return new RegExp('(?<![\\d.])' + f.replace(/\./g, '\\.') + '(?!\\d|\\.\\d)').test(digits); });
+    if (!seen && missing.indexOf(m[1]) === -1) missing.push(m[1]);
+  }
+  return missing;
+}
+
+function hasAny_(states, group) {
+  return group.some(function (s) { return states.indexOf(s) !== -1; });
+}
+
+function pageStates_(url) {
+  const states = Array.from(new Set(Array.from((PAGE_CACHE_[url] || '').matchAll(PAGE_STATE_RE), function (m) { return m[1]; })));
+  // Opposite states mean a list or a linked item is speaking, not the page.
+  return OPPOSED_STATES.some(function (p) { return hasAny_(states, p[0]) && hasAny_(states, p[1]); }) ? [] : states.slice(0, 3);
+}
+
+// The note beside a quote is the scout's own words; add what the cited page lacks or declares.
+function annotateLedger_(job) {
+  try {
+    const ledger = JSON.parse(readDriveFile_(job.files.evidenceLedger) || '{}');
+    const entries = ledger.entries || [];
+    const urlOf = function (e) { return extractUrls_(e).pop(); };
+    const todo = entries.filter(function (e) { return e.indexOf('PAGE_STATE:') === -1 && e.indexOf('NOT_ON_CITED_PAGE') === -1 && urlOf(e); });
+    fetchPages_(todo.map(urlOf));
+    ledger.entries = entries.map(function (e) {
+      if (todo.indexOf(e) === -1) return e;
+      const url = urlOf(e);
+      const states = pageStates_(url);
+      const text = pageText_(url);
+      const note = e.replace(/^\[[^\]]*\]\s*/, '').replace(/QUOTE\s*:\s*"(?:\\.|[^"\\])+"/gi, ' ').replace(/https?:\/\/\S+/g, ' ');
+      // A page with little text of its own is a script shell or a bot check, and proves nothing.
+      const missing = alnum_(text).length >= 1500 ? factsMissingOnPage_(note, PAGE_CACHE_[url] + ' ' + text) : [];
+      return e + (states.length ? ' | PAGE_STATE: ' + states.join(', ') : '') + (missing.length ? ' | NOT_ON_CITED_PAGE: ' + missing.slice(0, 6).join(', ') : '');
+    });
+    writeDriveContentIfChanged_(job.files.evidenceLedger, JSON.stringify(ledger, null, 2));
+  } catch (e) {
+    logM_('Non-fatal ledger annotation error: ' + e);
+  }
+}
+
+// States that summaries tend to drop and a verdict must not miss.
+function statusFacts_(texts, maxChars) {
+  const facts = [];
+  const seen = new Set();
+  let used = 0;
+  texts.forEach(function (text) {
+    String(text || '').split('\n').forEach(function (line) {
+      let pos = 0;
+      for (const m of line.matchAll(STATUS_RE)) {
+        if (m.index < pos) continue;
+        const end = Math.min(line.length, m.index + m[0].length + 130);
+        const snippet = line.slice(Math.max(pos, m.index - 170), end).replace(/\s+/g, ' ').trim();
+        pos = end;
+        const key = alnum_(snippet).slice(0, 80);
+        if (!/\d/.test(snippet) || seen.has(key) || used + snippet.length > maxChars) continue;
+        seen.add(key);
+        used += snippet.length;
+        facts.push('- ' + snippet);
+      }
+    });
+  });
+  return facts;
+}
+
+function verifyQuotes_(markdown) {
+  const text = String(markdown || '');
+  const pairs = [];
+  for (const m of text.matchAll(/QUOTE\s*:\s*"((?:\\.|[^"\\])+)"/gi)) {
+    const rest = text.slice(m.index + m[0].length, m.index + m[0].length + 300).split(/\n|QUOTE\s*:/)[0];
+    const urls = extractUrls_(text.slice(Math.max(0, m.index - 500), m.index)).slice(-1).concat(extractUrls_(rest).slice(0, 1));
+    if (urls.length && alnum_(m[1]).length >= 15 && pairs.length < 40) pairs.push({ urls: urls, quote: m[1].replace(/\\"/g, '"') });
+  }
+  fetchPages_([].concat.apply([], pairs.map(function (p) { return p.urls; })));
+  const res = { confirmed: 0, notFound: 0, unreadable: 0 };
+  pairs.forEach(function (p) {
+    const pages = p.urls.map(function (u) { return alnum_((PAGE_CACHE_[u] || '').replace(/<\/?[a-zA-Z][^>]*>/g, '')); }).filter(function (t) { return t.length >= 200; });
+    const parts = unescapeHtml_(p.quote).replace(/<\/?[a-zA-Z][^>]*>/g, '').split(/\.{3}|…/).map(alnum_);
+    if (pages.some(function (t) { return parts.every(function (q) { return t.indexOf(q) !== -1; }); })) res.confirmed++;
+    else if (pages.length === p.urls.length) res.notFound++;
+    else res.unreadable++;
+  });
+  res.ok = res.confirmed >= 3 && res.confirmed + res.unreadable >= 5 && res.notFound <= res.confirmed;
+  return res;
+}
+
+// Workers number their evidence independently, so an [E#] means what the report's own source list says it means;
+// the job ledger answers only for a number that points to a single page there.
+function reportSources_(markdown, job) {
+  const map = {};
+  const seen = {};
+  try {
+    const entries = JSON.parse(readDriveFile_(job.files.evidenceLedger)).entries || [];
+    entries.forEach(function (e) {
+      const m = e.match(/^(?:\[[A-Z]\w*_\w+\]\s*)?\[?(E\d+)\]?\s*\|/);
+      const url = m && extractUrls_(e.split(' | PAGE_STATE:')[0]).pop();
+      if (url) (seen[m[1]] = seen[m[1]] || new Set()).add(url);
+    });
+  } catch (e) {
+    logM_('Non-fatal ledger read error: ' + e);
+  }
+  String(markdown || '').split('\n').forEach(function (line) {
+    const m = line.match(/^\s*(?:[-*]\s*|\d+[.)]\s*|\|\s*)?`?\[(E\d+)\]/);
+    const urls = m ? extractUrls_(line) : [];
+    if (urls.length && !map[m[1]]) map[m[1]] = urls[0];
+  });
+  Object.keys(seen).forEach(function (r) { if (!map[r] && seen[r].size === 1) map[r] = Array.from(seen[r])[0]; });
+  return map;
+}
+
+function stateClaims_(markdown, job, limit) {
+  const sources = reportSources_(markdown, job);
+  const claims = {};
+  String(markdown || '').split('\n')
+    .filter(function (l) { return l.search(STATUS_RE) !== -1 && !/QUOTE\s*:/i.test(l); })
+    // Table rows first: that is where a report commits itself to one state.
+    .sort(function (a, b) { return Number(!/^\s*\|/.test(a)) - Number(!/^\s*\|/.test(b)); })
+    .forEach(function (line) {
+      const hit = Array.from(line.matchAll(/\[(E\d+)\]/g), function (m) { return m[1]; }).find(function (r) { return sources[r] && !claims[r]; });
+      if (hit && Object.keys(claims).length < limit) claims[hit] = line.replace(/\s+/g, ' ').trim().slice(0, 260);
+    });
+  const refs = Object.keys(claims);
+  fetchPages_(refs.map(function (r) { return sources[r]; }));
+  return refs.map(function (r) {
+    const states = pageStates_(sources[r]);
+    return '- [' + r + '] ' + sources[r] + ' :: ' + claims[r] + (states.length ? '\n  PAGE_STATE: ' + states.join(', ') : '');
+  });
+}
+
+function stateConflicts_(markdown, job) {
+  const src = String(markdown || '');
+  const sources = reportSources_(src, job);
+  const cited = new Set(Array.from(src.matchAll(/\[(E\d+)\]/g), function (m) { return m[1]; }));
+  fetchPages_(Object.keys(sources).filter(function (r) { return cited.has(r); }).map(function (r) { return sources[r]; }));
+  const found = [];
+  let at = 0;
+  let fenced = false;
+  src.split('\n').forEach(function (line) {
+    const begin = at;
+    at += line.length + 1;
+    if (/^\s*```/.test(line)) fenced = !fenced;
+    const refs = Array.from(line.matchAll(/\[(E\d+)\]/g));
+    if (fenced || !refs.length || /QUOTE\s*:/i.test(line)) return;
+    STATE_CONFLICTS.forEach(function (rule) {
+      for (const m of line.matchAll(rule[1])) {
+        const end = m.index + m[0].length;
+        const gap = function (r) { return Math.max(m.index - r.index - r[0].length, r.index - end); };
+        // One line can cite several pages; the closest one backs the claim.
+        const ref = refs.reduce(function (a, b) { return gap(b) < gap(a) ? b : a; })[1];
+        const states = sources[ref] ? pageStates_(sources[ref]).filter(function (s) { return rule[0].indexOf(s) !== -1; }) : [];
+        const clause = line.slice(Math.max(0, m.index - 25), m.index) + line.slice(end, end + 25);
+        if (states.length && !UNRESOLVED_RE.test(clause)) {
+          found.push({ ref: ref, claim: m[0], state: states.join(', '), end: begin + end });
+          break;
+        }
+      }
+    });
+  });
+  return found.sort(function (a, b) { return a.end - b.end; });
+}
+
+function markStateConflicts_(markdown, job) {
+  return stateConflicts_(markdown, job).reverse().reduce(function (md, c) {
+    return md.slice(0, c.end) + '(⚠ 출처 페이지 표시는 ' + c.state + ')' + md.slice(c.end);
+  }, String(markdown || ''));
+}
+
+// ============================================================================
 // HTTP URL Health Verification (Batched parallel fetchAll)
 // ============================================================================
 
@@ -1300,23 +1611,15 @@ function isPlaceholderUrl_(url) {
   if (!m) return true;
   const host = m[1].toLowerCase();
   if (!host || host.indexOf('.') === -1) return true;
-  if (/^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|example\.com|example\.org|example\.net|your[-_.]?domain)$/i.test(host)) {
+  if (/^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|example\.com|example\.org|example\.net|domain\.com|your[-_.]?domain)$/i.test(host)
+    || /^(?:127\.|10\.|192\.168\.|0\.)|\.(?:local|internal|localhost|example)$|(?:^|[.-])(?:my|your)-(?:[a-z]+-)?domain\./.test(host)) {
     return true;
   }
   return false;
 }
 
 function verifyUrlsHttp_(markdown) {
-  const matches = String(markdown || '').match(/https?:\/\/[^\s)>\]"',;`]+/gi) || [];
-  const unique = [];
-  const seen = new Set();
-  for (let i = 0; i < matches.length; i++) {
-    const u = matches[i].replace(/[.,;:]+$/, '');
-    if (!seen.has(u) && !isPlaceholderUrl_(u)) {
-      seen.add(u);
-      unique.push(u);
-    }
-  }
+  const unique = extractUrls_(markdown);
 
   const targets = unique.slice(0, CONFIG.MAX_URLS_TO_CHECK);
   let ok = 0;
@@ -1353,7 +1656,7 @@ function verifyUrlsHttp_(markdown) {
         else restricted++;
       } catch (e) {
         const msg = String(e || '');
-        if (/SSL|certificate/i.test(msg)) restricted++;
+        if (/SSL|certificate|time[d ]*out/i.test(msg)) restricted++;
         else dead.push({ url: url, code: 'ERR:' + msg.slice(0, 60) });
       }
     }
@@ -1399,7 +1702,7 @@ function finalizeRawA2AJobV7_(job, wave3Body, now) {
 
 function finalizeHumanJobV7_(job, finalMarkdown, extraNotes, now) {
   const folder = DriveApp.getFolderById(job.folderId);
-  let enrichedMd = String(finalMarkdown || '');
+  let enrichedMd = markStateConflicts_(finalMarkdown, job);
   if (extraNotes && extraNotes.trim()) enrichedMd += '\n\n' + extraNotes.trim();
 
   if (job.urlAudit && job.urlAudit.dead && job.urlAudit.dead.length > 0) {
@@ -1674,7 +1977,9 @@ function updateEvidenceLedger_(job, body, stage) {
       continue;
     }
     if (/^(?:\[?E\d+\]?|ID\s*:)/i.test(line) && /https?:\/\//i.test(line) && line.indexOf('|') !== -1) {
-      addUniqueBounded_(ledger.entries, '[' + stage + '] ' + line.slice(0, 360), 90);
+      const url = extractUrls_(line).pop() || '';
+      const clip = line.slice(0, 480);
+      addUniqueBounded_(ledger.entries, '[' + stage + '] ' + clip + (clip.indexOf(url) === -1 ? '... | ' + url : ''), 90);
     }
   }
   writeDriveContentIfChanged_(job.files.evidenceLedger, JSON.stringify(ledger, null, 2));
@@ -2100,6 +2405,9 @@ function sanitizeText_(text) {
     });
     if (out === prev) break;
   }
+  // Gmail also links bare host:port. A scheme is never valid after `port:` (ssh -R/-L) or in a bind flag.
+  out = out.replace(/([:\s]\d{2,5}:)http:\/\/(?=(?:localhost|[\w-]+(?:\.[\w-]+)+)?:\d+)/gi, '$1');
+  out = out.replace(/(--(?:listen|bind|addr|address)(?:=|\s+)["']?)http:\/\/(?=(?:localhost|[\w-]+(?:\.[\w-]+)+)?:\d+)/gi, '$1');
   out = out.replace(/\bhttp:\/\/(\*\.[^\s/)\]]+|\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2})/gi, '$1');
   out = out.replace(/\n{4,}/g, '\n\n\n');
   return out.trim();

@@ -16,23 +16,24 @@ GENERAL_RE = re.compile(
     re.I,
 )
 TECH_RE = re.compile(
-    r"\b(?:api|sdk|cli|python|node|nodejs|typescript|javascript|luau|roblox|apps\s*script|"
-    r"gmailapp|imap|smtp|sql|postgres|supabase|docker|kubernetes|git|github|linux|windows\s*11|"
-    r"powershell|fastmcp|mcp|fastapi|uvicorn|llm|onnx|cuda|regex|oauth|http|webhook|bug|error)\b|"
-    r"코드|아키텍처|프로토콜|버그|디버깅|로컬|캐시|동시성|파서|스크립트|빌드|서버|쿼터",
+    # ASCII lookarounds, not \b: Korean particles attach directly ("Docker를", "python으로").
+    r"(?<![A-Za-z0-9])(?:api|sdk|cli|python|node|nodejs|node\.js|next\.js|react|typescript|javascript|java|kotlin|rust|golang|"
+    r"luau|roblox|apps\s*script|gmailapp|imap|smtp|sql|sqlite|postgres|postgresql|mysql|redis|supabase|firebase|"
+    r"docker|kubernetes|git|github|linux|ubuntu|macos|windows\s*1[01]|wsl2?|powershell|bash|chrome|mv3|"
+    r"browser\s+extension|asyncio|fastmcp|mcp|fastapi|uvicorn|django|flask|llm|onnx|cuda|regex|oauth|http|webhook|"
+    r"localhost|tailscale|cloudflare|nginx|vpn|aws|bug|debug|error|exception|stack\s*trace)(?![A-Za-z0-9])|"
+    r"소스\s*코드|코드베이스|코딩|(?<![가-힣])코드|아키텍처|프로토콜|버그|디버깅|로컬\s*(?:서버|폴더|파일|환경)|캐시(?!백)|동시성|파서|스크립트|"
+    r"빌드|서버|쿼터|파이썬|자바스크립트|윈도우|리눅스|매크로|프로그래밍|소프트웨어|데이터베이스|깃허브|도커|확장\s*프로그램",
     re.I,
 )
 
 
 def detect_domain(title: str, problem: str) -> str:
-    txt = f"{title}\n{problem}"
+    txt = re.sub(r"https?://\S+", " ", f"{title}\n{problem}")
     t_hits = len(TECH_RE.findall(txt))
     g_hits = len(GENERAL_RE.findall(txt))
-    if t_hits >= max(2, g_hits):
-        return "tech"
-    if g_hits > t_hits:
-        return "general"
-    return "tech"
+    # No software word means it is not a software question, whatever the language or brand names in it.
+    return "tech" if t_hits and t_hits >= g_hits else "general"
 
 
 def build_dynamic_personas(title: str, problem: str, domain: str) -> Dict[str, str]:
@@ -350,7 +351,7 @@ def compile_barrier_context(
 
     if status_facts:
         chunks.append(
-            "## STATUS_AND_VERSION_FACTS (scouts' own words — say whether each bug is still open before using it)\n- "
+            "## STATUS_AND_VERSION_FACTS (scouts' own words — check that each is still current before using it)\n- "
             + "\n- ".join(status_facts)
         )
 
@@ -453,8 +454,13 @@ def get_wave3_judge_contract(
         f"- **STORM Executive Lead + Zero-Redundancy Polish**: Start Section 1 with a crisp 3-sentence Executive Summary (`핵심 결론 요약`) + `REQUIRED_ASPECTS` 커버리지 매트릭스.{aspects_note} Eliminate cross-section repetition.\n"
         f"- **Jina Definitive + Freshness (2025-2026) + Dialectical Adjudication**: Take a firm, unambiguous stance (no hedging) and resolve ALL `ACTIVE_DISPUTES_TO_ADJUDICATE`, `TO_PASS_MUST:`, `FALSIFIED_CLAIMS`, and `MECHANICAL_PKG_ANOMALIES` BEFORE writing Step 1~N! NEVER place any package/tool from `KILLED_GRAVEYARD` inside install/code blocks.\n"
         f"- **Anthropic Citation Grounding + DeerFlow Confidence Tiers + Mermaid Architecture**: Every major recommendation in Section 1 MUST cite inline `[E##]` (or sequential `[1]`, `[2]`) and carry a confidence tier (`[HIGH 90%+ | 2+ 독립 출처]`, `[MEDIUM 70-89% | 단일 1차 출처]`, `[LOW | 추정/미확인]`). Include 1 clean `mermaid` (`flowchart TD` or `flowchart LR`) diagram illustrating the recommended execution/failover architecture.\n"
-        "- **BUG STATUS RULE**: For every bug, CVE or outage you cite, state whether it is still open, and the fixed version or date, from `STATUS_AND_VERSION_FACTS` or the ledger. A fixed bug is NOT a reason to reject an option. Compare with the versions in `LOCAL_GROUND_TRUTH_CONTEXT`; if the user's version is unknown, write `버전 확인 필요` instead of assuming it is vulnerable.\n"
-        "- **ENVIRONMENT & COMMAND RULE**: Recommend only what runs on the OS edition in `LOCAL_GROUND_TRUTH_CONTEXT`. Use only CLI flags you read in primary docs or source; tag any other flag `[미확인 옵션]`.\n"
+        "- **CURRENT STATE RULE**: For every law, programme, deadline, price, product or bug you rely on, state whether it is current today and since or until when, from `STATUS_AND_VERSION_FACTS` or the ledger. What has already ended or been fixed is NOT a reason to reject an option. `PAGE_STATE` in the ledger is what the page itself declares and overrides the note beside it. Values after `NOT_ON_CITED_PAGE` are unconfirmed: verify them or tag them `[추정/미확인]`.\n"
+        + (
+            ""
+            if domain == "general"
+            else "- **ENVIRONMENT & COMMAND RULE**: Recommend only what runs on the OS edition and versions in `LOCAL_GROUND_TRUTH_CONTEXT`; if a version is unknown, write `버전 확인 필요` instead of assuming it is affected. Use only CLI flags you read in primary docs or source; tag any other flag `[미확인 옵션]`.\n"
+        )
+        +
         f"- **No Gmail URL Noise / No Placeholder URLs**: Never emit `google.com/url?q=`, `source=gmail&ust=`, `http://<PC_IP`, or `example.com`.\n"
         f"- **분량 10,000~18,000자 목표(최소 {min_chars}자 엄수)**, **한국어**(기술 용어·명령어 원문 병기), 아래 **정확한 5개 섹션** 필수:\n"
         f"  1. `## 1. 최종 권장 해법 및 실행 단계` (`핵심 결론 3줄 요약` + `요구사항 커버리지 표` + `SPEC_CONTRACT` + `CoT-List` + `Minimum-Baseline Delta` 표 + 1 `mermaid` 다이어그램 + 인라인 `[E##]`·신뢰도 배지 기반 실행 가능한 `Step 1`~`Step N` 절차·검증·롤백)\n"
@@ -466,12 +472,17 @@ def get_wave3_judge_contract(
     )
 
 
-def get_wave35_triage_contract(domain: str, mech_anomalies: List[str]) -> str:
+def get_wave35_triage_contract(domain: str, mech_anomalies: List[str], state_claims: Optional[List[str]] = None) -> str:
+    subjects = "dates, prices, eligibility, legal status" if domain == "general" else "code flags, API params, package versions, pricing, limits"
+    claims_txt = "\n".join(f"- {c}" for c in state_claims or []) or "- 없음"
     anom_txt = "\n".join(f"- {a}" for a in mech_anomalies[:12]) if mech_anomalies else "- 없음 (직접 원문 대조로 2차 검증 수행)"
     return (
         "TASK: Wave 3.5 TRIAGE_QA (독립 3티어 사전 루브릭 QA — 임의 삭제 절대 금지, MIN_READS >= 4).\n"
         "- Zero deletion authority: NEVER delete insights for wording/paraphrase differences.\n"
-        "- Open real primary docs/repos (`R1_read + R2_read >= 4`, NEVER snippet-only!) to verify code flags, API params, package versions, pricing, limits, and URLs in the Wave 3 Final Playbook.\n"
+        "- Open real primary docs/repos (`R1_read + R2_read >= 4`, NEVER snippet-only!) to verify "
+        f"{subjects}, and URLs in the Wave 3 Final Playbook.\n"
+        "- **현재 상태 주장 (읽을 원문은 여기부터 고른다. `PAGE_STATE`·`PAGE_SAYS`는 로컬 프로그램이 그 페이지에서 직접 읽은 값이다. 주장과 다르면 1번 항목으로 패치)**:\n"
+        f"{claims_txt}\n"
         "- **로컬 기계 검수에서 이미 포착된 의심 항목 (반드시 원문 재검증 후 패치 또는 대체 URL 제시)**:\n"
         f"{anom_txt}\n\n"
         "- Mandatory exact format (Korean):\n"

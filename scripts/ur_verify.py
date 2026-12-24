@@ -13,6 +13,7 @@ Stdlib-only helpers:
 
 from __future__ import annotations
 
+import difflib
 import functools
 import html
 import ipaddress
@@ -196,7 +197,8 @@ def _is_public_http_host(url: str, resolve_dns: bool = False) -> Tuple[bool, str
 
 
 def extract_urls(text: str, include_placeholders: bool = False) -> List[str]:
-    raw = re.findall(r"https?://[^\s)>\]\"',;`]+", str(text or ""), flags=re.I)
+    # Microsoft Learn and Wikipedia URLs contain balanced parentheses.
+    raw = re.findall(r"https?://(?:[^\s()>\]\"',;`]|\([^\s()<>\]\"',;`]*\))+", str(text or ""), flags=re.I)
     unique: List[str] = []
     seen: Set[str] = set()
     for u in raw:
@@ -255,10 +257,14 @@ def verify_urls_http(markdown_text: str, max_urls: int = 48, timeout_sec: float 
             rs = str(e.reason)
             if any(tok in rs.upper() for tok in ("SSL", "CERTIFICATE", "PRIVATE_IP", "PLACEHOLDER")):
                 return ("restricted", "SSL_OR_BLOCKED")
+            if "timed out" in rs.lower():
+                return ("restricted", "TIMEOUT")
             return ("dead", f"ERR:{rs[:40]}")
         except Exception as e:
             if isinstance(e, ssl.SSLError) or "SSL" in str(e).upper():
                 return ("restricted", "SSL")
+            if isinstance(e, TimeoutError):
+                return ("restricted", "TIMEOUT")
             return ("dead", f"ERR:{str(e)[:40]}")
 
     if targets:
@@ -292,8 +298,8 @@ def _alnum(text: str) -> str:
 
 
 @functools.lru_cache(maxsize=96)
-def _page_alnum(url: str, timeout_sec: float = 8.0) -> str:
-    """Letters and digits of a public page, tags removed; "" when it cannot be read."""
+def _page_raw(url: str, timeout_sec: float = 8.0) -> str:
+    """Decoded source of a public text page; "" when it cannot be read."""
     if is_placeholder_url(url) or not _is_public_http_host(url, resolve_dns=True)[0]:
         return ""
     req = urllib.request.Request(
@@ -305,32 +311,157 @@ def _page_alnum(url: str, timeout_sec: float = 8.0) -> str:
     )
     try:
         with urllib.request.build_opener(_SafeRedirectHandler()).open(req, timeout=timeout_sec) as resp:
+            if not re.search(r"text|html|json|xml", resp.headers.get("Content-Type") or "", re.I):
+                return ""
             raw = resp.read(3_000_000).decode(resp.headers.get_content_charset() or "utf-8", errors="replace")
     except Exception:
         return ""
     # Pages such as GitHub keep the text in embedded JSON, so decode its escapes before dropping tags.
     raw = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), raw)
-    raw = re.sub(r"\\[nrt]", " ", raw)
-    return _alnum(html.unescape(re.sub(r"</?[a-zA-Z][^>]*>", "", raw)))
+    # Join escaped emoji pairs; a half left alone could not be written to a file or a mail.
+    raw = raw.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+    return html.unescape(re.sub(r"\\[nrt]", " ", raw))
+
+
+@functools.lru_cache(maxsize=96)
+def _page_alnum(url: str) -> str:
+    return _alnum(re.sub(r"</?[a-zA-Z][^>]*>", "", _page_raw(url)))
+
+
+_MONTHS = {m: i for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
+_DATE_RES = (
+    re.compile(r"\b(?P<y>20\d\d)\s*[-./년]\s*(?P<m>\d{1,2})\s*[-./월]\s*(?P<d>\d{1,2})(?!\d)"),
+    re.compile(r"\b(?P<m>[A-Z][a-z]{2})[a-z]*\.?\s+(?P<d>\d{1,2})(?:st|nd|rd|th)?,?\s+(?P<y>20\d\d)"),
+    re.compile(r"\b(?P<d>\d{1,2})\s+(?P<m>[A-Z][a-z]{2})[a-z]*\.?,?\s+(?P<y>20\d\d)"),
+)
+_AMOUNT_RE = re.compile(r"(?<![\w.#/-])v?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)+|\d+(?=\s?(?:%|원|만|억|달러|USD))|(?<=\$)\d+)(?![\w-]*\d)")
+
+
+def _dates(text: str) -> Set[str]:
+    found: Set[str] = set()
+    for rx in _DATE_RES:
+        for m in rx.finditer(text):
+            month = int(m["m"]) if m["m"].isdigit() else _MONTHS.get(m["m"].lower(), 0)
+            if 1 <= month <= 12:
+                found.add(f"{m['y']}-{month:02d}-{int(m['d']):02d}")
+    return found
+
+
+def facts_missing_on_page(note: str, page: str) -> List[str]:
+    """Dates, amounts, rates and versions a scout wrote down that its cited page does not contain."""
+    missing = sorted(_dates(note) - _dates(page))
+    for rx in _DATE_RES:
+        note = rx.sub(" ", note)
+    digits = page.replace(",", "")
+    for m in _AMOUNT_RE.finditer(note):
+        value = m.group(1)
+        plain = value.replace(",", "")
+        unit = {"만": 10_000, "억": 100_000_000}.get(note[m.end():].lstrip()[:1])
+        # 20만원 and 200,000원 are the same amount.
+        forms = [plain] + ([str(round(float(plain) * unit))] if unit and plain.count(".") < 2 else [])
+        if value not in missing and not any(re.search(r"(?<![\d.])" + re.escape(f) + r"(?!\d|\.\d)", digits) for f in forms):
+            missing.append(value)
+    return missing
+
+
+# States that pages publish for machines: issue trackers, and schema.org offers and events on shop, ticket and course pages.
+_PAGE_STATE_RE = re.compile(
+    r"""(?:"(?:state|stateReason|availability|eventStatus)"\s*:\s*"|itemprop="(?:availability|eventStatus)"\s+(?:href|content)=")"""
+    r"""(?:https?:\\?/\\?/schema\.org\\?/)?"""
+    r"""(OPEN|CLOSED|MERGED|NOT_PLANNED|InStock|OutOfStock|SoldOut|Discontinued|EventScheduled|EventCancelled|EventPostponed|EventRescheduled)\""""
+)
+_OPPOSED_STATES = ({"OPEN"}, {"CLOSED", "MERGED", "NOT_PLANNED"}), ({"InStock"}, {"OutOfStock", "SoldOut", "Discontinued"}), ({"EventScheduled"}, {"EventCancelled", "EventPostponed"})
+_STATE_CONFLICTS = (
+    ({"OPEN"}, re.compile(r"\bFIXED\b|(?<!not )(?<!un)\b(?:fixed (?:in|by|on)|patched|resolved)\b|수정 완료|수정됨|해결됨|해결 완료|패치됨|패치 완료")),
+    ({"OutOfStock", "SoldOut", "Discontinued"}, re.compile(r"\bin stock\b|판매 ?중|구매 가능|재고 있")),
+    ({"InStock"}, re.compile(r"\bdiscontinued\b|\bsold out\b|단종|품절|판매 ?(?:중단|종료)")),
+    ({"EventCancelled", "EventPostponed"}, re.compile(r"개최 예정|예정대로|정상 개최")),
+)
+_UNRESOLVED_RE = re.compile(r"미해결|미수정|미패치|아직|않|아님|아니|\bOPEN\b|\b(?:not|un)[ -]?(?:fixed|patched|resolved)\b", re.I)
+
+
+def page_states(raw: str) -> List[str]:
+    """States the page declares; none when it declares opposite ones, since a list or a linked item is then speaking."""
+    states = list(dict.fromkeys(_PAGE_STATE_RE.findall(raw)))
+    return [] if any(a & set(states) and b & set(states) for a, b in _OPPOSED_STATES) else states[:3]
+
+
+def state_conflicts(markdown: str, ledger: List[str]) -> List[Dict[str, Any]]:
+    """Places where the text gives a state that the source cited beside it contradicts by its own PAGE_STATE."""
+    known = {m.group(1): set(m.group(2).split(", ")) for e in ledger if (m := re.match(r"\s*\[(E\d+)\].*\| PAGE_STATE: ([\w, ]+)", e, re.S))}
+    found: List[Dict[str, Any]] = []
+    at, fenced = 0, False
+    for line in markdown.splitlines(keepends=True):
+        begin, at = at, at + len(line)
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        refs = list(re.finditer(r"\[(E\d+)\]", line))
+        if fenced or not refs or re.match(r"\s*(?:- )?\[E\d+\] \|", line):
+            continue
+        for states, claim in _STATE_CONFLICTS:
+            for m in claim.finditer(line):
+                # One line can cite several pages; the closest one backs the claim.
+                ref = min(refs, key=lambda r: max(m.start() - r.end(), r.start() - m.end())).group(1)
+                clause = line[max(0, m.start() - 25):m.start()] + line[m.end():m.end() + 25]
+                if known.get(ref, set()) & states and not _UNRESOLVED_RE.search(clause):
+                    found.append({"ref": ref, "claim": m.group(0), "state": ", ".join(sorted(known[ref] & states)), "end": begin + m.end()})
+                    break
+    return found
+
+
+def page_says(url: str, claim: str, limit: int = 2) -> List[str]:
+    """The page's own sentences about a state that share the most words with the claim."""
+    text = re.sub(r"\s+", " ", re.sub(r"(?is)<(script|style)\b.*?</\1>|<[^>]+>", " ", _page_raw(url)))
+    words = lambda s: {w.lower() for w in re.findall(r"[A-Za-z]{4,}|[가-힣]{2,}|\d[\d.,-]*\d", s)}
+    wanted, scored = words(claim), {}
+    for m in STATUS_STRONG_RE.finditer(text):
+        sentence = text[max(0, m.start() - 110):m.end() + 90].strip()
+        if (score := len(wanted & words(sentence))) >= 2:
+            scored[sentence] = score
+    picked: List[str] = []
+    for sentence in sorted(scored, key=lambda s: -scored[s]):
+        if len(picked) < limit and not any(sentence[60:120] in p for p in picked):
+            picked.append(sentence)
+    return picked
+
+
+def mark_unsupported_notes(ledger: List[str]) -> List[str]:
+    """The quote is checked against the page, but the note after it is the scout's own words; add what the page lacks or declares."""
+    def _mark(entry: str) -> str:
+        m = re.search(r'QUOTE\s*:\s*"(?:\\.|[^"\\])+"', entry)
+        urls = extract_urls(entry[:m.start()]) if m else []
+        if not urls or "NOT_ON_CITED_PAGE" in entry or "PAGE_STATE:" in entry:
+            return entry
+        page = _page_raw(urls[-1])
+        text = re.sub(r"(?is)<(script|style)\b.*?</\1>|<[^>]+>", " ", page)
+        # A page with little text of its own is a script shell or a bot check, and proves nothing.
+        missing = facts_missing_on_page(entry[m.end():], page + " " + text) if len(_alnum(text)) >= 1500 else []
+        if states := page_states(page):
+            entry += f" | PAGE_STATE: {', '.join(states)}"
+        return f"{entry} | NOT_ON_CITED_PAGE: {', '.join(missing[:6])}" if missing else entry
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        return list(pool.map(_mark, ledger))
 
 
 def verify_quotes(markdown_text: str, max_quotes: int = 48) -> Dict[str, Any]:
-    """Check that each QUOTE:"..." really occurs on the URL written just before it."""
-    pairs: Dict[Tuple[str, str], None] = {}
+    """Check that each QUOTE:"..." occurs on the URL just before it, or on one later on the same line."""
+    pairs: Dict[Tuple[Tuple[str, ...], str], None] = {}
     text = str(markdown_text or "")
     for m in re.finditer(r'QUOTE\s*:\s*"((?:\\.|[^"\\])+)"', text, re.I):
-        urls = extract_urls(text[max(0, m.start() - 500):m.start()])
+        rest = re.split(r"\n|QUOTE\s*:", text[m.end():m.end() + 300], maxsplit=1)[0]
+        urls = tuple(extract_urls(text[max(0, m.start() - 500):m.start()])[-1:] + extract_urls(rest)[:1])
         quote = m.group(1).replace('\\"', '"').strip()
         if urls and len(_alnum(quote)) >= 15:
-            pairs[(urls[-1], quote)] = None
+            pairs[(urls, quote)] = None
     todo = list(pairs)[:max_quotes]
 
-    def _check(pair: Tuple[str, str]) -> str:
-        page = _page_alnum(pair[0])
-        if len(page) < 200:
-            return "unreadable"
+    def _check(pair: Tuple[Tuple[str, ...], str]) -> str:
+        pages = [page for page in map(_page_alnum, pair[0]) if len(page) >= 200]
         parts = [_alnum(html.unescape(re.sub(r"</?[a-zA-Z][^>]*>", "", p))) for p in re.split(r"\.{3}|…", pair[1])]
-        return "confirmed" if all(p in page for p in parts) else "not_found"
+        if any(all(p in page for p in parts) for page in pages):
+            return "confirmed"
+        return "not_found" if len(pages) == len(pair[0]) else "unreadable"
 
     with ThreadPoolExecutor(max_workers=16) as pool:
         states = list(pool.map(_check, todo))
@@ -338,7 +469,7 @@ def verify_quotes(markdown_text: str, max_quotes: int = 48) -> Dict[str, Any]:
         "checked": len(todo),
         "confirmed": states.count("confirmed"),
         "unreadable": states.count("unreadable"),
-        "not_found": [p for p, s in zip(todo, states) if s == "not_found"],
+        "not_found": [(urls[0], q) for (urls, q), s in zip(todo, states) if s == "not_found"],
     }
 
 
@@ -645,12 +776,13 @@ def extract_key_findings_preserved(core_body: str, max_chars: int = 3800) -> str
     return out
 
 
+# Whatever the topic, a verdict turns on states that change: bugs, laws, programmes, prices, products.
 STATUS_STRONG_RE = re.compile(
-    r"\b(?:fixed (?:in|by|on)|fix (?:deployed|released|merged)|patched|resolved|closed|deployed|no longer|deprecated|superseded|"
-    r"unpatched|unfixed|no fix|not fixed)\b|수정됨|수정 완료|해결됨|패치됨|미패치|종료됨",
-    re.I,
+    r"\b(?:fixed(?= (?:in|by|on)\b)|fix (?:deployed|released|merged)|patched|resolved|closed|no longer|deprecated|superseded|"
+    r"unpatched|unfixed|no fix|not fixed|ended|expired|repealed|abolished|discontinued|suspended|withdrawn|amended|replaced by|"
+    r"in force|takes effect|took effect|effective (?:from|as of|on))\b|\bFIXED\b|\bOPEN\b|"
+    r"수정됨|수정 완료|해결됨|패치됨|미패치|미해결|폐지|개정|시행|단종|마감|만료|철회|유예|(?:신규 가입|판매|접수|모집|지원|서비스) ?(?:중단|종료)|종료(?:됨|되)|인상|인하",
 )
-STATUS_ANCHOR_RE = re.compile(r"#\d+|CVE-\d+|\bv?\d+\.\d+|\b20\d\d\b", re.I)
 
 
 def extract_status_facts(artifacts: Dict[str, Dict[str, Any]], max_chars: int = 5000) -> List[str]:
@@ -666,12 +798,29 @@ def extract_status_facts(artifacts: Dict[str, Dict[str, Any]], max_chars: int = 
                 pos = end
                 snippet = re.sub(r"\s+", " ", line[start:end]).strip()
                 key = _alnum(snippet)[:80]
-                if not STATUS_ANCHOR_RE.search(snippet) or key in seen or used + len(snippet) > max_chars:
+                if not re.search(r"\d", snippet) or key in seen or used + len(snippet) > max_chars:
                     continue
                 seen.add(key)
                 used += len(snippet)
                 facts.append(f"[{stage}] {snippet}")
     return facts
+
+
+def state_claims(markdown: str, ledger: List[str], limit: int = 8) -> List[str]:
+    """Claims about a current state, with their source, for QA to reopen; one per source."""
+    source = {m.group(1): urls[-1] for e in ledger if (m := re.match(r"\s*\[(E\d+)\]", e)) and (urls := extract_urls(e.split("QUOTE")[0]))}
+    claims: Dict[str, str] = {}
+    # Table rows first: that is where a report commits itself to one state.
+    lines = [ln for ln in markdown.splitlines() if STATUS_STRONG_RE.search(ln) and not re.match(r"\s*(?:- )?\[E\d+\] \|", ln)]
+    for ln in sorted(lines, key=lambda x: not x.lstrip().startswith("|")):
+        for ref in re.findall(r"\[(E\d+)\]", ln):
+            if ref in source and ref not in claims and len(claims) < limit:
+                claims[ref] = f"STATE_CLAIM [{ref}] {source[ref]} :: {re.sub(r'\s+', ' ', ln).strip()[:260]}"
+                break
+    for ref in claims:
+        state = next((m.group(1) for e in ledger if e.lstrip().startswith(f"[{ref}]") and (m := re.search(r"PAGE_STATE: ([\w, ]+)", e))), "")
+        claims[ref] += (f"\n  PAGE_STATE: {state}" if state else "") + "".join(f"\n  PAGE_SAYS: {t}" for t in page_says(source[ref], claims[ref].split(" :: ", 1)[1]))
+    return list(claims.values())
 
 
 def parse_structured_artifact(stage: str, text: str) -> Dict[str, Any]:
@@ -1082,10 +1231,16 @@ def audit_final_playbook(
 
     quotes = extract_verbatim_quotes(clean, min_words=5)
     quote_audit = verify_quotes(clean)
-    ok_quotes = len(quotes) >= 5 and quote_audit["confirmed"] >= 5
+    # Official PDFs cannot be read here, so they count as unknown; invented quotes still fail on readable pages.
+    ok_quotes = (
+        len(quotes) >= 5
+        and quote_audit["confirmed"] >= 3
+        and quote_audit["confirmed"] + quote_audit["unreadable"] >= 5
+        and len(quote_audit["not_found"]) <= quote_audit["confirmed"]
+    )
     if not ok_quotes:
         failed_reasons.append(
-            f"원문 대조된 인용 부족(확인 {quote_audit['confirmed']} < 5, 불일치 {len(quote_audit['not_found'])}, 열람 불가 {quote_audit['unreadable']})"
+            f"원문 대조된 인용 부족(확인 {quote_audit['confirmed']}, 불일치 {len(quote_audit['not_found'])}, 열람 불가 {quote_audit['unreadable']})"
         )
     checks.append(("verbatim_quotes", ok_quotes))
 
@@ -1210,32 +1365,115 @@ def qa_verdict_of(qa_md: str) -> str:
 def _patch_text(raw: str) -> str:
     fence = re.search(r"```[^\n]*\n(.*?)\n?[ \t]*```", raw, re.S)
     if fence:
-        return fence.group(1).strip("\n")
+        # Mail breaks long lines after a space and keeps that space; joined back, the command runs as written.
+        return re.sub(r"(?<=[^\s`\\]) \n(?=\S)", " ", fence.group(1)).strip("\n")
     return re.sub(r"\s+", " ", raw).strip().strip("`").strip()
 
 
 def parse_qa_patches(section: str) -> List[Dict[str, str]]:
-    """`기존:` / `수정:` pairs, fenced or wrapped over several lines, with the item title that locates them."""
+    """`기존:` / `수정:` pairs, fenced or wrapped over several lines; a numbered item without a pair gets an empty `old`."""
+    # Numbered lines inside a code block are content, not items.
+    masked = re.sub(r"(?ms)^[ \t]*```.*?^[ \t]*```", lambda m: re.sub(r"[^\n]", "x", m.group(0)), section)
+    starts = [m.start() for m in re.finditer(r"(?m)^[ \t]*(?:#+[ \t]*)?\d+[.)][ \t]+\S", masked)]
     patches: List[Dict[str, str]] = []
-    for item in re.split(r"(?m)^(?=[ \t]*(?:#+[ \t]*)?\d+[.)][ \t]+\S)", section):
-        title = re.sub(r"\s+", " ", re.split(r"\n\s*[-*]\s", item, maxsplit=1)[0]).strip()[:220]
+    bounds = sorted({0, *starts, len(section)})
+    for begin, end in zip(bounds, bounds[1:]):
+        item = section[begin:end]
+        title = re.sub(r"\s+", " ", re.split(r"\n\s*[-*]\s|\n\s*기존[ \t]*:", item, maxsplit=1)[0]).strip()[:220]
+        found = False
         for m in re.finditer(
-            r"(?ms)^[ \t]*[-*]?[ \t]*기존[ \t]*:(?P<old>.*?)^[ \t]*[-*]?[ \t]*수정[ \t]*:(?P<new>.*?)(?=^[ \t]*[-*]?[ \t]*기존[ \t]*:|^[ \t]*[-*][ \t]|\Z)",
+            r"(?ms)^[ \t]*[-*]?[ \t]*기존[ \t]*:(?P<old>.*?)^[ \t]*[-*]?[ \t]*수정[ \t]*:(?P<new>[ \t\n]*```.*?```[ \t]*\n?|.*?)(?=^[ \t]*[-*]?[ \t]*기존[ \t]*:|^[ \t]*[-*][ \t]|\Z)",
             item,
         ):
-            patches.append({"title": title, "old": _patch_text(m.group("old")), "new": _patch_text(m.group("new"))})
+            old, new = _patch_text(m.group("old")), _patch_text(m.group("new"))
+            # An unfenced fix that adds Korean is an explanation; pasting it would break the command.
+            prose = "```" not in m.group("new") and bool(re.search(r"[가-힣]", new)) and not re.search(r"[가-힣]", old)
+            patches.append({"title": title, "old": old, "new": new, "manual": "1" if prose else ""})
+            found = True
+        if not found and begin in starts:
+            patches.append({"title": title, "old": "", "new": "", "manual": "1"})
     return patches
 
 
+def _value_edges(value: str) -> Tuple[str, str]:
+    """Lookarounds that keep a value from matching inside a longer one, yet let a Korean particle follow it."""
+    after = r"(?![\w-])" if re.search(r"[가-힣]$", value) else r"(?![A-Za-z0-9_-])"
+    return r"(?<![\w-])", after
+
+
 def _apply_patch(body: str, patch: Dict[str, str]) -> Tuple[str, bool]:
-    # Mail wraps lines and shells continue them with ` or \\, so only the tokens have to match.
+    # Mail wraps lines and shells continue them with ` or \\, so compare tokens, not whitespace.
     tokens = [t for t in patch["old"].split() if t not in ("`", "\\")]
-    if len("".join(tokens)) < 12 or not patch["new"] or tokens == patch["new"].split():
+    length = len("".join(tokens))
+    if patch.get("manual") or length < 4 or not patch["new"] or tokens == patch["new"].split():
         return body, False
-    gap = r"(?:[ \t]*[`\\]?[ \t]*\n[ \t]*|[ \t]+)"
-    # Token edges keep `--foo` from matching inside `--foo-bar`.
-    out, n = re.subn(r"(?<![\w-])" + gap.join(map(re.escape, tokens)) + r"(?![\w-])", lambda _m: patch["new"], body)
-    return out, n > 0
+    first, last, size = tokens[0], tokens[-1], len(tokens)
+    before, after = _value_edges(last)
+    spans: List[Tuple[int, int]] = []
+    if size == 1:
+        spans = [m.span() for m in re.finditer(before + re.escape(first) + after, body)]
+    else:
+        words = [m for m in re.finditer(r"\S+", body) if m.group() not in ("`", "\\")]
+        texts = [m.group() for m in words]
+        k = 0
+        while k + size <= len(words):
+            head, tail = texts[k], texts[k + size - 1]
+            if (
+                head.endswith(first)
+                and tail.startswith(last)
+                and not re.search(r"[\w-]$", head[: -len(first)])
+                and re.match(re.escape(last) + after, tail)
+                and texts[k + 1 : k + size - 1] == tokens[1:-1]
+            ):
+                spans.append((words[k].end() - len(first), words[k + size - 1].start() + len(last)))
+                k += size
+            else:
+                k += 1
+    # Short text is only safe to replace when it occurs once.
+    if not spans or (length < 12 and len(spans) > 1):
+        return body, False
+    for begin, end in reversed(spans):
+        body = body[:begin] + patch["new"] + body[end:]
+    return body, True
+
+
+def _carry_patch_through(body: str, patch: Dict[str, str]) -> Tuple[str, List[Tuple[str, str, int]]]:
+    """Follow the values a patch replaced through the rest of the text; return those left for a person to judge."""
+    old, new = ([t.strip("`\"',.()|") for t in patch[k].split() if t not in ("`", "\\")] for k in ("old", "new"))
+    left: List[Tuple[str, str, int]] = []
+    for tag, a0, a1, b0, b1 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if tag != "replace" or a1 - a0 != b1 - b0:
+            continue
+        for was, now in zip(old[a0:a1], new[b0:b1]):
+            # Compare 2026-03-31, not 2026-03-31까지이며.
+            was, now = (re.sub(r"(?<=[\d%])[가-힣]+$", "", t) for t in (was, now))
+            # A fix that still names the old value ("not 9,900 but 12,900") leaves it there on purpose.
+            if was == now or not re.search(r"\w[.,:/\\=_-]\w", was) or was in patch["new"]:
+                continue
+            value = _whole_value(was)
+            blocks = re.split(r"(?ms)(^[ \t]*```.*?^[ \t]*```[ \t]*$)", body)
+            count = sum(len(value.findall(b)) for b in blocks)
+            if not count:
+                continue
+            # Two plans can cost the same and two events share a date, and another command may need the old value.
+            if len(was) < 8 or re.fullmatch(r"[\d.,/-]+%?", was) or any(value.search(b) for b in blocks[1::2]):
+                left.append((was, now, count))
+                continue
+            blocks[::2] = [value.sub(lambda _m: now, b) for b in blocks[::2]]
+            body = "".join(blocks)
+    return body, left
+
+
+def _whole_value(value: str) -> "re.Pattern[str]":
+    return re.compile(r"(?<![\w.,:/\\-])" + re.escape(value) + r"(?![A-Za-z0-9_:/\\-]|[.,]\w)")
+
+
+def _mark_left_values(body: str, left: Dict[str, str]) -> str:
+    """Point at each value a fix changed elsewhere, where the reader meets it; code stays runnable."""
+    blocks = re.split(r"(?ms)(^[ \t]*```.*?^[ \t]*```[ \t]*$|`[^`\n]+`)", body)
+    for was, now in left.items():
+        blocks[::2] = [_whole_value(was).sub(lambda m: f"{m.group(0)}(⚠ 다른 곳은 {now}로 수정됨, 확인 필요)", b) for b in blocks[::2]]
+    return "".join(blocks)
 
 
 def _warn_at_step(body: str, patch: Dict[str, str]) -> str:
@@ -1256,6 +1494,7 @@ def apply_closed_loop_patches(
     judge_md: str,
     qa_md: str,
     mech_audit: Dict[str, Any],
+    ledger: Optional[List[str]] = None,
 ) -> str:
     """Sanitize final text, prepend Section 0 Errata when anomalies or QA contradictions exist, and append Section 6."""
     cleaned = sanitize_text(judge_md)
@@ -1276,18 +1515,33 @@ def apply_closed_loop_patches(
         errata_bullets.append("### [Wave 3.5 적대적 팩트체크 수정 지시 (`CONTRADICTED_WITH_QUOTE`)]")
         patches = parse_qa_patches(contradicted_body)
         unapplied: List[Dict[str, str]] = []
+        to_mark: Dict[str, str] = {}
         for patch in patches:
             cleaned, applied = _apply_patch(cleaned, patch)
-            if not applied:
+            left: List[Tuple[str, str, int]] = []
+            if applied:
+                cleaned, left = _carry_patch_through(cleaned, patch)
+                to_mark.update({was: now for was, now, _n in left})
+            else:
                 unapplied.append(patch)
             errata_bullets.append(
                 f"- **[{'본문 반영됨' if applied else '본문 미반영 — 직접 확인 필요'}]** {patch['title']}\n\n"
-                f"````text\n기존: {patch['old']}\n수정: {patch['new']}\n````"
+                + (f"````text\n기존: {patch['old']}\n수정: {patch['new']}\n````" if patch["old"] else "수정 문구 없음 — 6장의 검수 내용을 확인하십시오.")
+                + (f"\n\n같은 값이 본문에 더 있음: {', '.join(f'{was} ({n}곳)' for was, _now, n in left)} — 본문의 그 자리에 표시했습니다. 같은 뜻이면 함께 고쳐야 합니다." if left else "")
             )
+        # After every patch, because a later one has to find the text as QA copied it.
+        cleaned = _mark_left_values(cleaned, to_mark)
         for patch in reversed(unapplied):
             cleaned = _warn_at_step(cleaned, patch)
         if not patches:
             errata_bullets.append(contradicted_body[:1500])
+
+    conflicts = state_conflicts(cleaned, ledger or [])
+    for c in reversed(conflicts):
+        cleaned = f"{cleaned[:c['end']]}(⚠ 출처 페이지 표시는 {c['state']}){cleaned[c['end']:]}"
+    if conflicts:
+        errata_bullets.append("### [출처 페이지의 현재 상태와 다른 서술]")
+        errata_bullets.extend(f"- `[{c['ref']}]` 본문은 \"{c['claim']}\", 출처 페이지 표시는 **{c['state']}**. 확인 전에는 본문의 상태를 믿지 마십시오." for c in conflicts[:10])
 
     # Mark dead URLs in prose only: a tag inside a code block would break the command.
     blocks = re.split(r"(?ms)(^[ \t]*```.*?^[ \t]*```[ \t]*$)", cleaned)

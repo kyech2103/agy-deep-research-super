@@ -134,6 +134,8 @@ function loadScript(relPath, extra = {}) {
   const sentEmails = [];
   const drafts = [];
   let docSaved = false;
+  const pages = {};
+  const prose = "Official reference text. ".repeat(120);
 
   const makeFileObj = (name, content) => {
     const id = "f-" + (fileSeq++) + "-" + name;
@@ -198,6 +200,7 @@ function loadScript(relPath, extra = {}) {
           setName: (n) => ({ name: n, data: fileContents.get(id) || "" }),
         }),
         moveTo: () => {},
+        setContent: (c) => { fileContents.set(id, c); },
       }),
     },
     DocumentApp: {
@@ -219,7 +222,7 @@ function loadScript(relPath, extra = {}) {
     UrlFetchApp: {
       fetchAll: (reqs) => reqs.map((r) => ({
         getResponseCode: () => (r.url.includes("404") ? 404 : 200),
-        getContentText: () => JSON.stringify({ stargazers_count: 12000, archived: false }),
+        getContentText: () => pages[r.url] ?? JSON.stringify({ stargazers_count: 12000, archived: false }),
       })),
       fetch: (url) => ({ getResponseCode: () => (url.includes("404") ? 404 : 200) }),
     },
@@ -309,16 +312,18 @@ function loadScript(relPath, extra = {}) {
     "- Zero-Shared-SPOF fallback으로 Offscreen Document 또는 Web Push 기반 외부 트리거 구성.",
     "## 4. 검증 근거 및 출처 원장 (Verified Sources & Ledger)",
     '- [E1] | QUOTE:"Service workers are terminated when idle" | https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle',
-    "- https://developer.chrome.com/docs/extensions/reference/api/alarms",
-    "- https://developer.chrome.com/docs/extensions/reference/api/storage",
-    "- https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API",
-    "- https://web.dev/learn/pwa/service-workers",
+    '- [E2] | QUOTE:"Alarms do not fire more than once per 30 seconds" | https://developer.chrome.com/docs/extensions/reference/api/alarms',
+    '- [E3] | QUOTE:"Use chrome.storage.session for ephemeral state" | https://developer.chrome.com/docs/extensions/reference/api/storage',
+    '- [E4] | QUOTE:"Service workers essentially act as proxy servers" | https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API',
+    '- [E5] | QUOTE:"A service worker runs independently of the page" | https://web.dev/learn/pwa/service-workers',
     "- https://nodejs.org/api/vm.html",
     "상세 설계 본문 및 코드 검증 내역. ".repeat(320),
     "AUDIT_COUNTS: claims=6, verified_urls=6, killed_respected=1",
     "AUDIT_SUMMARY: All required aspects verified across 6 live primary URLs.",
   ].join("\n\n");
 
+  for (const [, quote, url] of validReport.matchAll(/QUOTE:"([^"]+)" \| (https:\S+)/g)) pages[url] = `<p>${prose}${quote}</p>`;
+  vm.runInContext("for (const k in PAGE_CACHE_) delete PAGE_CACHE_[k]", ctx); // each real trigger run starts empty
   assert.equal(ctx.ingestStageResultV7_(jobId, "SYNTH_JUDGE", "A", validReport, startMs + 9 * 60000), true);
   const completedJob = ctx.loadJob_(jobId);
   assert.equal(completedJob.state, "COMPLETED");
@@ -339,6 +344,43 @@ function loadScript(relPath, extra = {}) {
   }
   ctx.advanceActiveJobs_(startMs + 5 * 60000);
   assert.equal(ctx.loadJob_(quickId).state, "WAVE3_JUDGE");
+
+  // A topic outside software: neutral roles, page state beats the report, and QA is called for the conflict.
+  const shop = "https://shop.example-mall.kr/plan";
+  const notice = "https://www.gov.kr/notice/1";
+  pages[shop] = `<p>${prose}월 요금 9,900원 상품</p><script>{"availability":"https:\\/\\/schema.org\\/Discontinued"}</script>`;
+  pages[notice] = `<p>${prose}Applications close on March 31, 2026 for all regions</p>`;
+  const rentPlan = ["## PROBLEM", "1. 청년 월세 지원 신청 조건과 마감일 비교", "2. BMW 요금제 가입 가능 여부 비교", "===END_UR_PLAN==="].join("\n");
+  drafts.push({ getMessage: () => ({ getSubject: () => "[UR-PLAN-QUICK] 청년 월세", getPlainBody: () => rentPlan, getBody: () => "" }), deleteDraft: () => {} });
+  sentEmails.length = 0;
+  ctx.detectPlanDraftTriggers_(startMs);
+  drafts.length = 0;
+  const rent = ctx.loadJobIndex_().map((id) => ctx.loadJob_(id)).find((j) => j.title === "청년 월세");
+  assert.equal(rent.domain, "general");
+  assert.ok(sentEmails.length && sentEmails.every((m) => !/API\/SDK|GitHub issues|OAuth scopes/.test(m.body)));
+  const rentW1 = [
+    `[E1] | 요금 월 12,900원 | QUOTE:"월 요금 9,900원 상품 안내 문구" | ${shop}`,
+    `[E2] | 마감 2026-04-30 | QUOTE:"Applications close on March 31, 2026" | ${notice}`,
+    `[E3] | 마감 2026-03-31 | QUOTE:"Applications close on March 31, 2026" | ${notice}`,
+    "해당 고시는 2025-12-31 폐지되고 새 고시가 시행됨", "조사 내용 ".repeat(400),
+  ].join("\n");
+  sentEmails.length = 0;
+  for (const role of rent.w1Roles) ctx.ingestStageResultV7_(rent.jobId, role, "A", rentW1, startMs + 60000);
+  ctx.advanceActiveJobs_(startMs + 5 * 60000);
+  const judgeMail = sentEmails.find((m) => m.body.includes("SYNTH_JUDGE") && m.body.includes("청년 월세")).body;
+  assert.match(judgeMail, /요금 월 12,900원.*PAGE_STATE: Discontinued \| NOT_ON_CITED_PAGE: 12,900/);
+  assert.match(judgeMail, /마감 2026-04-30.*NOT_ON_CITED_PAGE: 2026-04-30/);
+  assert.ok(!/마감 2026-03-31.*NOT_ON_CITED_PAGE/.test(judgeMail));
+  assert.match(judgeMail, /STATUS_AND_VERSION_FACTS[\s\S]*2025-12-31 폐지/);
+  assert.ok(!judgeMail.includes("engineering playbook"));
+  const rentReport = validReport.replace("## 2. 돌파", "청년 월세 지원 신청 조건과 마감일 비교, BMW 요금제 가입 가능 여부 비교. 이 요금제는 현재 판매 중 `[E9]`.\n\n## 2. 돌파").replace("- https://nodejs.org", `- [E9] | ${shop}\n\n- https://nodejs.org`);
+  sentEmails.length = 0;
+  ctx.ingestStageResultV7_(rent.jobId, "SYNTH_JUDGE", "A", rentReport, startMs + 9 * 60000);
+  assert.equal(ctx.loadJob_(rent.jobId).state, "WAVE35_CLOSED_LOOP_QA");
+  assert.match(sentEmails.at(-1).body, /본문 "판매 중" ↔ 출처 페이지 Discontinued/);
+  assert.match(ctx.markStateConflicts_(rentReport, rent), /판매 중\(⚠ 출처 페이지 표시는 Discontinued\)/);
+  assert.equal(ctx.markStateConflicts_(validReport, rent), validReport);
+  ctx.saveJob_({ ...ctx.loadJob_(rent.jobId), state: "COMPLETED", completedAt: startMs });
 
   // Two requests in one tick get their own IDs, and long Korean briefs survive the property size limit.
   const longPlan = ["## PROBLEM", ...Array.from({ length: 12 }, (_, i) => `${i + 1}. 항목${i} ${"한국어 요구사항 ".repeat(20)}`), "===END_UR_PLAN==="].join("\n");
@@ -393,6 +435,8 @@ function loadScript(relPath, extra = {}) {
   assert.equal(loadScript("apps-script/worker.gs").ctx.sanitizeGmailText_(raw), '@app.post("/messages")');
   assert.equal(loadScript("apps-script/master.gs").ctx.sanitizeText_(raw), '@app.post("/messages")');
 }
+
+assert.equal(loadScript("apps-script/master.gs").ctx.sanitizeText_("ssh -L 8787:http://localhost:8787 x --listen http://a.dev:80"), "ssh -L 8787:localhost:8787 x --listen a.dev:80");
 
 // The closing backtick of `https://...` must survive the link cleanup, and none may be invented.
 for (const [raw, want] of [
