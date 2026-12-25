@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline checks (zero network calls): python -I tests/test_deep_research.py"""
 import json
+import os
 import pathlib
 import sys
 import tempfile
@@ -53,6 +54,30 @@ with tempfile.TemporaryDirectory() as d:
 env = {"GMAIL_USER": "a@gmail.com", "WORKER_B_EMAIL": "b@gmail.com"}
 assert (k.u.slot_prefix(0), k.u.slot_recipient(env, "A", 0)) == ("[UR][REQ]", "a+ur@gmail.com")
 assert (k.u.slot_prefix(3), k.u.slot_recipient(env, "B", 3)) == ("[UR-S3][REQ]", "b+ur3@gmail.com")
+
+# Without a real address for account B nothing is sent and no daily ask is spent; there is no default address
+with tempfile.TemporaryDirectory() as d:
+    base = pathlib.Path(d)
+    keep = (k.u.get_base_dir, k.u.send_email_smtp, sys.argv)
+    mailed = []
+    k.u.get_base_dir = lambda: base
+    k.u.send_email_smtp = lambda *a: mailed.append(a)
+    sys.argv = ["deep_research.py", "--title", "t", "--problem", "p"]
+    for line in ("", "WORKER_B_EMAIL=\n", "WORKER_B_EMAIL=account_b_worker@gmail.com\n"):
+        (base / ".env").write_text("GMAIL_USER=a@gmail.com\nGMAIL_APP_PASSWORD=abcdefghijklmnop\n" + line, encoding="utf-8")
+        os.environ.pop("WORKER_B_EMAIL", None)
+        try:
+            k.main()
+            raise AssertionError("sent without an address")
+        except SystemExit as e:
+            assert "[BLOCKED]" in str(e) and "WORKER_B_EMAIL" in str(e), e
+        try:
+            k.u.slot_recipient(k.u.load_env(base), "B", 0)
+            raise AssertionError("made up an address")
+        except RuntimeError:
+            pass
+    assert not mailed and not (base / "usage.json").exists()
+    k.u.get_base_dir, k.u.send_email_smtp, sys.argv = keep
 
 # Gmail wraps links; the reader gets the real address back
 tail = "&source=gmail&ust=1766000000000000&usg=AOvVaw0abc"

@@ -70,7 +70,6 @@ def load_env(base_dir: Path) -> Dict[str, str]:
     ):
         if os.environ.get(key):
             env[key] = os.environ[key].strip()
-    env.setdefault("WORKER_B_EMAIL", "account_b_worker@gmail.com")
     return env
 
 
@@ -134,6 +133,17 @@ def require_credentials(env: Dict[str, str]) -> Tuple[str, str]:
     return user, pw
 
 
+def worker_email(env: Dict[str, str]) -> str:
+    """Account B's address. Never a default: a made-up address could be a stranger's inbox."""
+    addr = env.get("WORKER_B_EMAIL", "").strip()
+    if "@" not in addr or "account_b_worker" in addr:
+        raise RuntimeError(
+            "B 계정 주소가 없거나 예시 그대로입니다. "
+            f"{get_base_dir() / '.env'}에 WORKER_B_EMAIL=<내 B 계정 주소>를 적으세요."
+        )
+    return addr
+
+
 def generate_local_job_id() -> str:
     return "URL6-" + datetime.now(KST).strftime("%Y%m%d-%H%M%S")
 
@@ -152,7 +162,7 @@ def slot_prefix(slot: int) -> str:
 
 
 def slot_recipient(env: Dict[str, str], acct: str, slot: int) -> str:
-    base = env["GMAIL_USER"].strip() if acct == "A" else env.get("WORKER_B_EMAIL", "account_b_worker@gmail.com").strip()
+    base = env["GMAIL_USER"].strip() if acct == "A" else worker_email(env)
     tag = "ur" if slot == 0 else f"ur{slot}"
     return to_plus_alias(base, tag)
 

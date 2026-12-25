@@ -123,6 +123,12 @@ def show_status(base: Path, env: Dict[str, str]) -> int:
     except Exception as e:
         ok = False
         print(f"ACCOUNT_A_IMAP: FAIL {type(e).__name__}: {e}")
+    try:
+        u.worker_email(env)
+        print("ACCOUNT_B_EMAIL: OK")
+    except RuntimeError as e:
+        ok = False
+        print(f"ACCOUNT_B_EMAIL: FAIL {e}")
     res = u.call_webapp(env.get("WORKER_B_WEBAPP_URL", ""), env.get("UR_BRIDGE_SECRET", ""), {"action": "health"}, timeout_sec=20)
     ok = ok and bool(res.get("ok"))
     print("ACCOUNT_B_WEBAPP: " + ("OK" if res.get("ok") else f"FAIL {res.get('error')}"))
@@ -158,6 +164,11 @@ def main() -> int:
         ap.error("--problem 또는 --case가 필요합니다.")
     question = build_question(case)
     check_private(question)
+    try:  # nothing is sent until both accounts are filled in
+        u.require_credentials(env)
+        u.worker_email(env)
+    except RuntimeError as e:
+        raise SystemExit(f"[BLOCKED] {e}")
     count_ask(base)
     t0 = time.time()
     raw, slot = ask_once(base, env, question)

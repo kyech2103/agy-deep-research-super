@@ -56,7 +56,7 @@ python -c "import secrets; print(secrets.token_urlsafe(24))"
 python ~/.ur_solver/deep_research.py --status
 ```
 
-`ACCOUNT_A_IMAP: OK`와 `ACCOUNT_B_WEBAPP: OK`가 나오면 됩니다.
+`ACCOUNT_A_IMAP`, `ACCOUNT_B_EMAIL`, `ACCOUNT_B_WEBAPP`이 모두 `OK`이면 됩니다.
 
 - `UNAUTHORIZED`: 스크립트 속성과 `.env`의 `UR_BRIDGE_SECRET`이 다릅니다.
 - `[TIMEOUT]`: 예약 작업이 켜져 있는지, 조건의 주소가 맞는지 확인하세요.
@@ -64,7 +64,7 @@ python ~/.ur_solver/deep_research.py --status
 
 ## 예전 판(v7)에서 넘어오기
 
-`.env`와 `UR_BRIDGE_SECRET`은 그대로 씁니다. 바꾸기 전에 두 계정의 스크립트와 예약 작업 지시문을 따로 저장해 두세요.
+`.env`와 `UR_BRIDGE_SECRET`은 그대로 씁니다. 다만 `.env`에 `WORKER_B_EMAIL`(내 B 계정 주소)이 있는지 확인하고, 없으면 적습니다. 바꾸기 전에 두 계정의 스크립트와 예약 작업 지시문을 따로 저장해 두세요.
 
 1. 설치 스크립트를 다시 실행합니다. `~/.ur_solver`에 남은 `ur_*.py`와 `setup_wizard.py`는 더 이상 쓰지 않습니다.
 2. **B 계정** Apps Script의 코드를 새 `worker.gs`로 바꾸고 `MASTER_EMAIL`을 다시 적습니다.
