@@ -61,3 +61,14 @@ python ~/.ur_solver/deep_research.py --status
 - `UNAUTHORIZED`: 스크립트 속성과 `.env`의 `UR_BRIDGE_SECRET`이 다릅니다.
 - `[TIMEOUT]`: 예약 작업이 켜져 있는지, 조건의 주소가 맞는지 확인하세요.
 - `[BUSY]`: 우편함마다 15분씩 쉽니다. 몇 분 뒤 다시 실행하세요.
+
+## 예전 판(v7)에서 넘어오기
+
+`.env`와 `UR_BRIDGE_SECRET`은 그대로 씁니다. 바꾸기 전에 두 계정의 스크립트와 예약 작업 지시문을 따로 저장해 두세요.
+
+1. 설치 스크립트를 다시 실행합니다. `~/.ur_solver`에 남은 `ur_*.py`와 `setup_wizard.py`는 더 이상 쓰지 않습니다.
+2. **B 계정** Apps Script의 코드를 새 `worker.gs`로 바꾸고 `MASTER_EMAIL`을 다시 적습니다.
+3. **배포 → 배포 관리 → 수정 → 버전: 새 버전 → 배포**를 누릅니다. 새 배포를 만들지 않으면 주소가 그대로라 `.env`를 고칠 필요가 없습니다.
+4. 두 계정의 [트리거](https://script.google.com/home/triggers)를 지웁니다. B 계정은 `pollWorkerDrafts`, A 계정은 `orchestratorTick`입니다. 새 판은 트리거를 쓰지 않으며, A 계정에는 Apps Script가 필요 없습니다.
+5. 예약 작업 12개의 지시문을 새 [gemini_task_prompt.md](../prompts/gemini_task_prompt.md)로 바꿉니다. Gmail 조건은 그대로 둡니다. 예약 작업의 대화방은 지우지 마세요. 예약도 함께 지워질 수 있습니다.
+6. `--status`로 확인하고 새 질문을 하나 보내 봅니다.
