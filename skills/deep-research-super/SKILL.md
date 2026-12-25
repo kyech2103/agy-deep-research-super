@@ -18,7 +18,13 @@ The user asking for this skill on a problem is the approval to send it. Ask only
 ## Ask
 
 ```bash
-python ~/.ur_solver/deep_research.py --title "<30자 이내>" --problem "<문제 글>"
+python ~/.deep_research_super/deep_research.py --title "<30자 이내>" --problem "<문제 글>"
+```
+
+On Windows PowerShell (which does not expand `~/` for external commands):
+
+```powershell
+python "$env:USERPROFILE\.deep_research_super\deep_research.py" --title "<30자 이내>" --problem "<문제 글>"
 ```
 
 Show `## 지금 답` and `## 이것만 확인하세요` first, trimmed to one screen without changing the causes, branches or numbers. If you see a mistake in them (a wrong date, a claim the problem contradicts), say so. Before the user acts on a legal, money or safety claim, check it at its source yourself: the answer has not been fact-checked. Do not ask the user anything extra.
@@ -30,11 +36,15 @@ For a fault with an unknown cause this is the step that finds it. The first answ
 If a listed branch already covers it, point to that branch; no new call is needed. Otherwise:
 
 ```bash
-python ~/.ur_solver/deep_research.py --case <CASE_ID> --seen "<본 것 그대로>"
+python ~/.deep_research_super/deep_research.py --case <CASE_ID> --seen "<본 것 그대로>"
+```
+
+```powershell
+python "$env:USERPROFILE\.deep_research_super\deep_research.py" --case <CASE_ID> --seen "<본 것 그대로>"
 ```
 
 The earlier answer and the new facts go along by themselves.
 
 - `[BUSY]`: every inbox is resting (15 minutes each). Wait a few minutes and run it again.
-- `[TIMEOUT]`: run it again later. Cases are kept in `~/.ur_solver/asks/`.
+- `[TIMEOUT]`: run it again later. Cases are kept in `~/.deep_research_super/asks/`.
 - `[UPDATE]`: a new version is out. After the answer, tell the user in one line, with the command it printed. Run that command only if they ask.

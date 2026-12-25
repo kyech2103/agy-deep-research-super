@@ -44,9 +44,27 @@ CONTRACT = f"""너는 실제 문제를 겪는 사람을 돕는다. 목표는 최
 답을 받치는 웹 자료의 주소와 한 줄 설명. 없으면 "추론만"이라고 적는다. 지어낸 수치나 출처를 쓰지 않는다."""
 
 
+_SAFE_SECRET_WORDS = r"(?:none|null|nil|undefined|empty|missing|invalid|expired|revoked|required|failed|error|mismatch|true|false|yes|no|ok|set|unset|not\b|<[^>]+>|\*+)"
+
+
 def check_private(text: str) -> None:
-    if re.search(r"[\w.+-]+@[\w-]+\.\w+|(?:password|passwd|비밀번호|api[_ ]?key|token)\s*[:=]\s*\S+|\d{6}-[1-4]\d{6}", text, re.I):
-        raise SystemExit("[BLOCKED] 이메일 주소, 비밀번호, 주민번호로 보이는 내용이 있습니다. 빼고 다시 실행하세요.")
+    if re.search(
+        rf"[\w.+-]+@[\w-]+\.\w+|(?:password|passwd|비밀번호|api[_ ]?key|token)\s*[:=]\s*(?!{_SAFE_SECRET_WORDS}(?:[\s,;.)\]}}]|$))\S+|\d{{6}}-[1-4]\d{{6}}",
+        text,
+        re.I,
+    ):
+        raise SystemExit(
+            "[BLOCKED] 이메일 주소, 비밀번호, 주민번호로 보이는 내용이 있습니다. 빼고 다시 실행하거나 오탐이면 --allow-private를 붙이세요."
+        )
+
+
+def check_daily_cap(base: Path) -> None:
+    with u.acquire_send_lock(base):
+        usage = u.load_usage(base)
+        today = time.strftime("%Y-%m-%d")
+        n = int(usage.get("asks", 0)) if usage.get("asks_date") == today else 0
+        if n >= DAILY_ASKS:
+            raise SystemExit(f"[BLOCKED] 오늘 질문 상한({DAILY_ASKS}번)에 도달했습니다.")
 
 
 def count_ask(base: Path) -> None:
@@ -71,7 +89,14 @@ def build_question(case: Dict) -> str:
 
 def split_answer(raw: str) -> str:
     """What the person reads. A reply without the marker is shown whole rather than lost."""
-    return raw.split(MARK)[-1].strip() if raw.split(MARK)[-1].strip() else raw.strip()
+    parts = re.split(rf"(?m)^\s*{re.escape(MARK)}\s*$", raw, maxsplit=1)
+    if len(parts) == 2 and parts[1].strip():
+        return parts[1].strip()
+    if MARK in raw:
+        tail = raw.split(MARK, 1)[1].strip()
+        if tail:
+            return tail
+    return raw.strip()
 
 
 def ask_once(base: Path, env: Dict[str, str], question: str) -> Tuple[str, str]:
@@ -144,6 +169,7 @@ def main() -> int:
     ap.add_argument("--case", default="")
     ap.add_argument("--seen", default="")
     ap.add_argument("--status", action="store_true")
+    ap.add_argument("--allow-private", action="store_true", help="민감정보 오탐 시 검사 우회")
     a = ap.parse_args()
     base = u.get_base_dir()
     env = u.load_env(base)
@@ -163,15 +189,17 @@ def main() -> int:
     else:
         ap.error("--problem 또는 --case가 필요합니다.")
     question = build_question(case)
-    check_private(question)
+    if not a.allow_private:
+        check_private(question)
     try:  # nothing is sent until both accounts are filled in
         u.require_credentials(env)
         u.worker_email(env)
     except RuntimeError as e:
         raise SystemExit(f"[BLOCKED] {e}")
-    count_ask(base)
+    check_daily_cap(base)
     t0 = time.time()
     raw, slot = ask_once(base, env, question)
+    count_ask(base)
     case["rounds"].append({"answer": split_answer(raw), "raw": raw, "slot": slot, "sec": int(time.time() - t0)})
     path.write_text(json.dumps(case, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"CASE_ID: {case['id']} (round {len(case['rounds'])}, {case['rounds'][-1]['sec']}s)\n")

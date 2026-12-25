@@ -42,8 +42,14 @@ GMAIL_TAIL_RE = re.compile(
 
 
 def get_base_dir() -> Path:
-    env_dir = os.environ.get("UR_SOLVER_DIR", "").strip()
-    base = Path(env_dir) if env_dir else (Path.home() / ".ur_solver")
+    env_dir = (os.environ.get("DEEP_RESEARCH_SUPER_DIR") or os.environ.get("UR_SOLVER_DIR") or "").strip()
+    if env_dir:
+        base = Path(env_dir)
+    else:
+        base = Path.home() / ".deep_research_super"
+        legacy = Path.home() / ".ur_solver"
+        if not base.exists() and (legacy / ".env").exists():
+            base = legacy
     base.mkdir(parents=True, exist_ok=True)
     return base
 
@@ -145,7 +151,7 @@ def worker_email(env: Dict[str, str]) -> str:
 
 
 def generate_local_job_id() -> str:
-    return "URL6-" + datetime.now(KST).strftime("%Y%m%d-%H%M%S")
+    return "DRS-" + datetime.now(KST).strftime("%Y%m%d-%H%M%S")
 
 
 def to_plus_alias(addr: str, tag: str) -> str:
