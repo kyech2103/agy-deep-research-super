@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.request import urlopen
 
 REPO = "kyech2103/agy-deep-research-super"
-VERSION = "8.0.1"  # 정식 버전을 낼 때 태그와 같은 숫자로 올린다
+VERSION = "8.1.0"  # 정식 버전을 낼 때 태그와 같은 숫자로 올린다
 HERE = Path(__file__).resolve().parent
 CLONE = HERE.parent
 # 저장소의 파일 → 설치된 폴더. 없는 폴더는 설치하지 않은 것이므로 건너뛴다
