@@ -71,4 +71,5 @@ python ~/.ur_solver/deep_research.py --status
 3. **배포 → 배포 관리 → 수정 → 버전: 새 버전 → 배포**를 누릅니다. 새 배포를 만들지 않으면 주소가 그대로라 `.env`를 고칠 필요가 없습니다.
 4. 두 계정의 [트리거](https://script.google.com/home/triggers)를 지웁니다. B 계정은 `pollWorkerDrafts`, A 계정은 `orchestratorTick`입니다. 새 판은 트리거를 쓰지 않으며, A 계정에는 Apps Script가 필요 없습니다.
 5. 예약 작업 12개의 지시문을 새 [gemini_task_prompt.md](../prompts/gemini_task_prompt.md)로 바꿉니다. Gmail 조건은 그대로 둡니다. 예약 작업의 대화방은 지우지 마세요. 예약도 함께 지워질 수 있습니다.
-6. `--status`로 확인하고 새 질문을 하나 보내 봅니다.
+6. 제미나이 웹 스킬이나 Gem에서 `[UR-PLAN]` 초안을 만들던 옛 지시문을 [gemini_web_skill.md](../prompts/gemini_web_skill.md)로 바꿉니다. 4번에서 A 계정 트리거를 지우면 옛 지시문은 더 이상 답을 받지 못합니다.
+7. `--status`로 확인하고 새 질문을 하나 보내 봅니다.
