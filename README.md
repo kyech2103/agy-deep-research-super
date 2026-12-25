@@ -25,6 +25,15 @@ python ~/.ur_solver/deep_research.py --case <CASE_ID> --seen "<본 것 그대로
 
 원인을 모르는 고장은 첫 답이 **볼 곳**을 알려 주고, 2번이 **원인**을 좁힙니다. 첫 답의 1순위를 확정된 원인으로 보지 마세요.
 
+## 제미나이 웹과 휴대폰에서 쓰기
+
+PC 없이 제미나이 대화창에서 바로 같은 방식으로 답하게 할 수 있습니다. 메일과 예약 작업을 거치지 않습니다.
+
+1. 제미나이 웹의 **맞춤설정 → 스킬 → 만들기**에서 [gemini_web_skill.md](prompts/gemini_web_skill.md)의 내용을 요청 사항에 붙여넣습니다.
+2. 새 대화에서 스킬을 불러 문제를 적고, 보고 온 것은 같은 대화에 이어 적습니다. 다른 문제는 새 대화에서 시작합니다.
+
+답 앞에 생각 메모가 길게 나옵니다. `지금 답`부터 읽으면 됩니다.
+
 ## 알아 둘 점
 
 - 보통 1~2분, 우편함이 모두 쉬는 중이면 6분쯤 걸립니다. 하루 60번까지 묻습니다.
@@ -66,6 +75,7 @@ scripts/gemini_mail.py          메일 보내기와 답 가져오기
 scripts/install.ps1, install.sh 설치
 apps-script/worker.gs           B 계정 임시보관함 연결
 prompts/gemini_task_prompt.md   Gemini 예약 작업에 넣는 지시문
+prompts/gemini_web_skill.md     제미나이 웹 스킬에 넣는 지시문
 skills/deep-research-super/     Claude Code, Antigravity 스킬
 tests/                          네트워크 없이 도는 테스트
 ```
@@ -77,4 +87,4 @@ node tests/test_worker.mjs
 
 ## 예전 판
 
-여러 단계로 조사해 긴 보고서를 만들던 v7은 [`v7-final`](https://github.com/kyech2103/agy-deep-research-super/tree/v7-final) 태그에 있습니다. PC를 끄고 쓰는 클라우드 실행, 모바일 연동, Google Docs 저장은 v7에만 있습니다. v7을 쓰고 있었다면 [넘어오는 순서](docs/SETUP_GUIDE.md#예전-판v7에서-넘어오기)를 따라 주세요.
+여러 단계로 조사해 긴 보고서를 만들던 v7은 [`v7-final`](https://github.com/kyech2103/agy-deep-research-super/tree/v7-final) 태그에 있습니다. 여러 단계 조사, Google Docs 저장, 자동 검수는 v7에만 있습니다. v7을 쓰고 있었다면 [넘어오는 순서](docs/SETUP_GUIDE.md#예전-판v7에서-넘어오기)를 따라 주세요.
