@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Offline checks (zero network calls): python -I tests/test_deep_research.py"""
+import json
+import pathlib
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+import deep_research as k  # noqa: E402
+
+
+def blocked(fn, *args) -> bool:
+    try:
+        fn(*args)
+    except SystemExit:
+        return True
+    return False
+
+
+# Private text never leaves; ordinary problems do
+for text in ("메일은 someone@example.com", "비밀번호: abc123", "900101-1234567"):
+    assert blocked(k.check_private, text), text
+k.check_private("비밀번호를 잊었을 때 어떻게 하나요? 오류 29238, 14:53:19.770")
+
+# Only the part under the marker is shown; a reply without it is shown whole
+assert k.split_answer(f"## 생각\n메모\n{k.MARK}\n## 지금 답\n답") == "## 지금 답\n답"
+assert k.split_answer("## 지금 답\n답") == "## 지금 답\n답"
+
+# A follow-up carries the earlier answer and what was seen
+q = k.build_question({"title": "제목", "problem": "문제", "rounds": [{"answer": "첫 답", "seen": "본 것"}]})
+assert "첫 답" in q and "본 것" in q and "처음부터 다시" in q
+
+# The daily cap stops the next call, keeps other counters, and resets on a new day
+with tempfile.TemporaryDirectory() as d:
+    base = pathlib.Path(d)
+    usage = base / "usage.json"
+    usage.write_text(json.dumps({"count": 3, "asks": k.DAILY_ASKS, "asks_date": "2000-01-01"}), encoding="utf-8")
+    k.count_ask(base)
+    now = json.loads(usage.read_text(encoding="utf-8"))
+    assert now["asks"] == 1 and now["count"] == 3
+    usage.write_text(json.dumps({**now, "asks": k.DAILY_ASKS}), encoding="utf-8")
+    assert blocked(k.count_ask, base)
+
+# Each slot rests 15 minutes; the longest-rested one goes first, and the accounts are counted apart
+with tempfile.TemporaryDirectory() as d:
+    base = pathlib.Path(d)
+    now = time.time()
+    (base / "slot_history.json").write_text(json.dumps({"A": {"0": now - 1000, "1": now - 2000, **{str(s): now for s in range(2, 6)}}}), encoding="utf-8")
+    assert [k.u.take_slot(base, "A") for _ in range(3)] == [1, 0, None]
+    assert sorted(k.u.take_slot(base, "B") for _ in range(6)) == list(range(6)) and k.u.take_slot(base, "B") is None
+
+env = {"GMAIL_USER": "a@gmail.com", "WORKER_B_EMAIL": "b@gmail.com"}
+assert (k.u.slot_prefix(0), k.u.slot_recipient(env, "A", 0)) == ("[UR][REQ]", "a+ur@gmail.com")
+assert (k.u.slot_prefix(3), k.u.slot_recipient(env, "B", 3)) == ("[UR-S3][REQ]", "b+ur3@gmail.com")
+
+# Gmail wraps links; the reader gets the real address back
+tail = "&source=gmail&ust=1766000000000000&usg=AOvVaw0abc"
+assert k.u.sanitize_text(f"see https://www.google.com/url?q=https://a.dev/x{tail} ok") == "see https://a.dev/x ok"
+assert k.u.sanitize_text(f"(`https://a.dev/x%60{tail}) ok") == "(`https://a.dev/x`) ok"
+
+# One question end to end: a silent account A is followed by a resend to B, whose answer wins
+with tempfile.TemporaryDirectory() as d:
+    sent = []
+    clock = [1_800_000_000.0]
+    k.u.send_email_smtp = lambda user, pw, to, subject, body: sent.append((to, subject, body))
+    k.u.poll_account_a_drafts = lambda user, pw, job: []
+    k.u.poll_account_b_webapp = lambda env, job: [{"body": "B의 답"}]
+    k.time.time = lambda: clock[0]
+    k.time.sleep = lambda s: clock.__setitem__(0, clock[0] + s)
+    got = k.ask_once(pathlib.Path(d), {**env, "GMAIL_APP_PASSWORD": "abcdefghijklmnop"}, "질문 글")
+    assert got == ("B의 답", "B0"), got
+    assert [to.split("+")[0] for to, _, _ in sent] == ["a", "b"] and all("질문 글" in b and k.CONTRACT in b for _, _, b in sent)
+
+print("deep_research tests passed")

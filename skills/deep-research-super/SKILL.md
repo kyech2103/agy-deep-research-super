@@ -1,0 +1,39 @@
+---
+name: deep-research-super
+description: Get the best available answer (and a runner-up) to a real problem - daily life, research, field work, coding, business - in a minute or two through the user's own Gemini web accounts, together with the one or two things to look at that would change the answer. Use when the user is stuck on a cause or a decision, asks for "deep-research-super" or "딥리서치 슈퍼", or comes back with what they saw.
+---
+
+# deep-research-super
+
+One Gemini web call, usually 1-2 minutes, up to about 6 when the inboxes are resting. Give the command at least 9 minutes. The answer is about 2,000 characters. Do not send the same problem twice to double-check it: Gemini tends to copy its earlier answer. Continue the case with `--seen` instead.
+
+## Before you send
+
+1. Collect what is already knowable yourself: files, logs, photos, earlier messages. Do not make the user type what you can read.
+2. Write the problem in plain Korean in this order: what it is, what happened when, what was tried and what came of it, limits, what is unknown (`모름: ...`). Keep exact error texts and numbers. Never add a fact the user did not give, and never write your own guess at the cause into it.
+3. Leave out names, emails, passwords, serial numbers and the company's name. The text leaves this computer.
+
+The user asking for this skill on a problem is the approval to send it. Ask only if the text would have to contain something private.
+
+## Ask
+
+```bash
+python ~/.ur_solver/deep_research.py --title "<30자 이내>" --problem "<문제 글>"
+```
+
+Show `## 지금 답` and `## 이것만 확인하세요` first, trimmed to one screen without changing the causes, branches or numbers. If you see a mistake in them (a wrong date, a claim the problem contradicts), say so. Before the user acts on a legal, money or safety claim, check it at its source yourself: the answer has not been fact-checked. Do not ask the user anything extra.
+
+## When the user comes back with what they saw
+
+For a fault with an unknown cause this is the step that finds it. The first answer mostly says where to look, so do not present its top cause as settled.
+
+If a listed branch already covers it, point to that branch; no new call is needed. Otherwise:
+
+```bash
+python ~/.ur_solver/deep_research.py --case <CASE_ID> --seen "<본 것 그대로>"
+```
+
+The earlier answer and the new facts go along by themselves.
+
+- `[BUSY]`: every inbox is resting (15 minutes each). Wait a few minutes and run it again.
+- `[TIMEOUT]`: run it again later. Cases are kept in `~/.ur_solver/asks/`.
