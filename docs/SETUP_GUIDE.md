@@ -37,7 +37,7 @@ python -c "import secrets; print(secrets.token_urlsafe(24))"
 ## 4. Gemini 예약 작업 12개
 
 > [!IMPORTANT]
-> `gemini.google.com/scheduled`에서 바로 만들면 모델을 고를 수 없어 낮은 모델로 고정될 수 있습니다. `gemini.google.com/app`의 **태스크** 탭에서 모델을 `Neon`으로 고른 뒤 만드세요.
+> `gemini.google.com/scheduled`에서 바로 만들면 모델을 고를 수 없어 낮은 모델로 고정될 수 있습니다. `gemini.google.com/app`의 **태스크** 탭에서 모델을 `Neon`으로 고른 뒤 만드세요. 만든 뒤에는 작업의 **채팅으로 이동**을 눌러 입력창에 `Neon`이 보이는지 확인합니다. 이 대화방을 지우면 예약 작업도 멈출 수 있으니 지우지 마세요.
 
 계정마다 6개씩 만듭니다. `<A>`는 A 계정 주소, `<계정>`은 작업을 만드는 계정의 아이디입니다.
 
