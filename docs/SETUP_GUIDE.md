@@ -13,12 +13,12 @@ A 계정은 질문을 보내고, 두 계정의 Gemini가 답합니다.
 ./scripts/install.sh            # macOS, Linux
 ```
 
-`~/.ur_solver`에 도구와 `.env`가, Claude Code와 Antigravity에 스킬이 들어갑니다.
+`~/.deep_research_super`에 도구와 `.env`가, Claude Code와 Antigravity에 스킬이 들어갑니다. (기존 `~/.ur_solver/.env`가 있으면 자동으로 복사해 옵니다.)
 
 ## 2. A 계정 앱 비밀번호
 
 1. A 계정으로 [앱 비밀번호](https://myaccount.google.com/apppasswords)를 만듭니다.
-2. `~/.ur_solver/.env`에 `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `WORKER_B_EMAIL`을 적습니다.
+2. `~/.deep_research_super/.env`에 `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `WORKER_B_EMAIL`을 적습니다.
 3. 아래 명령으로 만든 값을 `UR_BRIDGE_SECRET`에 적습니다.
 
 ```bash
@@ -27,7 +27,7 @@ python -c "import secrets; print(secrets.token_urlsafe(24))"
 
 ## 3. B 계정 Apps Script
 
-1. B 계정으로 [script.google.com](https://script.google.com)에서 새 프로젝트를 만들고 [worker.gs](../apps-script/worker.gs)를 붙여넣습니다.
+1. B 계정으로 [script.google.com](https://script.google.com)에서 새 프로젝트(예: `딥리서치 슈퍼 - Worker B`)를 만들고 [worker.gs](../apps-script/worker.gs)를 붙여넣습니다.
 2. `MASTER_EMAIL`을 A 계정 주소로 바꿉니다.
 3. **프로젝트 설정 → 스크립트 속성**에 `UR_BRIDGE_SECRET`을 추가하고 2단계와 같은 값을 넣습니다.
 4. `runSelfCheck`를 실행해 권한을 허용합니다.
@@ -43,8 +43,8 @@ python -c "import secrets; print(secrets.token_urlsafe(24))"
 
 | 작업 | Gmail 조건 |
 | :--- | :--- |
-| S0 | `from:<A> to:<계정>+ur@gmail.com subject:"[UR][REQ]["` |
-| S1~S5 | `from:<A> to:<계정>+urN@gmail.com subject:"[UR-SN][REQ]["` (N = 1~5) |
+| `딥리서치 슈퍼 - Slot 0` | `from:<A> to:<계정>+ur@gmail.com subject:"[UR][REQ]["` |
+| `딥리서치 슈퍼 - Slot 1`~`Slot 5` | `from:<A> to:<계정>+urN@gmail.com subject:"[UR-SN][REQ]["` (N = 1~5) |
 
 `to:` 조건을 빼면 A 계정의 작업이 보낸편지함에 있는 B 계정용 질문까지 처리합니다.
 
@@ -53,8 +53,10 @@ python -c "import secrets; print(secrets.token_urlsafe(24))"
 ## 5. 확인
 
 ```bash
-python ~/.ur_solver/deep_research.py --status
+python ~/.deep_research_super/deep_research.py --status
 ```
+
+Windows PowerShell에서는 `python "$env:USERPROFILE\.deep_research_super\deep_research.py" --status`로 실행합니다.
 
 `ACCOUNT_A_IMAP`, `ACCOUNT_B_EMAIL`, `ACCOUNT_B_WEBAPP`이 모두 `OK`이면 됩니다.
 
@@ -66,7 +68,7 @@ python ~/.ur_solver/deep_research.py --status
 
 `.env`와 `UR_BRIDGE_SECRET`은 그대로 씁니다. 다만 `.env`에 `WORKER_B_EMAIL`(내 B 계정 주소)이 있는지 확인하고, 없으면 적습니다. 바꾸기 전에 두 계정의 스크립트와 예약 작업 지시문을 따로 저장해 두세요.
 
-1. 설치 스크립트를 다시 실행합니다. `~/.ur_solver`에 남은 `ur_*.py`와 `setup_wizard.py`는 더 이상 쓰지 않습니다.
+1. 설치 스크립트를 다시 실행합니다. 예전 `~/.ur_solver`에 남은 `ur_*.py`와 `setup_wizard.py`는 더 이상 쓰지 않습니다.
 2. **B 계정** Apps Script의 코드를 새 `worker.gs`로 바꾸고 `MASTER_EMAIL`을 다시 적습니다.
 3. **배포 → 배포 관리 → 수정 → 버전: 새 버전 → 배포**를 누릅니다. 새 배포를 만들지 않으면 주소가 그대로라 `.env`를 고칠 필요가 없습니다.
 4. 두 계정의 [트리거](https://script.google.com/home/triggers)를 지웁니다. B 계정은 `pollWorkerDrafts`, A 계정은 `orchestratorTick`입니다. 새 판은 트리거를 쓰지 않으며, A 계정에는 Apps Script가 필요 없습니다.

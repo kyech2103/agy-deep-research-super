@@ -19,13 +19,22 @@ def blocked(fn, *args) -> bool:
     return False
 
 
-# Private text never leaves; ordinary problems do
-for text in ("메일은 someone@example.com", "비밀번호: abc123", "900101-1234567"):
+# Private text never leaves; ordinary problems and status keywords do
+for text in ("메일은 someone@example.com", "비밀번호: abc123", "token: ghp_123456789", "900101-1234567"):
     assert blocked(k.check_private, text), text
-k.check_private("비밀번호를 잊었을 때 어떻게 하나요? 오류 29238, 14:53:19.770")
+for text in (
+    "비밀번호를 잊었을 때 어떻게 하나요? 오류 29238, 14:53:19.770",
+    "token: expired",
+    "api_key=None",
+    "password: invalid",
+    "token: <redacted>",
+):
+    k.check_private(text)
 
-# Only the part under the marker is shown; a reply without it is shown whole
+# Only the part under the first standalone marker is shown; a reply without it is shown whole
 assert k.split_answer(f"## 생각\n메모\n{k.MARK}\n## 지금 답\n답") == "## 지금 답\n답"
+assert k.split_answer(f"## 생각\n메모\n{k.MARK}\n## 지금 답\n구분자 `{k.MARK}` 설명") == f"## 지금 답\n구분자 `{k.MARK}` 설명"
+assert k.split_answer(f"## 생각\n메모\n{k.MARK}\n## 지금 답\n앞\n{k.MARK}\n뒤") == f"## 지금 답\n앞\n{k.MARK}\n뒤"
 assert k.split_answer("## 지금 답\n답") == "## 지금 답\n답"
 
 # A follow-up carries the earlier answer and what was seen
@@ -41,7 +50,52 @@ with tempfile.TemporaryDirectory() as d:
     now = json.loads(usage.read_text(encoding="utf-8"))
     assert now["asks"] == 1 and now["count"] == 3
     usage.write_text(json.dumps({**now, "asks": k.DAILY_ASKS}), encoding="utf-8")
+    assert blocked(k.check_daily_cap, base)
     assert blocked(k.count_ask, base)
+    assert json.loads(usage.read_text(encoding="utf-8"))["asks"] == k.DAILY_ASKS
+
+# Failed sends do not burn daily quota; a successful answer increments it by 1, and --allow-private bypasses false positives
+with tempfile.TemporaryDirectory() as d:
+    base = pathlib.Path(d)
+    today = time.strftime("%Y-%m-%d")
+    usage = base / "usage.json"
+    usage.write_text(json.dumps({"asks": 2, "asks_date": today}), encoding="utf-8")
+    (base / ".env").write_text("GMAIL_USER=a@gmail.com\nGMAIL_APP_PASSWORD=abcdefghijklmnop\nWORKER_B_EMAIL=b@gmail.com\n", encoding="utf-8")
+    keep = (k.u.get_base_dir, k.ask_once, sys.argv)
+    try:
+        k.u.get_base_dir = lambda: base
+        sys.argv = ["deep_research.py", "--title", "t", "--problem", "p"]
+        for err in ("[BUSY]", "[TIMEOUT]"):
+            k.ask_once = lambda *a, e=err: (_ for _ in ()).throw(SystemExit(e))
+            assert blocked(k.main)
+            assert json.loads(usage.read_text(encoding="utf-8"))["asks"] == 2
+        sys.argv = ["deep_research.py", "--title", "t", "--problem", "contact a@b.co", "--allow-private"]
+        k.ask_once = lambda *a: (f"## 생각\n메모\n{k.MARK}\n## 지금 답\n성공", "A0")
+        assert k.main() == 0
+        assert json.loads(usage.read_text(encoding="utf-8"))["asks"] == 3
+    finally:
+        k.u.get_base_dir, k.ask_once, sys.argv = keep
+
+# New job ID prefix DRS- matches the existing mail regex; base dir defaults to .deep_research_super with legacy fallback
+jid = k.u.generate_local_job_id()
+assert jid.startswith("DRS-") and k.u.RES_SUBJECT_RE.match(f"[UR][RES][{jid}][ASK] 답변"), jid
+with tempfile.TemporaryDirectory() as d:
+    fake_home = pathlib.Path(d)
+    keep_home = (k.u.Path.home, os.environ.pop("DEEP_RESEARCH_SUPER_DIR", None), os.environ.pop("UR_SOLVER_DIR", None))
+    try:
+        k.u.Path.home = classmethod(lambda cls: fake_home)
+        legacy = fake_home / ".ur_solver"
+        legacy.mkdir()
+        (legacy / ".env").write_text("GMAIL_USER=a@gmail.com\n", encoding="utf-8")
+        assert k.u.get_base_dir() == legacy
+        (fake_home / ".deep_research_super").mkdir()
+        assert k.u.get_base_dir() == fake_home / ".deep_research_super"
+    finally:
+        k.u.Path.home = classmethod(lambda cls, orig=keep_home[0]: orig())
+        if keep_home[1] is not None:
+            os.environ["DEEP_RESEARCH_SUPER_DIR"] = keep_home[1]
+        if keep_home[2] is not None:
+            os.environ["UR_SOLVER_DIR"] = keep_home[2]
 
 # Each slot rests 15 minutes; the longest-rested one goes first, and the accounts are counted apart
 with tempfile.TemporaryDirectory() as d:

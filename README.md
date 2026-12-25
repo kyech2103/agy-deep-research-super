@@ -11,11 +11,13 @@ Claude Code나 Antigravity에서 `/deep-research-super` 뒤에 상황을 평소 
 
 ```bash
 # 1. 묻기
-python ~/.ur_solver/deep_research.py --title "<30자 이내>" --problem "<상황>"
+python ~/.deep_research_super/deep_research.py --title "<30자 이내>" --problem "<상황>"
 
 # 2. 보고 온 것을 한 줄 더해 좁히기
-python ~/.ur_solver/deep_research.py --case <CASE_ID> --seen "<본 것 그대로>"
+python ~/.deep_research_super/deep_research.py --case <CASE_ID> --seen "<본 것 그대로>"
 ```
+
+Windows PowerShell에서는 `~/` 대신 `"$env:USERPROFILE\.deep_research_super\deep_research.py"`를 씁니다.
 
 답은 이런 모양입니다.
 
@@ -39,7 +41,7 @@ PC 없이 제미나이 대화창에서 바로 같은 방식으로 답하게 할 
 - 보통 1~2분, 우편함이 모두 쉬는 중이면 6분쯤 걸립니다. 하루 60번까지 묻습니다.
 - 답의 사실과 출처는 따로 검수하지 않습니다. 법, 돈, 안전이 걸린 내용은 원문을 확인하세요.
 - Gemini 예약 작업은 같은 대화방에서 계속 답합니다. 같은 문제를 다시 보내면 예전 답을 베낄 수 있으니, 다시 묻지 말고 2번으로 이어 가세요.
-- 이메일 주소, 비밀번호, 주민번호로 보이는 내용이 있으면 보내지 않습니다.
+- 이메일 주소, 비밀번호, 주민번호로 보이는 내용이 있으면 보내지 않습니다. `token: expired` 같은 일반 오류 문구는 통과하며, 오탐이면 `--allow-private`로 보낼 수 있습니다.
 
 ## 동작 방식
 
@@ -63,20 +65,23 @@ Python 3.10 이상이면 되고, 추가 패키지는 없습니다. 계정 설정
 ```
 
 ```bash
+```bash
 ./scripts/install.sh            # macOS, Linux
-python ~/.ur_solver/deep_research.py --status
+python ~/.deep_research_super/deep_research.py --status
 ```
+
+(기존 `~/.ur_solver/.env`만 남아 있는 환경도 자동으로 인식합니다.)
 
 ## 새 버전 알림
 
 `deep_research.py`를 실행하면 하루 한 번 GitHub에 새 정식 버전이 있는지 묻고, 있으면 `[UPDATE]` 줄로 알려 줍니다. 저절로 바뀌지는 않습니다. 받으려면 함께 나온 명령을 실행합니다.
 
 ```bash
-python ~/.ur_solver/updates.py
+python ~/.deep_research_super/updates.py
 ```
 
 - 직접 고친 코드가 있으면 아무것도 바꾸지 않고 멈춥니다. 직접 고친 문서는 그대로 두고 새 내용을 옆에 `.new` 파일로 넣습니다.
-- `~/.ur_solver/.env`와 지난 질문은 건드리지 않습니다. 휴대폰용 제미나이 스킬, `worker.gs`, 예약 작업 지시문은 직접 다시 붙여넣어야 하며, 바뀌면 Release 설명에 적습니다.
+- `~/.deep_research_super/.env`와 지난 질문은 건드리지 않습니다. 휴대폰용 제미나이 스킬, `worker.gs`, 예약 작업 지시문은 직접 다시 붙여넣어야 하며, 바뀌면 Release 설명에 적습니다.
 - GitHub에는 버전 번호만 묻고 질문이나 개인 자료는 보내지 않습니다. 끄려면 환경 변수 `NO_UPDATE_NOTIFIER=1`을 설정합니다.
 - **v8.0.0 전에 설치했다면** 알림 기능이 없으므로, 저장소를 새로 받아 설치를 한 번 다시 해야 합니다.
 
