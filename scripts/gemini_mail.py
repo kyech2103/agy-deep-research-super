@@ -48,7 +48,7 @@ def get_base_dir() -> Path:
     else:
         base = Path.home() / ".deep_research_super"
         legacy = Path.home() / ".ur_solver"
-        if not base.exists() and (legacy / ".env").exists():
+        if not (base / ".env").exists() and (legacy / ".env").exists():
             base = legacy
     base.mkdir(parents=True, exist_ok=True)
     return base

@@ -1,19 +1,27 @@
 $ErrorActionPreference = "Stop"
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $AppDir = Join-Path $HOME ".deep_research_super"
-$LegacyEnv = Join-Path $HOME ".ur_solver\.env"
+$LegacyDir = Join-Path $HOME ".ur_solver"
 New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
 
 foreach ($f in @("deep_research.py", "gemini_mail.py", "updates.py")) {
     Copy-Item -Force (Join-Path $Repo "scripts\$f") (Join-Path $AppDir $f)
 }
+foreach ($state in @(".env", "slot_history.json", "usage.json")) {
+    $dst = Join-Path $AppDir $state
+    $src = Join-Path $LegacyDir $state
+    if (-not (Test-Path $dst) -and (Test-Path $src)) {
+        Copy-Item $src $dst
+    }
+}
+$LegacyAsks = Join-Path $LegacyDir "asks"
+$AppAsks = Join-Path $AppDir "asks"
+if ((Test-Path $LegacyAsks) -and -not (Test-Path $AppAsks)) {
+    Copy-Item -Recurse $LegacyAsks $AppAsks
+}
 $EnvPath = Join-Path $AppDir ".env"
 if (-not (Test-Path $EnvPath)) {
-    if (Test-Path $LegacyEnv) {
-        Copy-Item $LegacyEnv $EnvPath
-    } else {
-        Copy-Item (Join-Path $Repo ".env.example") $EnvPath
-    }
+    Copy-Item (Join-Path $Repo ".env.example") $EnvPath
 }
 foreach ($d in @(".claude\skills\deep-research-super", ".gemini\config\skills\deep_research_super")) {
     $dir = Join-Path $HOME $d

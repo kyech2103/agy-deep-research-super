@@ -82,6 +82,7 @@ python ~/.deep_research_super/updates.py
 
 - 직접 고친 코드가 있으면 아무것도 바꾸지 않고 멈춥니다. 직접 고친 문서는 그대로 두고 새 내용을 옆에 `.new` 파일로 넣습니다.
 - `~/.deep_research_super/.env`와 지난 질문은 건드리지 않습니다. 휴대폰용 제미나이 스킬, `worker.gs`, 예약 작업 지시문은 직접 다시 붙여넣어야 하며, 바뀌면 Release 설명에 적습니다.
+- **v8.0.x(`~/.ur_solver`) 사용자**: `python ~/.ur_solver/updates.py`로 받아도 그대로 `~/.ur_solver`에서 끊김 없이 동작합니다. 저장소를 다시 받아 설치 스크립트를 실행하면 `.env`, `usage.json`, `slot_history.json`, `asks/`를 `~/.deep_research_super`로 자동 복사합니다.
 - GitHub에는 버전 번호만 묻고 질문이나 개인 자료는 보내지 않습니다. 끄려면 환경 변수 `NO_UPDATE_NOTIFIER=1`을 설정합니다.
 - **v8.0.0 전에 설치했다면** 알림 기능이 없으므로, 저장소를 새로 받아 설치를 한 번 다시 해야 합니다.
 

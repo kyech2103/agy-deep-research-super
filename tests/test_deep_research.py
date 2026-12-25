@@ -88,8 +88,11 @@ with tempfile.TemporaryDirectory() as d:
         legacy.mkdir()
         (legacy / ".env").write_text("GMAIL_USER=a@gmail.com\n", encoding="utf-8")
         assert k.u.get_base_dir() == legacy
-        (fake_home / ".deep_research_super").mkdir()
-        assert k.u.get_base_dir() == fake_home / ".deep_research_super"
+        new_dir = fake_home / ".deep_research_super"
+        new_dir.mkdir()
+        assert k.u.get_base_dir() == legacy
+        (new_dir / ".env").write_text("GMAIL_USER=b@gmail.com\n", encoding="utf-8")
+        assert k.u.get_base_dir() == new_dir
     finally:
         k.u.Path.home = classmethod(lambda cls, orig=keep_home[0]: orig())
         if keep_home[1] is not None:
