@@ -67,11 +67,27 @@ Python 3.10 이상이면 되고, 추가 패키지는 없습니다. 계정 설정
 python ~/.ur_solver/deep_research.py --status
 ```
 
+## 새 버전 알림
+
+`deep_research.py`를 실행하면 하루 한 번 GitHub에 새 정식 버전이 있는지 묻고, 있으면 `[UPDATE]` 줄로 알려 줍니다. 저절로 바뀌지는 않습니다. 받으려면 함께 나온 명령을 실행합니다.
+
+```bash
+python ~/.ur_solver/updates.py
+```
+
+- 직접 고친 코드가 있으면 아무것도 바꾸지 않고 멈춥니다. 직접 고친 문서는 그대로 두고 새 내용을 옆에 `.new` 파일로 넣습니다.
+- `~/.ur_solver/.env`와 지난 질문은 건드리지 않습니다. 휴대폰용 제미나이 스킬, `worker.gs`, 예약 작업 지시문은 직접 다시 붙여넣어야 하며, 바뀌면 Release 설명에 적습니다.
+- GitHub에는 버전 번호만 묻고 질문이나 개인 자료는 보내지 않습니다. 끄려면 환경 변수 `NO_UPDATE_NOTIFIER=1`을 설정합니다.
+- **v8.0.0 전에 설치했다면** 알림 기능이 없으므로, 저장소를 새로 받아 설치를 한 번 다시 해야 합니다.
+
+새 버전을 낼 때는 `updates.py`의 `VERSION`을 올려 푸시한 뒤, 같은 숫자의 태그(예: `v8.1.0`)로 GitHub Release를 만듭니다. Release를 만들어야 알림이 갑니다.
+
 ## 구조
 
 ```text
 scripts/deep_research.py        질문 지침과 명령
 scripts/gemini_mail.py          메일 보내기와 답 가져오기
+scripts/updates.py              새 버전 알림과 받기
 scripts/install.ps1, install.sh 설치
 apps-script/worker.gs           B 계정 임시보관함 연결
 prompts/gemini_task_prompt.md   Gemini 예약 작업에 넣는 지시문
@@ -82,6 +98,7 @@ tests/                          네트워크 없이 도는 테스트
 
 ```bash
 python -I tests/test_deep_research.py
+python -I tests/test_updates.py
 node tests/test_worker.mjs
 ```
 

@@ -3,7 +3,7 @@ $Repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $UrDir = Join-Path $HOME ".ur_solver"
 New-Item -ItemType Directory -Force -Path $UrDir | Out-Null
 
-foreach ($f in @("deep_research.py", "gemini_mail.py")) {
+foreach ($f in @("deep_research.py", "gemini_mail.py", "updates.py")) {
     Copy-Item -Force (Join-Path $Repo "scripts\$f") (Join-Path $UrDir $f)
 }
 if (-not (Test-Path (Join-Path $UrDir ".env"))) {

@@ -3,7 +3,7 @@ set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ur="${HOME}/.ur_solver"
 mkdir -p "$ur"
-cp -f "$repo/scripts/deep_research.py" "$repo/scripts/gemini_mail.py" "$ur/"
+cp -f "$repo/scripts/deep_research.py" "$repo/scripts/gemini_mail.py" "$repo/scripts/updates.py" "$ur/"
 if [[ ! -f "$ur/.env" ]]; then
   cp "$repo/.env.example" "$ur/.env"
   chmod 600 "$ur/.env"

@@ -37,3 +37,4 @@ The earlier answer and the new facts go along by themselves.
 
 - `[BUSY]`: every inbox is resting (15 minutes each). Wait a few minutes and run it again.
 - `[TIMEOUT]`: run it again later. Cases are kept in `~/.ur_solver/asks/`.
+- `[UPDATE]`: a new version is out. After the answer, tell the user in one line, with the command it printed. Run that command only if they ask.
