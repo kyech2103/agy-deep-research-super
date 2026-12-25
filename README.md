@@ -77,4 +77,4 @@ node tests/test_worker.mjs
 
 ## 예전 판
 
-여러 단계로 조사해 긴 보고서를 만들던 v7은 [`v7-final`](https://github.com/kyech2103/agy-deep-research-super/tree/v7-final) 태그에 있습니다. PC를 끄고 쓰는 클라우드 실행, 모바일 연동, Google Docs 저장은 v7에만 있습니다.
+여러 단계로 조사해 긴 보고서를 만들던 v7은 [`v7-final`](https://github.com/kyech2103/agy-deep-research-super/tree/v7-final) 태그에 있습니다. PC를 끄고 쓰는 클라우드 실행, 모바일 연동, Google Docs 저장은 v7에만 있습니다. v7을 쓰고 있었다면 [넘어오는 순서](docs/SETUP_GUIDE.md#예전-판v7에서-넘어오기)를 따라 주세요.
