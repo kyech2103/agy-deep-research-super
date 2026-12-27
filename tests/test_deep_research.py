@@ -154,4 +154,36 @@ with tempfile.TemporaryDirectory() as d:
     assert got == ("B의 답", "B0"), got
     assert [to.split("+")[0] for to, _, _ in sent] == ["a", "b"] and all("질문 글" in b and k.CONTRACT in b for _, _, b in sent)
 
+# PowerShell quote-split recovery and UTF-8 / UTF-16 / cp949 file reading
+assert k.rejoin(["--title", "제목", "--problem", "앞부분", "뒷부분", "--allow-private"]) == ["--title=제목", "--problem=앞부분 뒷부분", "--allow-private"]
+assert k.rejoin(["--problem=-dash", "more"]) == ["--problem=-dash more"]
+with tempfile.TemporaryDirectory() as d:
+    for name, raw in (("u8.txt", "따옴표 '안' 질문".encode("utf-8-sig")), ("u16.txt", "유니코드 질문".encode("utf-16")), ("cp.txt", "한글 cp949".encode("cp949"))):
+        p = pathlib.Path(d) / name
+        p.write_bytes(raw)
+        assert k.read_text(str(p)) == raw.decode("utf-16" if name == "u16.txt" else "utf-8-sig" if name == "u8.txt" else "cp949")
+
+# --problem-file saves the case before sending so a timeout can be retried with only --case <CASE_ID>
+with tempfile.TemporaryDirectory() as d:
+    base = pathlib.Path(d)
+    today = time.strftime("%Y-%m-%d")
+    (base / ".env").write_text("GMAIL_USER=a@gmail.com\nGMAIL_APP_PASSWORD=abcdefghijklmnop\nWORKER_B_EMAIL=b@gmail.com\n", encoding="utf-8")
+    pf = base / "q.txt"
+    pf.write_text('문제에 "따옴표"와\n줄바꿈이 있음', encoding="utf-8")
+    keep = (k.u.get_base_dir, k.ask_once, sys.argv)
+    try:
+        k.u.get_base_dir = lambda: base
+        sys.argv = ["deep_research.py", "--title", "파일시험", "--problem-file", str(pf)]
+        k.ask_once = lambda *a: (_ for _ in ()).throw(SystemExit("[TIMEOUT]"))
+        assert blocked(k.main)
+        saved = list((base / "asks").glob("ASK-*.json"))
+        assert len(saved) == 1
+        cid = saved[0].stem
+        sys.argv = ["deep_research.py", "--case", cid]
+        k.ask_once = lambda *a: (f"## 생각\n메모\n{k.MARK}\n## 지금 답\n재전송 성공", "A0")
+        assert k.main() == 0
+        assert json.loads(saved[0].read_text(encoding="utf-8"))["rounds"][0]["answer"] == "## 지금 답\n재전송 성공"
+    finally:
+        k.u.get_base_dir, k.ask_once, sys.argv = keep
+
 print("deep_research tests passed")

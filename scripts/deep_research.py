@@ -1,7 +1,8 @@
 """One question, one Gemini call: the best answer now, plus the one look that would change it.
 
-  python deep_research.py --title "..." --problem "..."          first answer
-  python deep_research.py --case <CASE_ID> --seen "..."          narrow it with what you saw
+  python deep_research.py --title "..." --problem-file q.txt     first answer (or --problem "...")
+  python deep_research.py --case <CASE_ID> --seen-file s.txt     narrow it with what you saw (or --seen "...")
+  python deep_research.py --case <CASE_ID>                       send again after a [TIMEOUT] or [BUSY]
   python deep_research.py --status                              is the setup working?
 """
 from __future__ import annotations
@@ -160,6 +161,39 @@ def show_status(base: Path, env: Dict[str, str]) -> int:
     return 0 if ok else 1
 
 
+TEXT_FLAGS = ("--title", "--problem", "--seen")
+FLAGS = TEXT_FLAGS + ("--problem-file", "--seen-file", "--case", "--allow-private")  # -h or --status inside a text is just text
+
+
+def rejoin(argv: List[str]) -> List[str]:
+    """Windows PowerShell drops the quotes inside an argument and cuts the text there. Put the pieces back together."""
+    out: List[str] = []
+    text = False
+    for i, x in enumerate(argv):
+        name = x.split("=", 1)[0]
+        real = name in FLAGS and (name != "--case" or "ASK-" in " ".join(argv[i:i + 2]))
+        if real:
+            text = name in TEXT_FLAGS
+            out.append(x)
+        elif text and (out[-1] not in TEXT_FLAGS):
+            out[-1] += " " + x
+        elif text:
+            out[-1] += "=" + x  # --problem=<text>: also safe when the text starts with a dash
+        else:
+            out.append(x)
+    return out
+
+
+def read_text(path: str) -> str:
+    raw = Path(path).read_bytes()
+    for enc in ("utf-16",) if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else ("utf-8-sig", "cp949"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    raise SystemExit(f"[BLOCKED] {path}의 글자를 읽지 못했습니다. UTF-8로 저장해 주세요.")
+
+
 def main() -> int:
     for s in (sys.stdout, sys.stderr):
         s.reconfigure(encoding="utf-8")
@@ -168,9 +202,16 @@ def main() -> int:
     ap.add_argument("--problem", default="")
     ap.add_argument("--case", default="")
     ap.add_argument("--seen", default="")
+    ap.add_argument("--problem-file", default="", help="문제 글을 담은 파일. 따옴표나 줄바꿈이 있어도 그대로 전달된다")
+    ap.add_argument("--seen-file", default="")
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--allow-private", action="store_true", help="민감정보 오탐 시 검사 우회")
-    a = ap.parse_args()
+    a = ap.parse_args(rejoin(sys.argv[1:]))
+    try:
+        a.problem = read_text(a.problem_file) if a.problem_file else a.problem
+        a.seen = read_text(a.seen_file) if a.seen_file else a.seen
+    except OSError as e:
+        ap.error(f"파일을 읽지 못했습니다: {e}")
     base = u.get_base_dir()
     env = u.load_env(base)
     if a.status:
@@ -179,10 +220,15 @@ def main() -> int:
     cases.mkdir(parents=True, exist_ok=True)
     if a.case:
         path = cases / f"{Path(a.case).name}.json"
-        if not path.exists() or not a.seen.strip():
-            ap.error("--case에는 있는 CASE_ID와 --seen이 필요합니다.")
+        if not path.exists():
+            ap.error("없는 CASE_ID입니다.")
         case = json.loads(path.read_text(encoding="utf-8"))
-        case["rounds"][-1]["seen"] = a.seen.strip()
+        if a.seen.strip() and case["rounds"]:
+            case["rounds"][-1]["seen"] = a.seen.strip()
+        elif a.seen.strip():  # the first answer never came: what was seen since belongs to the problem
+            case["problem"] += "\n\n그 뒤 본 것: " + a.seen.strip()
+        elif case["rounds"] and not case["rounds"][-1].get("seen"):
+            ap.error("이미 답을 받은 CASE입니다. 본 것을 --seen 또는 --seen-file로 적어 주세요.")
     elif a.problem.strip():
         case = {"id": f"ASK-{time.strftime('%m%d-%H%M%S')}-{random.randrange(10, 100)}", "title": a.title.strip(), "problem": a.problem.strip(), "rounds": []}
         path = cases / f"{case['id']}.json"
@@ -198,7 +244,11 @@ def main() -> int:
         raise SystemExit(f"[BLOCKED] {e}")
     check_daily_cap(base)
     t0 = time.time()
-    raw, slot = ask_once(base, env, question)
+    path.write_text(json.dumps(case, ensure_ascii=False, indent=1), encoding="utf-8")  # a timeout must not lose the question
+    try:
+        raw, slot = ask_once(base, env, question)
+    except SystemExit as e:
+        raise SystemExit(f"{e}\n질문은 저장했습니다. 글을 다시 쓰지 말고 이렇게 이어서 보내세요: --case {case['id']}")
     count_ask(base)
     case["rounds"].append({"answer": split_answer(raw), "raw": raw, "slot": slot, "sec": int(time.time() - t0)})
     path.write_text(json.dumps(case, ensure_ascii=False, indent=1), encoding="utf-8")

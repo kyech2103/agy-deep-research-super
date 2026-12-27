@@ -10,14 +10,17 @@
 Claude Code나 Antigravity에서 `/deep-research-super` 뒤에 상황을 평소 말하듯 적습니다. 직접 실행할 수도 있습니다.
 
 ```bash
-# 1. 묻기
-python ~/.deep_research_super/deep_research.py --title "<30자 이내>" --problem "<상황>"
+# 1. 묻기 (따옴표·줄바꿈이 깨지지 않도록 파일로 전달 권장)
+python ~/.deep_research_super/deep_research.py --title "<30자 이내>" --problem-file q.txt
 
 # 2. 보고 온 것을 한 줄 더해 좁히기
-python ~/.deep_research_super/deep_research.py --case <CASE_ID> --seen "<본 것 그대로>"
+python ~/.deep_research_super/deep_research.py --case <CASE_ID> --seen-file s.txt
+
+# 3. [TIMEOUT]이나 [BUSY] 뒤에 저장된 질문을 그대로 다시 보내기
+python ~/.deep_research_super/deep_research.py --case <CASE_ID>
 ```
 
-Windows PowerShell에서는 `~/` 대신 `"$env:USERPROFILE\.deep_research_super\deep_research.py"`를 씁니다.
+짧은 글은 `--problem "<상황>"`, `--seen "<본 것 그대로>"`로 바로 넘겨도 됩니다. Windows PowerShell에서는 `~/` 대신 `"$env:USERPROFILE\.deep_research_super\deep_research.py"`를 씁니다.
 
 답은 이런 모양입니다.
 
@@ -47,11 +50,11 @@ PC 없이 제미나이 대화창에서 바로 같은 방식으로 답하게 할 
 
 ```mermaid
 flowchart LR
-    U["질문"] --> PC["deep_research.py"]
+    U["질문<br/>--problem-file"] --> PC["deep_research.py<br/>질문 저장 · 타임아웃 재전송"]
     PC -->|"메일 1통 (SMTP)"| G["Gemini 예약 작업<br/>계정 2개 x 6개"]
     G -->|"A 계정 임시보관함 (IMAP)"| PC
     G -->|"B 계정 임시보관함 (worker.gs)"| PC
-    PC --> R["답 + 확인할 것"]
+    PC --> R["답 + 확인할 것<br/>--case 로 이어 좁히기"]
 ```
 
 가장 오래 쉰 우편함 하나에 질문을 보내고 답을 기다립니다. 200초 동안 답이 없으면 다른 계정에 한 번 더 보냅니다.
@@ -64,7 +67,6 @@ Python 3.10 이상이면 되고, 추가 패키지는 없습니다. 계정 설정
 .\scripts\install.ps1          # Windows
 ```
 
-```bash
 ```bash
 ./scripts/install.sh            # macOS, Linux
 python ~/.deep_research_super/deep_research.py --status
