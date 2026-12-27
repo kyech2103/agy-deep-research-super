@@ -23,7 +23,7 @@ ROLE = "ASK"
 MARK = "=== ANSWER ==="
 RESEND_AFTER_SEC = 200.0
 GIVE_UP_SEC = 480.0
-DAILY_ASKS = 60  # one Gemini call each
+DAILY_ASKS = 12  # one Gemini call each
 
 CONTRACT = f"""너는 실제 문제를 겪는 사람을 돕는다. 목표는 최선의 답이고, 확정할 수 없으면 최선책과 차선책이다. 그 사람은 여러 번 오가고 싶어 하지 않는다. 그래서 한 번 가서 보고 오면, 네게 다시 묻지 않고도 이 글만으로 끝낼 수 있게 써라. 이 메일에 적힌 것과 웹 자료만 쓴다. 이 대화나 메일함에 남은 예전 질문과 답은 보지도 옮기지도 말고, 같은 문제를 전에 풀었더라도 처음 보는 것처럼 새로 생각한다.
 
