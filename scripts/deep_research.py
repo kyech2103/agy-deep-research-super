@@ -8,11 +8,17 @@
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import random
 import re
+import socket
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -48,14 +54,24 @@ CONTRACT = f"""너는 실제 문제를 겪는 사람을 돕는다. 목표는 최
 _SAFE_SECRET_WORDS = r"(?:none|null|nil|undefined|empty|missing|invalid|expired|revoked|required|failed|error|mismatch|true|false|yes|no|ok|set|unset|not\b|<[^>]+>|\*+)"
 
 
+# Key prefixes, sign-in headers and number shapes are private whatever words stand around them. A Korean label without a
+# colon ("비밀번호 찾기") is ordinary talk, so there the value must hold a digit.
+PRIVATE_RE = re.compile(
+    rf"[\w.+-]+@[\w-]+\.\w+"
+    rf"|(?:password|passwd|비밀번호|비번|암호|api[_ ]?key|token|토큰)\s*[:=]\s*(?!{_SAFE_SECRET_WORDS}(?:[\s,;.)\]}}]|$))\S+"
+    r"|(?:비밀번호|비번|암호)(?:는|은|가)?\s+(?!(?:AES|SHA|RSA|MD)-?\d)(?=[!-~]*[A-Za-z])(?=[!-~]*\d)[!-~]{6,}"
+    r"|\b(?:gh[pousr]_|github_pat_|sk-|xox[abprs]-|AKIA|AIza)[\w-]{12,}|\bBearer\s+[\w.~+/-]{16,}|\beyJ[\w-]{10,}\.[\w-]{10,}"
+    r"|://[^\s/:@]+:[^\s/@]+@"
+    r"|\d{6}-[1-8]\d{6}|주민\D{0,12}\d{13}"
+    r"|(?<!\d)01[016-9][- ]?\d{3,4}[- ]?\d{4}(?!\d)|(?<!\d)\d{4}([- ])\d{4}\1\d{4}\1\d{4}(?!\d)",
+    re.I,
+)
+
+
 def check_private(text: str) -> None:
-    if re.search(
-        rf"[\w.+-]+@[\w-]+\.\w+|(?:password|passwd|비밀번호|api[_ ]?key|token)\s*[:=]\s*(?!{_SAFE_SECRET_WORDS}(?:[\s,;.)\]}}]|$))\S+|\d{{6}}-[1-4]\d{{6}}",
-        text,
-        re.I,
-    ):
+    if PRIVATE_RE.search(text):
         raise SystemExit(
-            "[BLOCKED] 이메일 주소, 비밀번호, 주민번호로 보이는 내용이 있습니다. 빼고 다시 실행하거나 오탐이면 --allow-private를 붙이세요."
+            "[BLOCKED] 이메일 주소, 전화번호, 비밀번호나 키, 주민번호, 카드번호로 보이는 내용이 있습니다. 빼고 다시 실행하거나 오탐이면 --allow-private를 붙이세요."
         )
 
 
@@ -98,6 +114,40 @@ def split_answer(raw: str) -> str:
         if tail:
             return tail
     return raw.strip()
+
+
+class PublicOnly(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return super().redirect_request(req, fp, code, msg, headers, newurl) if is_public(newurl) else None
+
+
+def is_public(url: str) -> bool:
+    """The addresses come from a web model's answer: never let one reach this computer or the home network."""
+    p = urllib.parse.urlsplit(url)
+    return p.scheme in ("http", "https") and all(
+        ipaddress.ip_address(a[4][0].split("%")[0]).is_global for a in socket.getaddrinfo(p.hostname, p.port or 443)
+    )
+
+
+def dead_links(answer: str) -> List[str]:
+    """Sources that do not exist (404, 410, no such site). Blocked or slow pages say nothing, so they are not listed."""
+    def dead(url: str) -> bool:
+        try:
+            if is_public(url):
+                req = urllib.request.Request(urllib.parse.quote(url, safe=":/?#[]@!$&'()*+,;=%~"), headers={"User-Agent": "Mozilla/5.0"})
+                urllib.request.build_opener(PublicOnly()).open(req, timeout=6).close()
+        except urllib.error.HTTPError as e:
+            return e.code in (404, 410)
+        except socket.gaierror:
+            return True
+        except Exception:
+            pass
+        return False
+
+    found = re.findall(r"https?://(?:\([^\s()<>]*\)|[^\s()<>\]\"'`|])+", answer)
+    urls = list(dict.fromkeys(x.rstrip(".,;:*") for x in found))[:10]
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        return [x for x, bad in zip(urls, pool.map(dead, urls)) if bad]
 
 
 def ask_once(base: Path, env: Dict[str, str], question: str) -> Tuple[str, str]:
@@ -254,6 +304,8 @@ def main() -> int:
     path.write_text(json.dumps(case, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"CASE_ID: {case['id']} (round {len(case['rounds'])}, {case['rounds'][-1]['sec']}s)\n")
     print(case["rounds"][-1]["answer"])
+    for url in dead_links(case["rounds"][-1]["answer"]):
+        print(f"[없는 주소] {url} - 열리지 않는 출처입니다. 이 근거는 믿지 마세요.")
     print("\n위에 없는 모습이거나 그대로 해도 안 되면, 본 것을 한 줄로 알려 주세요. 이어서 좁힙니다.")
     return 0
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Offline checks (zero network calls): python -I tests/test_deep_research.py"""
+import io
 import json
 import os
 import pathlib
@@ -20,7 +21,9 @@ def blocked(fn, *args) -> bool:
 
 
 # Private text never leaves; ordinary problems and status keywords do
-for text in ("메일은 someone@example.com", "비밀번호: abc123", "token: ghp_123456789", "900101-1234567"):
+for text in ("메일은 someone@example.com", "비밀번호: abc123", "token: ghp_123456789", "900101-1234567",
+             "주민번호 9001011234567", "비번은 qwer1234! 로", "연락처 010-1234-5678", "키 sk-ant-api03-Ab3xAb3xAb3x 로 호출",
+             "mysql://root:toor@localhost/db", "카드 4111 1111 1111 1111"):
     assert blocked(k.check_private, text), text
 for text in (
     "비밀번호를 잊었을 때 어떻게 하나요? 오류 29238, 14:53:19.770",
@@ -28,6 +31,7 @@ for text in (
     "api_key=None",
     "password: invalid",
     "token: <redacted>",
+    "암호 AES-256 방식, 비밀번호 찾기, 바코드 8801234567890, 대표번호 1588-1234, 2026-12-31 14:20:33",
 ):
     k.check_private(text)
 
@@ -36,6 +40,25 @@ assert k.split_answer(f"## 생각\n메모\n{k.MARK}\n## 지금 답\n답") == "##
 assert k.split_answer(f"## 생각\n메모\n{k.MARK}\n## 지금 답\n구분자 `{k.MARK}` 설명") == f"## 지금 답\n구분자 `{k.MARK}` 설명"
 assert k.split_answer(f"## 생각\n메모\n{k.MARK}\n## 지금 답\n앞\n{k.MARK}\n뒤") == f"## 지금 답\n앞\n{k.MARK}\n뒤"
 assert k.split_answer("## 지금 답\n답") == "## 지금 답\n답"
+
+# Only sources that do not exist are named, and no address on this computer or the home network is ever opened
+opened = []
+class Opener:
+    def open(self, req, timeout):
+        opened.append(req.full_url)
+        if "gone" in req.full_url or "wall" in req.full_url:
+            raise k.urllib.error.HTTPError(req.full_url, 404 if "gone" in req.full_url else 403, "", {}, None)
+        return io.BytesIO()
+keep = (k.urllib.request.build_opener, k.socket.getaddrinfo)
+try:
+    k.urllib.request.build_opener = lambda *a: Opener()
+    k.socket.getaddrinfo = lambda host, port: [(0, 0, 0, "", ("192.168.0.1" if host == "nas" else "8.8.8.8", port))]
+    text = "- https://a.com/gone: 설명\n- [b](https://a.com/x_(y)).\n- https://a.com/wall, http://nas/gone"
+    assert k.dead_links(text) == ["https://a.com/gone"]
+    assert sorted(opened) == ["https://a.com/gone", "https://a.com/wall", "https://a.com/x_(y)"]
+    assert k.PublicOnly().redirect_request(None, None, 302, "", {}, "http://nas/") is None
+finally:
+    k.urllib.request.build_opener, k.socket.getaddrinfo = keep
 
 # A follow-up carries the earlier answer and what was seen
 q = k.build_question({"title": "제목", "problem": "문제", "rounds": [{"answer": "첫 답", "seen": "본 것"}]})
