@@ -1,63 +1,99 @@
 # agy-deep-research-super
 
-막힌 문제를 자신의 Gemini 웹 계정 2개에 물어보고, 1~2분 안에 **지금 낼 수 있는 가장 좋은 답과 차선책**, 그리고 **답을 가르는 확인 1~2가지**를 받는 도구입니다. 일상, 연구, 현장, 코딩, 사업 문제에 모두 씁니다. 외부 유료 API를 쓰지 않습니다.
+막힌 문제를 적으면 **결정적인 질문을 먼저 하고**, 답을 받으면 자신의 Gemini 웹 계정 2개에 있는 제미나이 여럿이 **동시에 나눠 생각하고, 조사하고, 서로 반박한 뒤** 검수한 보고서를 만듭니다. 일상, 연구, 현장, 코딩, 사업 문제에 모두 씁니다. 외부 유료 API를 쓰지 않습니다.
+
+```mermaid
+flowchart TD
+    U["문제를 적음"] --> Q{"결정적인 질문"}
+    Q -->|"내가 답함 (모름도 답)"| T["생각 4명<br/>검색 없이 후보와 질문을 세움"]
+    T --> L["조사 4명<br/>후보를 가르는 사실만 찾음"]
+    L --> D["결정 2명<br/>최선책 주장 / 반론과 차선책"]
+    D --> W["집필 1명<br/>두 주장을 판정해 보고서 작성"]
+    W --> C["검수 1명 + 기계 검사<br/>빠진 단서 · 없는 주소 · 인용 대조"]
+    C --> R["보고서<br/>최선책 · 차선책 · 먼저 확인할 것"]
+    R -.->|"보고 온 것을 알려 주면 이어서"| T
+```
+
+짧게 묻고 싶을 때는 제미나이 하나에 한 번만 묻는 `deep-ask`를 씁니다. 1~2분 걸립니다.
+
+| | `deep-research-super` | `deep-ask` |
+|---|---|---|
+| 질문을 먼저 하는가 | 예 | 아니요 |
+| 제미나이 호출 | 약 12번 | 1번 |
+| 걸리는 시간 | PC 10~20분, 웹 20~35분 (PC가 이어받으면 PC와 같음) | 1~2분 |
+| 결과 | 검수한 긴 보고서 | 한 화면 답 |
 
 > [!CAUTION]
 > 개인 Google 계정 2개를 Gmail, Apps Script, Gemini 예약 작업으로 잇는 **개인 실험용 도구**입니다. 서비스 약관 해석, 계정 제한, 사용량 소진의 책임은 사용자에게 있습니다. **전용 계정 2개**만 쓰고, 민감한 개인정보나 회사 기밀은 넣지 마세요.
 
 ## 쓰는 법
 
-Claude Code나 Antigravity에서 `/deep-research-super` 뒤에 상황을 평소 말하듯 적습니다. "딥리서치 슈퍼 써서"처럼 말로 불러도 됩니다. 이름을 부를 때만 작동하고, 에이전트가 스스로 판단해 질문을 보내지는 않습니다. 직접 실행할 수도 있습니다.
+Claude Code나 Antigravity에서 `/deep-research-super` 뒤에 상황을 평소 말하듯 적습니다. "딥리서치 슈퍼 써서"처럼 말로 불러도 됩니다. 이름을 부를 때만 작동하고, 에이전트가 스스로 판단해 조사를 보내지는 않습니다. 질문에 답하면 그때 조사가 시작됩니다.
+
+직접 실행할 수도 있습니다.
 
 ```bash
-# 1. 묻기 (따옴표·줄바꿈이 깨지지 않도록 파일로 전달 권장)
-python ~/.deep_research_super/deep_research.py --title "<30자 이내>" --problem-file q.txt
+S=~/.deep_research_super/ur_solver.py
 
-# 2. 보고 온 것을 한 줄 더해 좁히기
-python ~/.deep_research_super/deep_research.py --case <CASE_ID> --seen-file s.txt
+# 1. 조사 보내기. q.txt에는 한 줄에 사실이나 조건 하나씩 적는다
+python $S send --title "<30자 이내>" --problem-file q.txt --approach cause --async --approved
 
-# 3. [TIMEOUT]이나 [BUSY] 뒤에 저장된 질문을 그대로 다시 보내기
-python ~/.deep_research_super/deep_research.py --case <CASE_ID>
+# 2. 어디까지 됐는지 보기, 보고서 받기
+python $S watch
+python $S fetch --final --wait 600
+
+# 3. 보고 온 것을 더해 이어서 조사하기
+python $S send --follow-up <CLIENT_REQ_ID> --problem-file seen.txt --async --approved
 ```
 
-짧은 글은 `--problem "<상황>"`, `--seen "<본 것 그대로>"`로 바로 넘겨도 됩니다. Windows PowerShell에서는 `~/` 대신 `"$env:USERPROFILE\.deep_research_super\deep_research.py"`를 씁니다.
+`--approach`는 원인을 모르면 `cause`, 조건에 막혔으면 `plan`, 사실 확인이나 비교면 `facts`입니다.
 
-답은 이런 모양입니다.
+짧은 것은 `/deep-ask`로 부르거나 `python ~/.deep_research_super/deep_research.py --title "<30자 이내>" --problem-file q.txt`로 실행합니다. 보고 온 것은 `--case <CASE_ID> --seen-file s.txt`로 이어 묻습니다.
 
-- **지금 답**: 최선책과 차선책, 어림 확률, 아직 모르는 것
-- **이것만 확인하세요**: 많아야 2가지. `보이는 모습 → 원인 → 바로 할 일`
-- **하지 마세요**, **근거**
-
-원인을 모르는 고장은 첫 답이 **볼 곳**을 알려 주고, 2번이 **원인**을 좁힙니다. 첫 답의 1순위를 확정된 원인으로 보지 마세요.
+Windows PowerShell에서는 `~/` 대신 `"$env:USERPROFILE\.deep_research_super\ur_solver.py"`를 씁니다.
 
 ## 제미나이 웹과 휴대폰에서 쓰기
 
-PC 없이 제미나이 대화창에서 바로 같은 방식으로 답하게 할 수 있습니다. 메일과 예약 작업을 거치지 않습니다.
+PC가 꺼져 있어도 됩니다. 웹 스킬이 질문을 한 뒤 시작 초안을 Gmail 임시보관함에 저장하면, 두 계정의 Apps Script가 이어서 조사를 진행합니다.
 
-1. 제미나이 웹의 **맞춤설정 → 스킬 → 만들기**에서 [gemini_web_skill.md](prompts/gemini_web_skill.md)의 내용을 요청 사항에 붙여넣습니다.
-2. 새 대화를 열고 입력창의 모델이 `Neon`인지 봅니다. `자동 모드`이면 `Neon`으로 바꿉니다. 스킬을 불러 문제를 적고, 보고 온 것은 같은 대화에 이어 적습니다. 다른 문제는 새 대화에서 시작합니다.
+1. A 계정 제미나이 웹의 **맞춤설정 → 스킬 → 만들기 → 수동으로 만들기**에서 [gemini_web_skill.md](prompts/gemini_web_skill.md)의 내용을 `deep-research-super`로 넣습니다. 짧은 것도 쓰려면 [gemini_web_deep_ask.md](prompts/gemini_web_deep_ask.md)를 `deep-ask`로 넣습니다.
+2. 스킬의 점 세 개 메뉴에서 **지금 사용**을 누르고, 입력창 아래를 **채팅**에서 **태스크**로 바꾼 뒤 모델이 `Neon`인지 봅니다. 문제마다 새 대화를 씁니다.
+3. 질문에 답하면 초안이 저장되고 조사가 시작됩니다. 끝나면 Gmail에 `[UR 완료]` 메일(PC가 맡았으면 `[UR-V7][DONE]`)이 오고, 보고서는 Google Docs에도 저장됩니다.
 
-답 앞에 생각 메모가 길게 나옵니다. `지금 답`부터 읽으면 됩니다.
+**PC가 켜져 있으면 더 빠르게 할 수 있습니다.** 아래 프로그램을 켜 두면 웹에서 저장한 초안을 15초마다 확인해 PC가 바로 조사를 맡습니다. 꺼져 있거나 PC가 쉬는 시간이면 초안을 그대로 두고, A 계정의 Apps Script가 가져갑니다. 한 번씩 재 본 결과, 초안이 저장된 뒤 보고서까지 PC가 맡으면 11분 30초, Apps Script가 맡으면 약 25분 걸렸습니다. 필요할 때만 직접 켜고, 다 쓰면 `Ctrl+C`로 끕니다. 자동으로 켜지게 설치하지 않습니다.
+
+```powershell
+python "$env:USERPROFILE\.deep_research_super\ur_web_bridge.py" run     # Windows
+```
+
+```bash
+python ~/.deep_research_super/ur_web_bridge.py run     # macOS, Linux
+```
 
 ## 알아 둘 점
 
-- 보통 1~2분, 우편함이 모두 쉬는 중이면 6분쯤 걸립니다. 하루 12번까지 묻습니다.
-- 출처 주소가 실제로 있는지만 확인해 없는 주소를 `[없는 주소]` 줄로 알려 줍니다. 내용이 맞는지는 검수하지 않습니다. 법, 돈, 안전이 걸린 내용은 원문을 확인하세요.
-- Gemini 예약 작업은 같은 대화방에서 계속 답합니다. 같은 문제를 다시 보내면 예전 답을 베낄 수 있으니, 다시 묻지 말고 2번으로 이어 가세요.
-- 이메일 주소, 전화번호, 비밀번호나 API 키, 주민번호, 카드번호로 보이는 내용이 있으면 보내지 않습니다. `token: expired` 같은 일반 오류 문구는 통과하며, 오탐이면 `--allow-private`로 보낼 수 있습니다.
+- 두 도구는 같은 예약 작업 12개를 씁니다. 하나를 쓰면 15분 쉬므로, 긴 조사를 연달아 보내면 늦어집니다. 긴 조사는 하루 12번까지이고 `.env`의 `DAILY_LIMIT`으로 바꿉니다.
+- 검수를 거쳐도 틀릴 수 있습니다. 법, 돈, 안전이 걸린 내용은 원문을 확인하세요.
+- 예약 작업은 같은 대화방에서 계속 답합니다. 같은 문제를 그대로 다시 보내면 예전 답을 베낄 수 있으니, 보고 온 것을 더해 이어 가세요.
+- 이메일 주소, 전화번호, 비밀번호나 API 키, 주민번호, 카드번호로 보이는 내용이 있으면 PC에서는 보내지 않습니다. 오탐이면 `--allow-private`로 보낼 수 있습니다. 웹에서는 막아 주지 않으니 직접 빼고 적으세요.
+- 기술 문제를 PC에서 보내면 운영체제와 관련 도구의 버전이 함께 갑니다. 빼려면 `--domain general`을 붙입니다.
 
 ## 동작 방식
 
 ```mermaid
 flowchart LR
-    U["질문<br/>--problem-file"] --> PC["deep_research.py<br/>질문 저장 · 타임아웃 재전송"]
-    PC -->|"메일 1통 (SMTP)"| G["Gemini 예약 작업<br/>계정 2개 x 6개"]
-    G -->|"A 계정 임시보관함 (IMAP)"| PC
-    G -->|"B 계정 임시보관함 (worker.gs)"| PC
-    PC --> R["답 + 확인할 것<br/>--case 로 이어 좁히기"]
+    P["PC<br/>ur_solver.py"] -->|"메일"| G["Gemini 예약 작업 12개<br/>계정 2개 x 6개"]
+    M["제미나이 웹 · 휴대폰<br/>스킬이 시작 초안 저장"] --> A["A 계정 Apps Script<br/>master.gs"]
+    A -->|"메일"| G
+    G -->|"답 초안"| P
+    G -->|"답 초안"| A
+    B["B 계정 Apps Script<br/>worker.gs"] -.->|"B 계정의 답을 전달"| A
+    B -.-> P
+    P --> R["보고서 파일 + Google Docs"]
+    A --> R2["Google Docs + 완료 메일"]
 ```
 
-가장 오래 쉰 우편함 하나에 질문을 보내고 답을 기다립니다. 200초 동안 답이 없으면 다른 계정에 한 번 더 보냅니다.
+단계를 이어 주는 쪽이 PC에서는 `ur_solver.py`, 웹에서는 `master.gs`입니다. 자세한 구조는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에 있습니다.
 
 ## 설치
 
@@ -69,21 +105,21 @@ Python 3.10 이상이면 되고, 추가 패키지는 없습니다. 계정 설정
 
 ```bash
 ./scripts/install.sh            # macOS, Linux
-python ~/.deep_research_super/deep_research.py --status
+python ~/.deep_research_super/ur_solver.py status
 ```
 
 (기존 `~/.ur_solver/.env`만 남아 있는 환경도 자동으로 인식합니다.)
 
 ## 새 버전 알림
 
-`deep_research.py`를 실행하면 하루 한 번 GitHub에 새 정식 버전이 있는지 묻고, 있으면 `[UPDATE]` 줄로 알려 줍니다. 저절로 바뀌지는 않습니다. 받으려면 함께 나온 명령을 실행합니다.
+`ur_solver.py fetch`나 `deep_research.py`를 실행하면 하루 한 번 GitHub에 새 정식 버전이 있는지 묻고, 있으면 `[UPDATE]` 줄로 알려 줍니다. 저절로 바뀌지는 않습니다. 받으려면 함께 나온 명령을 실행합니다.
 
 ```bash
 python ~/.deep_research_super/updates.py
 ```
 
 - 직접 고친 코드가 있으면 아무것도 바꾸지 않고 멈춥니다. 직접 고친 문서는 그대로 두고 새 내용을 옆에 `.new` 파일로 넣습니다.
-- `~/.deep_research_super/.env`와 지난 질문은 건드리지 않습니다. 휴대폰용 제미나이 스킬, `worker.gs`, 예약 작업 지시문은 직접 다시 붙여넣어야 하며, 바뀌면 Release 설명에 적습니다.
+- `~/.deep_research_super/.env`와 지난 질문은 건드리지 않습니다. 제미나이 웹 스킬, `master.gs`, `worker.gs`, 예약 작업 지시문은 직접 다시 붙여넣어야 하며, 바뀌면 Release 설명에 적습니다.
 - **v8.0.x(`~/.ur_solver`) 사용자**: `python ~/.ur_solver/updates.py`로 받아도 그대로 `~/.ur_solver`에서 끊김 없이 동작합니다. 저장소를 다시 받아 설치 스크립트를 실행하면 `.env`, `usage.json`, `slot_history.json`, `asks/`를 `~/.deep_research_super`로 자동 복사합니다.
 - GitHub에는 버전 번호만 묻고 질문이나 개인 자료는 보내지 않습니다. 끄려면 환경 변수 `NO_UPDATE_NOTIFIER=1`을 설정합니다.
 - **v8.0.0 전에 설치했다면** 알림 기능이 없으므로, 저장소를 새로 받아 설치를 한 번 다시 해야 합니다.
@@ -93,23 +129,32 @@ python ~/.deep_research_super/updates.py
 ## 구조
 
 ```text
-scripts/deep_research.py        질문 지침과 명령
+scripts/ur_solver.py            긴 조사의 명령과 단계 진행
+scripts/ur_prompts.py           단계별 지시문
+scripts/ur_verify.py            인용, 주소, 빠진 단서 검사
+scripts/ur_web_bridge.py        웹에서 시작한 조사를 PC가 맡기
+scripts/deep_research.py        짧은 질문(deep-ask)
 scripts/gemini_mail.py          메일 보내기와 답 가져오기
 scripts/updates.py              새 버전 알림과 받기
 scripts/install.ps1, install.sh 설치
-apps-script/worker.gs           B 계정 임시보관함 연결
+apps-script/master.gs           A 계정: 웹에서 시작한 조사를 진행
+apps-script/worker.gs           B 계정: 답 전달
 prompts/gemini_task_prompt.md   Gemini 예약 작업에 넣는 지시문
-prompts/gemini_web_skill.md     제미나이 웹 스킬에 넣는 지시문
-skills/deep-research-super/     Claude Code, Antigravity 스킬
+prompts/gemini_web_skill.md     제미나이 웹 스킬 deep-research-super
+prompts/gemini_web_deep_ask.md  제미나이 웹 스킬 deep-ask
+skills/                         Claude Code, Antigravity 스킬 두 개
 tests/                          네트워크 없이 도는 테스트
 ```
 
 ```bash
+python -I tests/test_ur_solver.py
+python -I tests/test_web_bridge.py
 python -I tests/test_deep_research.py
 python -I tests/test_updates.py
+node tests/test_apps_script.mjs
 node tests/test_worker.mjs
 ```
 
-## 예전 판
+## v8에서 넘어오기
 
-여러 단계로 조사해 긴 보고서를 만들던 v7은 [`v7-final`](https://github.com/kyech2103/agy-deep-research-super/tree/v7-final) 태그에 있습니다. 여러 단계 조사, Google Docs 저장, 자동 검수는 v7에만 있습니다. v7을 쓰고 있었다면 [넘어오는 순서](docs/SETUP_GUIDE.md#예전-판v7에서-넘어오기)를 따라 주세요.
+v8의 `/deep-research-super`는 한 번 묻고 바로 답하는 도구였습니다. v9부터 그 도구의 이름은 `/deep-ask`이고, `/deep-research-super`는 다시 질문을 먼저 하는 긴 조사입니다. [넘어오는 순서](docs/SETUP_GUIDE.md#v8에서-넘어오기)를 따라 주세요.

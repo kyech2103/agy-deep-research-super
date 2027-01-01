@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.request import urlopen
 
 REPO = "kyech2103/agy-deep-research-super"
-VERSION = "8.2.1"  # 정식 버전을 낼 때 태그와 같은 숫자로 올린다
+VERSION = "9.0.0"  # 정식 버전을 낼 때 태그와 같은 숫자로 올린다
 HERE = Path(__file__).resolve().parent
 CLONE = HERE.parent
 # 저장소의 파일 → 설치된 폴더. 없는 폴더는 설치하지 않은 것이므로 건너뛴다
@@ -24,6 +24,8 @@ PLACES = [
     ("scripts/*.py", HERE),
     ("skills/deep-research-super/*", Path.home() / ".claude/skills/deep-research-super"),
     ("skills/deep-research-super/*", Path.home() / ".gemini/config/skills/deep_research_super"),
+    ("skills/deep-ask/*", Path.home() / ".claude/skills/deep-ask"),
+    ("skills/deep-ask/*", Path.home() / ".gemini/config/skills/deep_ask"),
 ]
 CHECKED = HERE / ".update_check"  # 마지막으로 물어본 시각(파일 수정 시각)
 CODE = (".py", ".mjs")
