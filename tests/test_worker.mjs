@@ -11,6 +11,7 @@ const ctx = vm.createContext({
   ContentService: { MimeType: { JSON: "json" }, createTextOutput: (t) => ({ setMimeType: () => JSON.parse(t) }) },
   LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
   Logger: { log() {} },
+  Utilities: { formatDate: () => "20270102" },
   GmailApp: { getDrafts: () => drafts, search: () => [], getUserLabelByName: () => ({}) },
 });
 vm.runInContext(fs.readFileSync(new URL("../apps-script/worker.gs", import.meta.url), "utf8"), ctx);
