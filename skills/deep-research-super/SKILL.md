@@ -53,4 +53,5 @@ The earlier answer and the new facts go along by themselves.
 
 - `[BUSY]`: every inbox is resting (15 minutes each). Wait a few minutes, then send the saved question again with only `--case <CASE_ID>`.
 - `[TIMEOUT]`: the same, after 15 minutes. Cases are kept in `~/.deep_research_super/asks/` (or `~/.ur_solver/asks/` on older installs).
+- `[없는 주소]`: that source does not exist. Say so, and do not rely on the claim it was meant to support.
 - `[UPDATE]`: a new version is out. After the answer, tell the user in one line, with the command it printed. Run that command only if they ask.
