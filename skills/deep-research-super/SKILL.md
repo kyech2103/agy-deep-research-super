@@ -1,6 +1,7 @@
 ---
 name: deep-research-super
-description: Get the best available answer (and a runner-up) to a real problem - daily life, research, field work, coding, business - in a minute or two through the user's own Gemini web accounts, together with the one or two things to look at that would change the answer. Use when the user is stuck on a cause or a decision, asks for "deep-research-super" or "딥리서치 슈퍼", or comes back with what they saw.
+description: Use ONLY when the user calls this skill by name (/deep-research-super, "딥리서치 슈퍼 써서", "딥 리서치 슈퍼로 물어봐"). A problem without the name is not a reason to use it. Gets the best available answer and a runner-up to a real problem in a minute or two through the user's own Gemini web accounts.
+argument-hint: [막힌 문제]
 ---
 
 # deep-research-super
