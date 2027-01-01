@@ -7,7 +7,7 @@
 
 ## 쓰는 법
 
-Claude Code나 Antigravity에서 `/deep-research-super` 뒤에 상황을 평소 말하듯 적습니다. 직접 실행할 수도 있습니다.
+Claude Code나 Antigravity에서 `/deep-research-super` 뒤에 상황을 평소 말하듯 적습니다. "딥리서치 슈퍼 써서"처럼 말로 불러도 됩니다. 이름을 부를 때만 작동하고, 에이전트가 스스로 판단해 질문을 보내지는 않습니다. 직접 실행할 수도 있습니다.
 
 ```bash
 # 1. 묻기 (따옴표·줄바꿈이 깨지지 않도록 파일로 전달 권장)
