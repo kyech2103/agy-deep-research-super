@@ -9,19 +9,19 @@
  *   Wave 0 (0s / $0 Code Engine):
  *     • Pre-Scout (`UrlFetchApp` GitHub API / PyPI / npm / docs health)
  *     • STORM Dynamic Persona Selection + Fixed Boundary Aspect Extraction
- *   THINK -> LOOK (`cause`/`plan` in ultra; replaces the scouts below):
+ *   THINK -> LOOK (`cause`/`plan`; replaces the scouts below):
  *     • 4 thinkers without web -> 4 workers look up what separates the candidates -> Wave 2 argues for and against the leader
- *   Wave 1 (4~6 Parallel Workers across 12 Cooldown-Aware `4 Neon` Slots):
- *     • BONE_SPEC || FLESH_ISSUES || PLANB_SPOF || CONTRADICTION (+ SECURITY_POLICY || COST_LATENCY in ultra)
+ *   Wave 1 for `facts` (6 Parallel Workers across 12 Cooldown-Aware `4 Neon` Slots):
+ *     • BONE_SPEC || FLESH_ISSUES || PLANB_SPOF || CONTRADICTION || SECURITY_POLICY || COST_LATENCY
  *     • 4-Layer Jina Orthogonality + Reject-First Evidence + Beast Mode on hard constraints
  *     • Straggler Quorum Grace (proceeds 3m after quorum; late stragglers quarantined cleanly)
  *   Markov Barrier Reflection (0s / $0 Code Compaction):
  *     • `ALREADY_VISITED_URLS`, `uncovered_aspects`, `active_disputes`, `source_confidence_summary`,
  *       parallel `UrlFetchApp.fetchAll` dead-404 quarantine, `LOCK/KILL/WALL` State Graph
- *   Wave 2 (2 Parallel Workers — skipped in quick mode):
+ *   Wave 2 (2 Parallel Workers):
  *     • W2_PRIMARY_CRITIC || W2_PLANB_VERIFIER (Zero-Shared-SPOF proof + blind-spot closure)
  *   Wave 3 (Clean Synthesis Judge + `0.95x` Anti-Shrink Base + `## 0.` Top Errata):
- *     • `SYNTH_JUDGE` (or `DEEP_BREAK_FINAL` in RAW_A2A mode)
+ *     • `SYNTH_JUDGE`
  *   Wave 3.5 (Conditional Closed-Loop QA — when 8-Gate < 8/8 or FAIL, or when thinkers left clues to hold the report against):
  *     • `QA_PATCH_MERGE` -> Final 8-Gate + live `UrlFetchApp` link/pkg audit -> Rich Google Doc + Gmail
  *
@@ -46,8 +46,6 @@ const CONFIG = {
   // 12-Slot 15-min Scheduled-Action Cooldown + Emergency Cap
   SLOT_COOLDOWN_MS: 15 * 60 * 1000,
   STRAGGLER_GRACE_MS: 3 * 60 * 1000,
-  DEFAULT_MAX_CALLS_PER_JOB: 10,
-  ULTRA_MAX_CALLS_PER_JOB: 12,
   EST_QUOTA_PCT_PER_CALL_A: 4.5,
   EST_QUOTA_PCT_PER_CALL_B: 3.5,
 
@@ -57,10 +55,7 @@ const CONFIG = {
 
   // Quality Gate & Flash-Lite Canary Thresholds
   MIN_FINAL_CHARS: 5500,
-  MIN_QUICK_CHARS: 3200,
-  MIN_RAW_CHARS: 2200,
   MIN_FINAL_URLS: 6,
-  MIN_QUICK_URLS: 4,
   MIN_STAGE_BODY_CHARS: 200,
   ENABLE_CANARY_GATE: true,
   CANARY_MIN_CHARS: 1400,
@@ -89,8 +84,9 @@ const MASTER_KEYS = {
 };
 
 const RES_RE = /^\[UR(?:-(?:S\d+|L6-S\d+))?\]\[RES\]\[([A-Z0-9-]+)\]\[([A-Z0-9_-]+)\]\s*(.*)$/i;
-const PLAN_RE = /^\[UR-PLAN(?:-(QUICK|FAST|SUPER|MAX|ULTRA|RAW|RAW-QUICK|RAW-MAX|RAW-ULTRA))?\]\s*(.*)$/i;
-const START_RE = /^\[UR-(START|QUICK|FAST|SUPER|MAX|ULTRA|RAW|RAW-QUICK|RAW-MAX|RAW-ULTRA)\]\s*(.*)$/i;
+// Older skills may still add a mode after PLAN. There is only one way to run now, so whatever follows is ignored.
+const PLAN_RE = /^\[UR-PLAN(?:-[A-Z-]+)?\]\s*(.*)$/i;
+const START_RE = /^\[UR-START\]\s*(.*)$/i;
 
 const PINNED_CONSTRAINTS_BLOCK = [
   '## PINNED_CONSTRAINTS (IMMUTABLE — DO NOT COMPRESS OR VIOLATE)',
@@ -173,16 +169,8 @@ function syncAdaptiveMasterTrigger_(hasActiveJobs) {
 }
 
 // ============================================================================
-// Mode Resolution & Step 1 Trigger Detection
+// Step 1 Trigger Detection
 // ============================================================================
-
-function resolveRunProfile_(rawTag) {
-  const t = String(rawTag || '').toUpperCase().trim();
-  const rawA2A = t.indexOf('RAW') !== -1;
-  // FAST/SUPER/MAX are retired names that already-installed Gems may still send.
-  const mode = t.indexOf('QUICK') !== -1 || t === 'FAST' ? 'quick' : 'ultra';
-  return { mode: mode, rawA2A: rawA2A, allowUltra: mode === 'ultra' };
-}
 
 function detectPlanDraftTriggers_(now) {
   const drafts = GmailApp.getDrafts() || [];
@@ -204,8 +192,7 @@ function detectPlanDraftTriggers_(now) {
       continue;
     }
 
-    const prof = resolveRunProfile_(match[1] || '');
-    const title = (match[2] || 'Untitled Research').trim();
+    const title = (match[1] || 'Untitled Research').trim();
     const cleaned = rawBody.replace(/===END_UR_PLAN===/g, '').trim();
     const parsed = parsePlanDocument_(cleaned, title);
 
@@ -216,25 +203,17 @@ function detectPlanDraftTriggers_(now) {
       parsed.trackAFocus,
       parsed.trackBFocus,
       'CHAT_PLAN_DRAFT',
-      prof,
       '',
       now
     );
 
     draft.deleteDraft();
-    logM_('Launched Cloud v7 job ' + job.jobId + ' (' + prof.mode + ', rawA2A=' + prof.rawA2A + ') from draft.');
+    logM_('Launched Cloud v7 job ' + job.jobId + ' from draft.');
   }
 }
 
 function detectEmailStartTriggers_(now) {
-  const subjects = [
-    '[UR-START]', '[UR-QUICK]', '[UR-FAST]', '[UR-SUPER]', '[UR-MAX]',
-    '[UR-ULTRA]', '[UR-RAW]', '[UR-RAW-QUICK]', '[UR-RAW-MAX]', '[UR-RAW-ULTRA]'
-  ];
-  const query =
-    'in:inbox is:unread (' +
-    subjects.map(function (s) { return 'subject:"' + s + '"'; }).join(' OR ') +
-    ')';
+  const query = 'in:inbox is:unread subject:"[UR-START]"';
   const threads = GmailApp.search(query, 0, 10);
   if (!threads || threads.length === 0) return;
 
@@ -255,8 +234,7 @@ function detectEmailStartTriggers_(now) {
     const match = subject.match(START_RE);
     if (!match) continue;
 
-    const prof = resolveRunProfile_(match[1]);
-    const title = (match[2] || 'Untitled Problem').trim();
+    const title = (match[1] || 'Untitled Problem').trim();
     const rawBody = sanitizeText_(getMsgPlain_(msg));
 
     const clientReqMatch = rawBody.match(/^CLIENT_REQ_ID\s*:\s*([A-Z0-9_-]+)/im);
@@ -273,7 +251,6 @@ function detectEmailStartTriggers_(now) {
       parsed.trackAFocus,
       parsed.trackBFocus,
       sourceTag,
-      prof,
       clientReqId,
       now
     );
@@ -281,7 +258,7 @@ function detectEmailStartTriggers_(now) {
     thread.markRead();
     if (processedLabel) thread.addLabel(processedLabel);
     thread.moveToArchive();
-    logM_('Launched Cloud v7 job ' + job.jobId + ' (' + prof.mode + ') from ' + sourceTag + ' (' + sender + ').');
+    logM_('Launched Cloud v7 job ' + job.jobId + ' from ' + sourceTag + ' (' + sender + ').');
   }
 }
 
@@ -362,14 +339,6 @@ const APPROACH_ROLES = {
 };
 const THINK_ROLES = ['W1_THINK_CORE', 'W1_THINK_BEFORE', 'W1_THINK_AROUND', 'W1_THINK_FRAME'];
 const LOOK_ROLES = ['W1_LOOK_BONE', 'W1_LOOK_FLESH', 'W1_LOOK_BENCH', 'W1_LOOK_EDGE'];
-// `quick` has no separate thinkers: each worker thinks in one region and then looks up what decides.
-const QUICK_ANGLES = {
-  W1_BONE_SPEC: ['CORE', 'BONE'],
-  W1_FLESH_ISSUES: ['BEFORE', 'FLESH'],
-  W1_PLANB_SPOF: ['FRAME', 'EDGE'],
-  W1_CONTRADICTION: ['AROUND', 'BENCH'],
-};
-
 const CAUSE_RE = /원인|왜\s|이유|급감|급증|갑자기|고장|증상|재발|간헐|멈춘|멈춤|멈추|안\s?(?:된다|돼|됨|켜)|이상\s?(?:현상|증상|소음)|재현|root cause|\bwhy\b|intermittent|diagnos|(?:keeps?|stops?|started) (?:fail|crash|work|happen)/i;
 
 // How the answer is reached, not which field it is in.
@@ -625,19 +594,31 @@ function runPreScoutZeroCost_(text) {
 // Wave 1..3.5 Job Creation & 12-Slot Cooldown Dispatch
 // ============================================================================
 
-function getWave1RoleList_(mode, approach) {
-  if (mode === 'ultra' && approach !== 'facts') return THINK_ROLES.slice();
-  if (mode === 'ultra') {
-    return [
-      'W1_BONE_SPEC',
-      'W1_FLESH_ISSUES',
-      'W1_PLANB_SPOF',
-      'W1_CONTRADICTION',
-      'W1_SECURITY_POLICY',
-      'W1_COST_LATENCY',
-    ];
-  }
-  return ['W1_BONE_SPEC', 'W1_FLESH_ISSUES', 'W1_PLANB_SPOF', 'W1_CONTRADICTION'];
+function getWave1RoleList_(approach) {
+  if (approach !== 'facts') return THINK_ROLES.slice();
+  return [
+    'W1_BONE_SPEC',
+    'W1_FLESH_ISSUES',
+    'W1_PLANB_SPOF',
+    'W1_CONTRADICTION',
+    'W1_SECURITY_POLICY',
+    'W1_COST_LATENCY',
+  ];
+}
+
+// Same shapes as PRIVATE_RE in scripts/deep_research.py. Nobody is there to correct a request from the web, so hide the value and go on.
+const PRIVATE_RE = new RegExp([
+  '[\\w.+-]+@[\\w-]+\\.\\w+',
+  '(?:password|passwd|비밀번호|비번|암호|api[_ ]?key|token|토큰)\\s*[:=]\\s*(?!(?:none|null|nil|undefined|empty|missing|invalid|expired|revoked|required|failed|error|mismatch|true|false|yes|no|ok|set|unset|not\\b|<[^>]+>|\\*+)(?:[\\s,;.)\\]}]|$))\\S+',
+  '(?:비밀번호|비번|암호)(?:는|은|가)?\\s+(?!(?:AES|SHA|RSA|MD)-?\\d)(?=[!-~]*[A-Za-z])(?=[!-~]*\\d)[!-~]{6,}',
+  '\\b(?:gh[pousr]_|github_pat_|sk-|xox[abprs]-|AKIA|AIza)[\\w-]{12,}|\\bBearer\\s+[\\w.~+/-]{16,}|\\beyJ[\\w-]{10,}\\.[\\w-]{10,}',
+  '://[^\\s/:@]+:[^\\s/@]+@',
+  '\\d{6}-[1-8]\\d{6}|주민\\D{0,12}\\d{13}',
+  '(?<!\\d)01[016-9][- ]?\\d{3,4}[- ]?\\d{4}(?!\\d)|(?<!\\d)\\d{4}([- ])\\d{4}\\1\\d{4}\\1\\d{4}(?!\\d)',
+].join('|'), 'gi');
+
+function maskPrivate_(text) {
+  return String(text || '').replace(PRIVATE_RE, function (hit) { return hit.slice(0, 3) === '://' ? '://' : '[가림]'; });
 }
 
 function createAndLaunchJobV7_(
@@ -647,10 +628,17 @@ function createAndLaunchJobV7_(
   trackAFocus,
   trackBFocus,
   source,
-  prof,
   clientReqId,
   now
 ) {
+  // The PC program has already asked its user about such values.
+  if (source !== 'AGENT_CLI_START') {
+    title = maskPrivate_(title);
+    problemBrief = maskPrivate_(problemBrief);
+    scoutFocus = maskPrivate_(scoutFocus);
+    trackAFocus = maskPrivate_(trackAFocus);
+    trackBFocus = maskPrivate_(trackBFocus);
+  }
   const jobId = generateJobId_(now);
   const rootFolder = getOrCreateRootFolder_();
   const safeFolderName = jobId + '_' + sanitizeFilename_(title).slice(0, 48);
@@ -665,8 +653,7 @@ function createAndLaunchJobV7_(
     '\n\n- Job ID: `' + jobId + '`' +
     '\n- Client Request ID: `' + (clientReqId || 'N/A') + '`' +
     '\n- Trigger Source: `' + source + '`' +
-    '\n- Mode: `' + prof.mode.toUpperCase() + '` | RAW_A2A: `' + Boolean(prof.rawA2A) + '`' +
-    '\n- Architecture: `Cloud v7 (Pre-Scout + Wave 1 Hyper-Parallel -> Markov Barrier -> Conditional Wave 2 Duel -> Wave 3 Synth -> Conditional Wave 3.5 QA)`' +
+    '\n- Architecture: `Cloud v7 (Pre-Scout + Wave 1 Hyper-Parallel -> Markov Barrier -> Wave 2 Duel -> Wave 3 Synth -> Conditional Wave 3.5 QA)`' +
     '\n- Created: `' + formatKst_(now) + '`' +
     '\n\n## Required Aspects (8-Gate Tracked)\n' +
     requiredAspects.map(function (a, idx) { return 'REQ' + (idx + 1) + '. ' + a; }).join('\n') +
@@ -683,7 +670,7 @@ function createAndLaunchJobV7_(
   const ledgerFile = jobFolder.createFile('00_evidence_ledger.json', JSON.stringify({ entries: [], unknownUnknowns: [] }, null, 2), MimeType.PLAIN_TEXT);
   const reflectionFile = jobFolder.createFile('00_markov_reflection.json', JSON.stringify({ uncovered_aspects: [], active_disputes: [], source_confidence_summary: '' }, null, 2), MimeType.PLAIN_TEXT);
 
-  const w1Roles = getWave1RoleList_(prof.mode, detectApproach_(problemBrief, title));
+  const w1Roles = getWave1RoleList_(detectApproach_(problemBrief, title));
   const w1Status = {};
   for (let i = 0; i < w1Roles.length; i++) {
     w1Status[w1Roles[i]] = { dispatched: false, received: false, fileId: '', acct: '', slot: -1 };
@@ -697,11 +684,8 @@ function createAndLaunchJobV7_(
     domain: detectDomain_(problemBrief, title),
     approach: detectApproach_(problemBrief, title),
     source: source,
-    mode: prof.mode,
-    rawA2A: Boolean(prof.rawA2A),
-    allowUltra: Boolean(prof.allowUltra),
     state: 'WAVE1_DISCOVERY',
-    branch: 'CLOUD_V7_' + prof.mode.toUpperCase(),
+    branch: 'CLOUD_V7',
     requiredAspects: requiredAspects,
     personas: personas,
     preScoutLines: preScout.lines,
@@ -714,7 +698,6 @@ function createAndLaunchJobV7_(
       W2_PRIMARY_CRITIC: { dispatched: false, received: false, fileId: '' },
       W2_PLANB_VERIFIER: { dispatched: false, received: false, fileId: '' },
     },
-    w2Skipped: false,
     w3Dispatched: false,
     w3Received: false,
     w35Dispatched: false,
@@ -745,7 +728,7 @@ function createAndLaunchJobV7_(
     qualityReport: null,
     urlAudit: null,
     warnings: [],
-    timeline: ['[' + formatKst_(now) + '] Cloud v7 Job started (mode=' + prof.mode + ', rawA2A=' + Boolean(prof.rawA2A) + ')'],
+    timeline: ['[' + formatKst_(now) + '] Cloud v7 Job started'],
     completedAt: 0,
   };
 
@@ -822,7 +805,7 @@ function collectAccountBInboxResults_(now) {
     if (jobId.indexOf('URL6-') === 0) continue; // Local PC v7 engine handles URL6- directly
 
     const stage = match[2].toUpperCase();
-    const body = sanitizeText_(getMsgPlain_(msg));
+    const body = sanitizeText_(getForwardedAnswer_(msg));
 
     if (body.length < CONFIG.MIN_STAGE_BODY_CHARS) {
       logM_('Account B reply too short (' + body.length + ' chars) for ' + jobId + ':' + stage);
@@ -860,7 +843,7 @@ function isThinkingStage_(job, stage) {
 
 function validateDraftCanaryV7_(stage, text, job) {
   if (!CONFIG.ENABLE_CANARY_GATE) return { ok: true };
-  const skip = { SYNTH_JUDGE: 1, DEEP_BREAK_FINAL: 1, QA_PATCH_MERGE: 1 };
+  const skip = { SYNTH_JUDGE: 1, QA_PATCH_MERGE: 1 };
   if (skip[stage]) return { ok: true };
 
   const body = String(text || '');
@@ -966,16 +949,10 @@ function ingestStageResultV7_(jobId, stage, account, body, now) {
   }
 
   // Wave 3 synthesis ingestion
-  if (job.state === 'WAVE3_JUDGE' && (stage === 'SYNTH_JUDGE' || stage === 'DEEP_BREAK_FINAL')) {
+  if (job.state === 'WAVE3_JUDGE' && stage === 'SYNTH_JUDGE') {
     job.w3Received = true;
     job.files.w3Judge = saveTextFile_(folder, 'w3_synth_judge.md', body);
     pushTimeline_(job, '[' + formatKst_(now) + '] Wave 3 ' + stage + ' arrived (' + body.length + ' chars)');
-
-    if (job.rawA2A) {
-      finalizeRawA2AJobV7_(job, body, now);
-      saveJob_(job);
-      return true;
-    }
 
     const urlAudit = CONFIG.ENABLE_URL_HEALTH_CHECK ? verifyUrlsHttp_(body) : null;
     job.urlAudit = urlAudit;
@@ -1101,9 +1078,8 @@ function advanceSingleJobV7_(job, now) {
   } else if (job.state === 'WAVE3_JUDGE') {
     if (elapsedMin >= CONFIG.AUTO_NUDGE_MIN && job.nudgeSentStage !== 'WAVE3_JUDGE') {
       job.nudgeSentStage = 'WAVE3_JUDGE';
-      const role = job.rawA2A ? 'DEEP_BREAK_FINAL' : 'SYNTH_JUDGE';
-      dispatchStageEmailV7_(job, 'A', role, buildWave3JudgePayload_(job), now, { isNudge: true });
-      pushTimeline_(job, '[' + formatKst_(now) + '] Auto-nudge sent for Wave 3 ' + role);
+      dispatchStageEmailV7_(job, 'A', 'SYNTH_JUDGE', buildWave3JudgePayload_(job), now, { isNudge: true });
+      pushTimeline_(job, '[' + formatKst_(now) + '] Auto-nudge sent for Wave 3 SYNTH_JUDGE');
       changed = true;
     } else if (elapsedMin >= CONFIG.STAGE_HARD_TIMEOUT_MIN) {
       failJob_(job, 'Wave 3 Synthesis Judge 응답 타임아웃으로 중단되었습니다.', now);
@@ -1187,13 +1163,6 @@ function reflectWave1AndRoute_(job, now) {
   };
   writeDriveContentIfChanged_(job.files.reflection, JSON.stringify(reflectionObj, null, 2));
 
-  if (job.mode === 'quick') {
-    job.w2Skipped = true;
-    pushTimeline_(job, '[' + formatKst_(now) + '] Markov Reflection: ' + reflectionObj.coverage_ratio + ' covered -> skipping Wave 2 directly to Wave 3');
-    transitionToWave3_(job, now);
-    return;
-  }
-
   job.state = 'WAVE2_DUEL_AND_VERIFY';
   job.stageStartedAt = now;
   job.nudgeSentStage = '';
@@ -1209,10 +1178,9 @@ function transitionToWave3_(job, now) {
   job.state = 'WAVE3_JUDGE';
   job.stageStartedAt = now;
   job.nudgeSentStage = '';
-  const role = job.rawA2A ? 'DEEP_BREAK_FINAL' : 'SYNTH_JUDGE';
-  dispatchStageEmailV7_(job, 'A', role, buildWave3JudgePayload_(job), now, { isNudge: false });
+  dispatchStageEmailV7_(job, 'A', 'SYNTH_JUDGE', buildWave3JudgePayload_(job), now, { isNudge: false });
   job.w3Dispatched = true;
-  pushTimeline_(job, '[' + formatKst_(now) + '] Dispatched Wave 3 ' + role);
+  pushTimeline_(job, '[' + formatKst_(now) + '] Dispatched Wave 3 SYNTH_JUDGE');
 }
 
 // ============================================================================
@@ -1239,7 +1207,7 @@ function buildWave1RolePayload_(job, role, idx) {
         '- Output, best first, >=4 `CANDIDATE:` lines, each with the reasoning behind it above or below the line, then what is left of your list on one line: `ALSO: <possibility>; <possibility>; ...`.\n' +
         '- Then the 3-6 facts that would separate your top candidates and that a search can answer, one per line, exactly: `ASK: <one precise question> | SPLITS: <if so -> which candidate, if not -> which candidate>`.\n' +
         '- Then what only the user can see, measure or decide, one per line: `ASK_USER: <question or check they can do with the means in the REQ rows> | SPLITS: <each result -> which candidate>`.\n\n';
-    } else if (role.indexOf('W1_LOOK_') === 0) {
+    } else {
       mandate =
         '- Look up the facts that decide between the candidates.\n' +
         '- `## YOUR QUESTIONS` come first. Answer each on ONE line, exactly: `ANSWER: Q<n> | <the answer, or NOT FOUND after trying other sites and other words> | MOVES: <which candidate goes up, down or out, and why> | <[E#] ids>`.\n' +
@@ -1250,12 +1218,6 @@ function buildWave1RolePayload_(job, role, idx) {
         '- A candidate that nobody has listed yet gets its own `CANDIDATE:` line.\n' +
         '- Ledger rows for what you read: `[E#] | Claim | QUOTE:"5+ words" | https://...` (>= 3).\n\n' +
         questionsBlock_(job, role) + candidatesBlock_(job);
-    } else {
-      const pair = QUICK_ANGLES[role] || QUICK_ANGLES.W1_BONE_SPEC;
-      mandate =
-        '- ORDER: 1) BEFORE any search write your `CANDIDATE:` lines from the REQ rows alone, and the facts that would separate them. 2) Look up only those facts. 3) Re-rank and re-issue the `CANDIDATE:` lines, best first, then `ASK_USER: <what only the user can check> | SPLITS: <each result -> which candidate>`.\n' +
-        '- THINK: ' + angles[pair[0]] + '\n- LOOK UP: ' + angles[pair[1]] + '\n' +
-        '- Ledger rows for what you read: `[E#] | Claim | QUOTE:"5+ words" | https://...` (>= 3).\n\n';
     }
     return '## CLOUD V7: ' + role + '\n' + mandate + boundText_(brief, 14000);
   }
@@ -1352,29 +1314,16 @@ function buildWave3JudgePayload_(job) {
   const facts = statusFacts_(reports.full, 5000);
   const factsBlock = candidatesBlock_(job) + answersBlock_(job) + (facts.length ? '## STATUS_AND_VERSION_FACTS\n' + facts.join('\n') + '\n\n' : '');
 
-  if (job.rawA2A) {
-    return (
-      '## CLOUD V7 WAVE 3: DEEP_BREAK_FINAL (RAW_A2A CODING-AGENT SPEC)\n' +
-      '- Compact technical specification in English/code with zero fluff.\n' +
-      '- Address ALL `Required Aspects`, cite live `https://` URLs, include `FINAL_WINNER_SPEC`, `VERIFIED_PLAN_B_SPEC`, `KILLED_AND_TRAP_SUMMARY`, `VERIFIED_URLS`, and `AUDIT_COUNTS`.\n\n' +
-      (stateBlock ? stateBlock + '\n\n' : '') +
-      (ledgerBlock ? ledgerBlock + '\n\n' : '') +
-      factsBlock +
-      '## ORIGINAL PROBLEM\n' + boundText_(brief, 14000) +
-      '\n\n## WORKER EVIDENCE\n' + artifactSnippets.join('\n\n')
-    );
-  }
-
   return (
     '## CLOUD V7 WAVE 3: SYNTH_JUDGE (CLEAN PLAYBOOK SYNTHESIS)\n' +
-    '- Write a complete Korean ' + (job.domain === 'general' ? 'decision and action report' : 'executive engineering playbook') + ' (>= ' + (job.mode === 'quick' ? CONFIG.MIN_QUICK_CHARS : CONFIG.MIN_FINAL_CHARS) + ' chars) covering ALL Required Aspects.\n' +
+    '- Write a complete Korean ' + (job.domain === 'general' ? 'decision and action report' : 'executive engineering playbook') + ' (>= ' + CONFIG.MIN_FINAL_CHARS + ' chars) covering ALL Required Aspects.\n' +
     '- Mandatory Top Section `## 0. 핵심 정정 및 전제 주의사항 (Top Errata)` summarizing key traps & unverified risks.\n' +
     '- Required Sections:\n' +
     '  - `## 0. 핵심 정정 및 전제 주의사항 (Top Errata)`\n' +
     '  - `## 1. 최종 권장 해법 (Primary Solution)` with numbered `Step 1..N` actionable ' + (job.domain === 'general' ? 'steps' : 'commands/steps') + '\n' +
     '  - `## 2. 돌파 및 기각 이력 (Breakthrough & Killed Graveyard)`\n' +
     '  - `## 3. 독립 차선책 플랜 B (Zero-Shared-SPOF Plan B)`\n' +
-    '  - `## 4. 검증 근거 및 출처 원장 (Verified Sources & Ledger)` with `>= ' + (job.mode === 'quick' ? CONFIG.MIN_QUICK_URLS : CONFIG.MIN_FINAL_URLS) + '` live `https://` URLs, one line per source: `[E#] | QUOTE:"..." | https://...` (>= 5 quotes copied verbatim; each is checked against its page)\n' +
+    '  - `## 4. 검증 근거 및 출처 원장 (Verified Sources & Ledger)` with `>= ' + CONFIG.MIN_FINAL_URLS + '` live `https://` URLs, one line per source: `[E#] | QUOTE:"..." | https://...` (>= 5 quotes copied verbatim; each is checked against its page)\n' +
     '- CURRENT STATE RULE: For every law, programme, deadline, price, product or bug you rely on, state whether it is current today and since or until when. `PAGE_STATE` in the ledger is what the page itself declares and overrides the note beside it. Values after `NOT_ON_CITED_PAGE` are unconfirmed: verify them or tag them `[추정/미확인]`.\n' +
     '- DECISION RULE: ALWAYS commit to one best answer and one runner-up, even when nothing satisfies every REQ row: take the one that breaks least, say which rows it breaks and what that costs, and which limit relaxed by how much would open a better one. A conclusion is only as certain as its weakest necessary step; put the unknown that could overturn it in the opening summary.\n' +
     (job.approach === 'facts' ? '' : '- DECIDE FROM THE ARGUMENTS: Where two reasoners argue for and against the leader, take the stronger argument point by point instead of averaging them, and say where the case against it changed the result. Every `UNANSWERED` question and `ONLY_THE_USER_CAN_ANSWER` line that could overturn the conclusion goes into the opening summary and the check list.\n') +
@@ -1474,10 +1423,8 @@ function detectKilledLeaks_(job, text) {
 
 function evaluateEightGateAudit_(job, text, urlAudit, opts) {
   const clean = String(text || '').trim();
-  const minChars = job.rawA2A
-    ? CONFIG.MIN_RAW_CHARS
-    : (job.mode === 'quick' ? CONFIG.MIN_QUICK_CHARS : CONFIG.MIN_FINAL_CHARS);
-  const minUrls = (job.mode === 'quick' || job.rawA2A) ? CONFIG.MIN_QUICK_URLS : CONFIG.MIN_FINAL_URLS;
+  const minChars = CONFIG.MIN_FINAL_CHARS;
+  const minUrls = CONFIG.MIN_FINAL_URLS;
 
   const checks = [];
   const failedReasons = [];
@@ -1534,7 +1481,7 @@ function evaluateEightGateAudit_(job, text, urlAudit, opts) {
   // Gate 8: Audit Metadata & Top Errata
   const hasTopErrata = /##\s*0\.\s*/.test(clean);
   const hasAudit = /AUDIT_COUNTS\s*:/i.test(clean) && /AUDIT_SUMMARY\s*:/i.test(clean);
-  const okMeta = hasAudit && (job.rawA2A || hasTopErrata);
+  const okMeta = hasAudit && hasTopErrata;
   checks.push({ name: 'audit_receipt_and_errata', ok: okMeta });
   if (!okMeta) failedReasons.push('Top Errata(## 0) 또는 AUDIT 영수증 누락');
 
@@ -1791,6 +1738,84 @@ function reportSources_(markdown, job) {
   return map;
 }
 
+// Measured values only: minutes, days and steps are mostly what the report itself tells the reader to do.
+const MEASURE_RE = /(?<![\w.,#`:-])(\d+억\s*\d[\d,]*만|\d[\d,]*(?:\.\d+)?)(?:\s*[~∼–-]\s*(\d[\d,]*(?:\.\d+)?))?\s*(%|℃|°C|원|만|억|배|cm|mm|kg|dB|ms|건|명)/g;
+const OWN_NUMBER_RE = /추론|어림|추정|예상|가정|미확인|목표|기준선|이상이면|이하이면|넘으면|미만이면|계산|INFER|CONFIDENCE|신뢰도|가능성|순위|확인 필요|REQ\d+[^|]{0,12}일치/i;
+
+// text comes without commas; the value may stand there in any of the usual ways to write it.
+function holdsNumber_(value, unit, text) {
+  const plain = value.replace(/,/g, '');
+  const both = plain.match(/^(\d+)억\s*(\d+)만/);
+  let forms = [plain];
+  if (both) {
+    const man = Number(both[1]) * 10000 + Number(both[2]);
+    forms = [both[1] + '억 ' + both[2], both[1] + '억' + both[2], String(man), String(man * 10000), String(man / 10000)];
+  } else if (unit === '만' || unit === '억') {
+    forms.push(String(Math.round(Number(plain) * (unit === '만' ? 10000 : 100000000))));
+  } else if (unit === '원' && /^\d+$/.test(plain) && Number(plain) >= 10000) {
+    forms.push(Number(plain) / 10000 + '만');
+  }
+  return forms.some(function (f) { return new RegExp('(?<![\\d.])' + f.replace(/\./g, '\\.') + '(?!\\d|\\.\\d)').test(text); });
+}
+
+// Say so beside the citation when a measured value is in none of the cited sources, nor in the user's question.
+// Only a mark: a calculated value is caught as well, and a longer task for QA made it miss risks it used to find.
+function markUnsourcedNumbers_(markdown, job) {
+  const sources = reportSources_(markdown, job);
+  const rows = {};
+  let asked = '';
+  try {
+    asked = readDriveFile_(job.files.brief).replace(/,/g, '');
+    (JSON.parse(readDriveFile_(job.files.evidenceLedger)).entries || []).forEach(function (e) {
+      extractUrls_(e).forEach(function (u) { rows[u] = (rows[u] || '') + ' ' + e.replace(/,/g, ''); });
+    });
+  } catch (e) {
+    logM_('Non-fatal number check error: ' + e);
+    return markdown;
+  }
+  const blocks = String(markdown || '').split(/(^[ \t]*```[\s\S]*?^[ \t]*```[ \t]*$)/m);
+  const suspects = [];
+  const lines = blocks.map(function (b) { return b.split('\n'); });
+  lines.forEach(function (ls, k) {
+    if (k % 2 === 0) ls.forEach(function (l) {
+      const m = l.match(/^\s*(?:[-*]\s*|\d+[.)]\s*|\|\s*)?`?\[(E\d+)\]/);
+      if (m && sources[m[1]] && l.indexOf('https://') !== -1) rows[sources[m[1]]] = (rows[sources[m[1]]] || '') + ' ' + l.replace(/,/g, '');
+    });
+  });
+  lines.forEach(function (ls, k) {
+    if (k % 2 === 0) ls.forEach(function (line, n) {
+      if (line.indexOf('[E') === -1 || /QUOTE|https:\/\//.test(line)) return;
+      const parts = line.split(/((?<=[다요음함]\.)\s+|\s\|\s)/);
+      parts.forEach(function (sentence, at) {
+        if (at % 2) return;
+        const refs = Array.from(new Set(Array.from(sentence.matchAll(/\[(E\d+)\]/g), function (m) { return m[1]; })));
+        const prose = sentence.replace(/\[E\d+\]|`[^`]*`|\[?(?:HIGH|MEDIUM|LOW)\b[^\]|]*\]?/g, ' ');
+        if (!refs.length || OWN_NUMBER_RE.test(prose) || !refs.every(function (r) { return sources[r]; })) return;
+        const left = [];
+        for (const m of prose.matchAll(MEASURE_RE)) {
+          [m[1], m[2]].forEach(function (v) {
+            if (v && v !== '0' && v !== '100' && !holdsNumber_(v, m[3], asked) && !refs.some(function (r) { return holdsNumber_(v, m[3], rows[sources[r]] || ''); })) left.push([v, m[3]]);
+          });
+        }
+        if (left.length) suspects.push({ ls: ls, n: n, parts: parts, at: at, refs: refs, left: left });
+      });
+    });
+  });
+  fetchPages_([].concat.apply([], suspects.map(function (s) { return s.refs.map(function (r) { return sources[r]; }); })));
+  suspects.forEach(function (s) {
+    const pages = s.refs.map(function (r) { return pageText_(sources[r]); });
+    // A page that cannot be read proves nothing.
+    if (pages.some(function (p) { return alnum_(p).length < 1500; })) return;
+    const page = pages.join(' ').replace(/,/g, '');
+    const left = Array.from(new Set(s.left.filter(function (v) { return !holdsNumber_(v[0], v[1], page); }).map(function (v) { return v[0] + v[1]; })));
+    if (!left.length) return;
+    const named = left.slice(0, 4).join('·') + (left.length > 4 ? ' 등' : '');
+    s.parts[s.at] = s.parts[s.at].replace(/^([\s\S]*\[E\d+\]`?\)?)/, function (head) { return head + ' (※ ' + named + ': 이 출처에서 확인되지 않음)'; });
+    s.ls[s.n] = s.parts.join('');
+  });
+  return lines.map(function (ls) { return ls.join('\n'); }).join('');
+}
+
 function stateClaims_(markdown, job, limit) {
   const sources = reportSources_(markdown, job);
   const claims = {};
@@ -1919,40 +1944,9 @@ function verifyUrlsHttp_(markdown) {
 // Finalization (Google Docs + Drive Archive + Gmail Notification)
 // ============================================================================
 
-function finalizeRawA2AJobV7_(job, wave3Body, now) {
-  const folder = DriveApp.getFolderById(job.folderId);
-  const urlAudit = CONFIG.ENABLE_URL_HEALTH_CHECK ? verifyUrlsHttp_(wave3Body) : null;
-  job.urlAudit = urlAudit;
-
-  const stateBlock = buildStateGraphBlock_(job);
-  const ledgerBlock = buildEvidenceLedgerBlock_(job, 70);
-  const bundle =
-    '# RAW_A2A CLOUD V7 SOLVER BUNDLE: ' + job.title +
-    '\n\n- Job ID: `' + job.jobId + '` | Mode: `' + job.mode + '`' +
-    '\n- Calls: Account A `' + job.callsA + '`, Account B `' + job.callsB + '`' +
-    (urlAudit ? '\n- HTTP Audit: ok=' + urlAudit.ok + ', restricted=' + urlAudit.restricted + ', dead404=' + urlAudit.dead.length : '') +
-    '\n\n' + stateBlock + '\n\n' + ledgerBlock + '\n\n---\n\n' + wave3Body;
-
-  const bundleFileId = saveTextFile_(folder, '00_RAW_A2A_BUNDLE.md', bundle);
-  job.state = 'COMPLETED';
-  job.completedAt = now;
-  pushTimeline_(job, '[' + formatKst_(now) + '] RAW_A2A Cloud v7 bundle completed.');
-  writeAuditLogFile_(folder, job, now);
-
-  const mdBlob = DriveApp.getFileById(bundleFileId).getBlob().setName(job.jobId + '_RAW_A2A_BUNDLE.md');
-  GmailApp.sendEmail(
-    CONFIG.MASTER_EMAIL,
-    '[UR 완료][RAW_A2A] ' + job.title,
-    (job.clientReqId ? 'CLIENT_REQ_ID: ' + job.clientReqId + '\n' : '') +
-      'JOB_ID: ' + job.jobId + '\nOUTPUT_MODE: RAW_A2A_V7\nDRIVE_FOLDER_URL: ' + job.folderUrl + '\n---\n' +
-      boundText_(bundle, 1400),
-    { attachments: [mdBlob] }
-  );
-}
-
 function finalizeHumanJobV7_(job, finalMarkdown, extraNotes, now) {
   const folder = DriveApp.getFolderById(job.folderId);
-  let enrichedMd = markStateConflicts_(finalMarkdown, job);
+  let enrichedMd = markUnsourcedNumbers_(markStateConflicts_(finalMarkdown, job), job);
   if (extraNotes && extraNotes.trim()) enrichedMd += '\n\n' + extraNotes.trim();
 
   if (job.urlAudit && job.urlAudit.dead && job.urlAudit.dead.length > 0) {
@@ -1992,7 +1986,7 @@ function finalizeHumanJobV7_(job, finalMarkdown, extraNotes, now) {
     '■ Google Docs 최종 보고서:\n' + docInfo.url + '\n\n' +
     '■ Google Drive 아카이브:\n' + job.folderUrl + '\n\n' +
     '■ 실행 요약:\n' +
-    '- Mode: ' + (job.mode || 'ultra') + ' (W2_SKIPPED=' + Boolean(job.w2Skipped) + ', W35_QA=' + Boolean(job.w35Dispatched) + ')\n' +
+    '- W35_QA: ' + Boolean(job.w35Dispatched) + '\n' +
     '- 소요 시간: ' + formatDuration_(now - job.createdAt) + '\n' +
     '- 호출: Account A ' + job.callsA + '회 / Account B ' + job.callsB + '회\n' +
     '- 8-Gate 품질: ' + qBadge + '\n' +
@@ -2017,7 +2011,7 @@ function writeAuditLogFile_(folder, job, now) {
     '# Run Audit Log (' + job.jobId + ')\n\n' +
       '- Title: ' + job.title + '\n' +
       '- Architecture: `Cloud v7 (3-Wave + Markov Reflection + 8-Gate)`\n' +
-      '- Mode: `' + (job.mode || 'ultra') + '` | W2_Skipped: `' + Boolean(job.w2Skipped) + '` | W35_QA: `' + Boolean(job.w35Dispatched) + '`\n' +
+      '- W35_QA: `' + Boolean(job.w35Dispatched) + '`\n' +
       '- State: `' + job.state + '`\n' +
       '- Calls: A=' + job.callsA + ', B=' + job.callsB + '\n' +
       '- Duration: ' + formatDuration_(now - job.createdAt) + '\n' +
@@ -2159,7 +2153,6 @@ function dispatchStageEmailV7_(job, preferredAcct, stage, body, now, opts) {
     '\nREPLY_SUBJECT: ' + resSubject +
     '\nTODAY_DATE: ' + formatDateOnly_(now) +
     '\nTOPOLOGY: CLOUD_V7_3WAVE' +
-    '\nMODE: ' + String(job.mode || 'ultra').toUpperCase() +
     '\nSLOT: ' + acct + '-S' + slot + (acct !== preferredAcct ? ' (COLD_SPILL_FROM_' + preferredAcct + ')' : '') +
     '\n---\n\n' +
     (stage.indexOf('W1_THINK_') === 0 ? PINNED_CONSTRAINTS_BLOCK.replace(/^- VERBATIM_EVIDENCE.*$/m, '- NO_SEARCH: This role reasons without opening any page.') : PINNED_CONSTRAINTS_BLOCK) + '\n\n' +
@@ -2694,6 +2687,17 @@ function stripSyntheticHttp_(url) {
   return url;
 }
 
+// The worker also attaches its answer, because Gmail breaks the lines of a mail body.
+function getForwardedAnswer_(msg) {
+  try {
+    const file = msg.getAttachments().find(function (a) { return a.getName() === 'answer.txt'; });
+    if (file) return file.getDataAsString('UTF-8');
+  } catch (e) {
+    logM_('Attached answer not readable, using the mail body: ' + e);
+  }
+  return getMsgPlain_(msg);
+}
+
 function getMsgPlain_(msg) {
   try { return msg.getPlainBody() || ''; } catch (e) { return msg.getBody() || ''; }
 }
@@ -2786,7 +2790,7 @@ function loadJob_(jobId) {
   try { return JSON.parse(raw); } catch (e) { return null; }
 }
 
-// A script property holds 9 KB at most, and a Korean ultra job outgrows that; 2800 chars is under 9 KB in UTF-8.
+// A script property holds 9 KB at most, and a Korean job outgrows that; 2800 chars is under 9 KB in UTF-8.
 function jobPartKey_(jobId, i) {
   return MASTER_KEYS.JOB_PREFIX + jobId + (i ? '#' + i : '');
 }
@@ -3006,7 +3010,7 @@ function publishLocalJobToDriveAndDocs_(payload) {
     const fakeJob = {
       jobId: jobId,
       title: title,
-      branch: String(payload.branch || payload.mode || 'LOCAL_V7').toUpperCase(),
+      branch: String(payload.branch || 'LOCAL_V7').toUpperCase(),
       callsA: Number(payload.callsA || 0),
       callsB: Number(payload.callsB || 0),
       createdAt: payload.durationMs ? (now - Number(payload.durationMs)) : Number(payload.startedAtMs || now),

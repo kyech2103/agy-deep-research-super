@@ -68,6 +68,11 @@ PRIVATE_RE = re.compile(
 )
 
 
+def mask_private(text: str) -> str:
+    """For requests nobody is there to correct: hide the value and go on. A sign-in inside a URL goes, the URL stays."""
+    return PRIVATE_RE.sub(lambda m: "://" if m.group(0).startswith("://") else "[가림]", text)
+
+
 def check_private(text: str) -> None:
     if PRIVATE_RE.search(text):
         raise SystemExit(

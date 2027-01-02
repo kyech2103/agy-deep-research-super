@@ -104,14 +104,13 @@ def build_spec_seed(
     scout_a: str,
     scout_b: str,
     domain: str,
-    mode: str,
     context_text: str,
     today_str: str,
     required_aspects: Optional[List[str]] = None,
     pre_scout: Optional[Dict[str, Any]] = None,
 ) -> str:
     parts = [
-        f"JOB_ID: {job_id} | DATE: {today_str} | DOMAIN: {domain.upper()} | MODE: {mode.upper()}",
+        f"JOB_ID: {job_id} | DATE: {today_str} | DOMAIN: {domain.upper()}",
         f"TITLE: {title.strip()}",
         "",
         "## FIRST-PRINCIPLES INTERPRETATION FRAME",
@@ -287,7 +286,6 @@ def questions_block(questions: List[str], owners: List[str], look_index: int, lo
 
 def get_wave1_specs(
     concurrency: int,
-    mode: str,
     domain: str,
     personas: Optional[Dict[str, str]] = None,
     approach: str = "facts",
@@ -297,22 +295,6 @@ def get_wave1_specs(
     pers = personas or {}
     if approach in _APPROACH_ROLES:
         text = _APPROACH_ROLES[approach]
-        if mode == "quick":
-            order = (
-                "- ORDER: 1) BEFORE any search write your `CANDIDATE:` lines from the REQ rows alone, and the facts that would separate them. "
-                "2) Look up only those facts. 3) Re-rank and re-issue the `CANDIDATE:` lines, best first, then `ASK_USER: <what only the user can check> | SPLITS: <each result -> which candidate>`.\n"
-            )
-            return [
-                {
-                    "role": role,
-                    "acct": acct,
-                    "contract": f"TASK: Think first, then look up what decides.\n{order}- THINK:\n" + "\n".join(text[k] for k in think) + f"\n- LOOK UP:\n{text[look]}",
-                }
-                for role, acct, think, look in (
-                    ("W1_BONE_KILLER", "A", ("CORE", "BEFORE"), "BONE"),
-                    ("W1_FLESH_LATERAL", "B", ("AROUND", "FRAME"), "FLESH"),
-                )
-            ]
         return [
             {
                 "role": f"W1_THINK_{key}",
@@ -379,14 +361,7 @@ def get_wave1_specs(
         "- Output `## SECOND_ORDER_TRAPS`, `## RECOVERY_PROTOCOLS`, `UNKNOWN_UNKNOWN:` / `KNOWLEDGE_GAP:` blind spots, and `META_RULE:`."
     )
 
-    if concurrency <= 1 or mode == "quick":
-        # 2-way parallel (Account A || Account B) finishes Wave 1 in 1 parallel step
-        return [
-            {"role": "W1_BONE_KILLER", "acct": "A", "contract": c_bone + "\n\n" + c_killer},
-            {"role": "W1_FLESH_LATERAL", "acct": "B", "contract": c_flesh + "\n\n" + c_lateral},
-        ]
-
-    if concurrency == 2:
+    if concurrency <= 2:
         # 4-way parallel (2 Account A || 2 Account B)
         return [
             {"role": "W1_SPEC_BONE", "acct": "A", "contract": c_bone},
@@ -507,13 +482,10 @@ def compile_barrier_context(
 
 def get_wave2_specs(
     concurrency: int,
-    mode: str,
     domain: str,
     approach: str = "facts",
 ) -> List[Dict[str, Any]]:
     """Discard-Noise Wave 2: Parallel Synthesis-Duel + Hostile/Param Verification."""
-    if mode == "quick":
-        return []
     is_gen = domain == "general"
     gap_rule = "- TARGET `UNCOVERED_USER_ASPECTS` & `PRIORITY_FOLLOWUP_GAPS`; NEVER waste `MIN_READS` re-fetching `ALREADY_VISITED_URLS`.\n"
 
@@ -600,7 +572,6 @@ def get_wave2_specs(
 
 
 def get_wave3_judge_contract(
-    raw_a2a: bool,
     domain: str,
     min_chars: int = 6500,
     required_aspects: Optional[List[str]] = None,
@@ -611,15 +582,6 @@ def get_wave3_judge_contract(
         if required_aspects
         else ""
     )
-    if raw_a2a:
-        return (
-            "TASK: Wave 3 CLEAN_JUDGE (RAW_A2A COMPACT SPEC FOR CODING AGENTS — 8~12 PRECISION READS).\n"
-            "- Output compact technical English/code bundle (NO Korean prose). Anonymized Absence-First Veto + RACE Pairwise on `SOLUTION_FREE_GOAL` + `[REAL_LIMIT]`.\n"
-            f"- DEFINITIVE & COMPLETENESS:{aspects_note} MUST resolve EVERY `FATAL_AND_2ND_ORDER_TRAPS`, `TO_PASS_MUST:`, `FALSIFIED_CLAIMS`, and `MECHANICAL_PKG_ANOMALIES`. NEVER recommend anything in `KILLED_GRAVEYARD`.\n"
-            "- Include inline `[E##]` citations inside `## FINAL_WINNER_SPEC`, Confidence Tags (`[HIGH|MEDIUM|LOW]`), and `Minimum-Baseline Delta` trim table.\n"
-            "- Mandatory sections: `## FINAL_WINNER_SPEC`, `## VERIFIED_PLAN_B_SPEC`, `## KILLED_AND_TRAP_SUMMARY`, `## VERIFIED_URLS` (>=8 live URLs + 5+ word QUOTE), `AUDIT_COUNTS:` + `AUDIT_SUMMARY: verified_claims=N, killed_ideas=N, blockers_resolved=N, unique_urls=N, confidence=<HIGH|MEDIUM>`."
-        )
-
     # Only the middle of Section 1 depends on how the answer is reached.
     sec1 = (
         "`핵심 결론 3줄 요약` + `판단표`(행 = REQ 번호와 내용, 열 = 상위 후보 2~4개, 칸 = 맞음/어긋남/모름과 한 마디 이유) + "
