@@ -23,16 +23,16 @@ ENV = {
 }
 
 # 1. Subject parsing
-assert wb.parse_web_v7_subject("[UR-V7] WAL Study") == ("ultra", False, "WAL Study")
-assert wb.parse_web_v7_subject("[UR-V7-SUPER] Old Gem") == ("ultra", False, "Old Gem")
-assert wb.parse_web_v7_subject("[UR-V7-FAST] Old Gem") == ("quick", False, "Old Gem")
-assert wb.parse_web_v7_subject("[UR-V7-QUICK] Fast Topic") == ("quick", False, "Fast Topic")
-assert wb.parse_web_v7_subject("[UR-V7-RAW-ULTRA] Agent Spec") == ("ultra", True, "Agent Spec")
+assert wb.parse_web_v7_subject("[UR-V7] WAL Study") == "WAL Study"
+assert wb.parse_web_v7_subject("[UR-V7-SUPER] Old Gem") == "Old Gem"
+assert wb.parse_web_v7_subject("[UR-V7-FAST] Old Gem") == "Old Gem"
+assert wb.parse_web_v7_subject("[UR-V7-QUICK] Fast Topic") == "Fast Topic"
+assert wb.parse_web_v7_subject("[UR-V7-RAW-ULTRA] Agent Spec") == "Agent Spec"
 assert wb.parse_web_v7_subject("[UR-V7][DONE] Done notice") is None
 assert wb.parse_web_v7_subject("[UR-START] Legacy cloud subject") is None
 
-assert wb.parse_web_v7_subject("[UR-PLAN] From the web skill") == ("ultra", False, "From the web skill")
-assert wb.parse_web_v7_subject("[UR-PLAN-MAX] From the web skill") == ("ultra", False, "From the web skill")
+assert wb.parse_web_v7_subject("[UR-PLAN] From the web skill") == "From the web skill"
+assert wb.parse_web_v7_subject("[UR-PLAN-MAX] From the web skill") == "From the web skill"
 
 # 2. Sender allowlist
 assert wb.is_allowed_web_sender("Owner <owner.real@gmail.com>", ENV) == (True, "owner.real@gmail.com")
@@ -45,7 +45,6 @@ assert wb.parse_web_v7_request("[UR-V7] Partial Draft", "still typing...", "mast
 
 full_draft = "\n".join(
     [
-        "MODE: quick",
         "DOMAIN: tech",
         "## PROBLEM",
         "Test problem description for local v7 hyper-parallel research.",
@@ -58,7 +57,6 @@ full_draft = "\n".join(
 )
 req = wb.parse_web_v7_request("[UR-V7] WAL Study", full_draft, "owner.real@gmail.com", ENV, source="DRAFT")
 assert req is not None
-assert req["mode"] == "quick"
 assert req["domain"] == "tech"
 assert req["scout_a"] == "Official docs focus"
 assert req["scout_b"] == "Field bugs & failure focus"
@@ -66,6 +64,9 @@ assert req["reply_to"] == "owner.real@gmail.com"
 
 plan = wb.parse_web_v7_request("[UR-PLAN] Web", "## PROBLEM\n- 핵심 목표: 원인 찾기\n- 모름: 시작한 날\n\n## SCOUT_A\n공식 자료\n\n## SCOUT_B\n실제 사례\n\n===END_UR_PLAN===", "master.real@gmail.com", ENV, source="DRAFT")
 assert plan and plan["problem"].endswith("모름: 시작한 날") and plan["scout_b"] == "실제 사례"
+
+masked = wb.parse_web_v7_request("[UR-PLAN] 환불 010-1234-5678", "## PROBLEM\n환불이 안 되는 원인. 계정 kim@example.com\n## SCOUT_A\n비밀번호: abcd1234\n===END_UR_PLAN===", "master.real@gmail.com", ENV, source="DRAFT")
+assert masked and masked["title"] == "환불 [가림]" and "kim@" not in masked["problem"] and "abcd" not in masked["scout_a"], "nobody is there to correct a web request"
 
 # A PC that cannot start yet must leave the draft for Apps Script
 with tempfile.TemporaryDirectory() as td:
@@ -93,9 +94,7 @@ with tempfile.TemporaryDirectory() as td:
                 "problem": "Verify additive Web Bridge orchestration",
                 "scout_a": "",
                 "scout_b": "",
-                "mode": "quick",
                 "domain": "tech",
-                "raw_a2a": False,
                 "reply_to": "owner.real@gmail.com",
                 "source": "DRAFT",
             }
@@ -107,7 +106,7 @@ with tempfile.TemporaryDirectory() as td:
             "title": kwargs["title"],
             "client_req_id": kwargs["client_req_id"],
             "duration_sec": 42.0,
-            "execution_mode": "V7_QUICK_TECH",
+            "execution_mode": "V6_TECH",
             "quality_gate": "PASS (8/8)",
             "qa_verdict": "SKIPPED",
             "url_health_audit": "ok=5, dead404=0",

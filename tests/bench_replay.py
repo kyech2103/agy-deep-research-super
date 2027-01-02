@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Replay worker latencies from real run logs through the pipeline at 60x speed (no network, no Gemini quota).
 
-  python tests/bench_replay.py think|ultra|quick [path/to/scripts]
+  python tests/bench_replay.py think|facts [path/to/scripts]
 
 Pass another checkout's scripts directory to compare engines. Only worker/mail latency comes from the logs;
 the scheduler, barriers and gates are the real code.
@@ -45,7 +45,7 @@ RUNS = {
         "W3_CLEAN_JUDGE": [(136, "ok")],
         "W35_TRIAGE_QA": [(149, "ok")],
     },
-    "ultra": {  # URL6-20261222-020013, logged total 1203s
+    "facts": {  # URL6-20261222-020013, logged total 1203s
         "W1_SPEC_BONE": [(181, "reject"), (194, "ok")],
         "W1_FLESH_ISSUES": [(114, "ok")],
         "W1_ADVERSARIAL_KILLER": [(102, "ok")],
@@ -58,12 +58,6 @@ RUNS = {
         "W2_CLAIM_PARAM_AUDITOR": [(123, "ok")],
         "W3_CLEAN_JUDGE": [(187, "ok")],
         "W35_TRIAGE_QA": [(169, "ok")],
-    },
-    "quick": {  # URL6-20261222-022404, logged total 419s
-        "W1_BONE_KILLER": [(125, "ok")],
-        "W1_FLESH_LATERAL": [(92, "ok")],
-        "W3_CLEAN_JUDGE": [(167, "ok")],
-        "W35_TRIAGE_QA": [(94, "ok")],
     },
 }
 
@@ -122,8 +116,7 @@ def replay(mode):
         }
         start = ScaledClock.time()
         u.run_local_v6_pipeline(
-            base, env, "CLI-BENCH", "bench", "1. python sqlite wal limits", mode="ultra" if mode == "think" else mode, domain="tech",
-            **({"approach": "cause" if mode == "think" else "facts"} if "approach" in u.run_local_v6_pipeline.__code__.co_varnames else {}),
+            base, env, "CLI-BENCH", "bench", "1. python sqlite wal limits", domain="tech", approach="cause" if mode == "think" else "facts",
             send_fn=send,
             poll_a_fn=lambda _u, _p, _j: [(r, "", b) for r, b in take("A", 1.8)],
             poll_b_fn=lambda _e, _j: [{"stage": r, "body": b} for r, b in take("B", 2.0)],
@@ -139,6 +132,6 @@ def replay(mode):
 
 
 if __name__ == "__main__":
-    res = replay(sys.argv[1] if len(sys.argv) > 1 else "ultra")
+    res = replay(sys.argv[1] if len(sys.argv) > 1 else "think")
     print("\n".join(res.pop("timeline")) if "-v" in sys.argv else "", end="")
     print(res)

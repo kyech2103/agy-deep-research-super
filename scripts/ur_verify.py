@@ -914,6 +914,74 @@ def state_claims(markdown: str, ledger: List[str], limit: int = 8) -> List[str]:
     return list(claims.values())
 
 
+# Measured values only: minutes, days and steps are mostly what the report itself tells the reader to do.
+_MEASURE_RE = re.compile(
+    r"(?<![\w.,#`:-])(\d+억\s*\d[\d,]*만|\d[\d,]*(?:\.\d+)?)(?:\s*[~∼–-]\s*(\d[\d,]*(?:\.\d+)?))?\s*(%|℃|°C|원|만|억|배|cm|mm|kg|dB|ms|건|명)"
+)
+_OWN_NUMBER_RE = re.compile(r"추론|어림|추정|예상|가정|미확인|목표|기준선|이상이면|이하이면|넘으면|미만이면|계산|INFER|CONFIDENCE|신뢰도|가능성|순위|확인 필요|REQ\d+[^|]{0,12}일치", re.I)
+
+
+def _holds_number(value: str, unit: str, text: str) -> bool:
+    """True when text, already without commas, holds the value in any of the usual ways to write it."""
+    plain = value.replace(",", "")
+    forms = [plain]
+    if m := re.match(r"(\d+)억\s*(\d+)만", plain):
+        man = int(m[1]) * 10_000 + int(m[2])
+        forms = [f"{m[1]}억 {m[2]}", f"{m[1]}억{m[2]}", str(man), str(man * 10_000), f"{man / 10_000:g}"]
+    elif unit in ("만", "억"):
+        forms.append(str(round(float(plain) * {"만": 10_000, "억": 100_000_000}[unit])))
+    elif unit == "원" and plain.isdigit() and int(plain) >= 10_000:
+        forms.append(f"{int(plain) / 10_000:g}만")
+    return any(re.search(r"(?<![\d.])" + re.escape(f) + r"(?!\d|\.\d)", text) for f in forms)
+
+
+def mark_unsourced_numbers(markdown: str, ledger: List[str], asked: str) -> Tuple[str, List[str]]:
+    """Say so beside the citation when a measured value is in none of the cited sources, nor in the user's question.
+
+    Only a mark: a calculated value is caught as well, and a longer task for QA made it miss risks it used to find.
+    """
+    # The report's own source list can add pages that the ledger lacks.
+    rows: Dict[str, str] = {}
+    for e in ledger + [ln for ln in markdown.splitlines() if "https://" in ln]:
+        if m := re.match(r"\s*(?:[-*]|\d+\.)?\s*[`*]*\[(E\d+)\]", e):
+            rows[m.group(1)] = rows.get(m.group(1), "") + " " + e
+    texts = {r: e.replace(",", "") for r, e in rows.items()}
+    asked = asked.replace(",", "")
+    notes: Dict[str, None] = {}
+
+    def _check(sentence: str) -> str:
+        refs = list(dict.fromkeys(re.findall(r"\[(E\d+)\]", sentence)))
+        prose = re.sub(r"\[E\d+\]|`[^`]*`|\[?(?:HIGH|MEDIUM|LOW)\b[^\]|]*\]?", " ", sentence)
+        if not refs or _OWN_NUMBER_RE.search(prose) or not all(r in rows for r in refs):
+            return sentence
+        values = list(dict.fromkeys((n, m[3]) for m in _MEASURE_RE.finditer(prose) for n in m.groups()[:2] if n and n not in ("0", "100")))
+        left = [n for n in values if not _holds_number(*n, asked) and not any(_holds_number(*n, texts[r]) for r in refs)]
+        if not left:
+            return sentence
+        pages = [re.sub(r"(?is)<(script|style)\b.*?</\1>|<[^>]+>", " ", _page_raw(u)) for r in refs for u in extract_urls(rows[r])[:2]]
+        # A page that cannot be read proves nothing.
+        if any(len(_alnum(p)) < 1500 for p in pages):
+            return sentence
+        page = " ".join(pages).replace(",", "")
+        left = [n for n in left if not _holds_number(*n, page)]
+        if not left:
+            return sentence
+        named = "·".join(n + unit for n, unit in left[:4]) + (" 등" if len(left) > 4 else "")
+        other = [r for r, t in texts.items() if r not in refs and all(_holds_number(*n, t) for n in left)][:2]
+        notes[f"{named} — `[{']['.join(refs)}]`에서 찾지 못함" + (f", 같은 숫자가 `[{']['.join(other)}]`에 있음" if other else "")] = None
+        end = list(re.finditer(r"\[E\d+\]`?\)?", sentence))[-1].end()
+        return f"{sentence[:end]} (※ {named}: 이 출처에서 확인되지 않음){sentence[end:]}"
+
+    blocks = re.split(r"(?ms)(^[ \t]*```.*?^[ \t]*```[ \t]*$)", markdown)
+    for k in range(0, len(blocks), 2):
+        lines = blocks[k].split("\n")
+        for n, line in enumerate(lines):
+            if "[E" in line and not re.match(r"\s*(?:[-*]\s*)?`?\[E\d+\]`? *\|", line) and "QUOTE" not in line and "https://" not in line:
+                lines[n] = "".join(part if at % 2 else _check(part) for at, part in enumerate(re.split(r"((?<=[다요음함]\.)\s+|\s\|\s)", line)))
+        blocks[k] = "\n".join(lines)
+    return "".join(blocks), list(notes)
+
+
 def _clip_entry(line: str, cap: int = 380) -> str:
     """Shorten a ledger row by its prose only: a quote or URL cut in half fails every later check."""
     if len(line) <= cap:
@@ -1275,7 +1343,6 @@ def audit_final_playbook(
     domain: str = "tech",
     min_chars: int = 5500,
     min_urls: int = 8,
-    raw_a2a: bool = False,
     required_aspects: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     clean = sanitize_text(markdown)
@@ -1287,27 +1354,22 @@ def audit_final_playbook(
     checks: List[Tuple[str, bool]] = []
     failed_reasons: List[str] = []
 
-    if raw_a2a:
-        ok_len = len(clean) >= 2200
-        ok_sec = all(re.search(p, clean, re.I) for p in (r"FINAL_WINNER_SPEC", r"PLAN_B", r"VERIFIED_URLS"))
-        ok_steps = True
-    else:
-        ok_len = len(clean) >= min_chars
-        missing: List[str] = []
-        if not re.search(r"##\s*.*(?:최종\s*권장\s*해법|결론|실행\s*해법|권장\s*아키텍처)", clean, re.I):
-            missing.append("최종 권장 해법")
-        if not re.search(r"##\s*.*(?:돌파|기각\s*이력|벽\s*해결|Wall|Breakthrough)", clean, re.I):
-            missing.append("돌파/기각 이력")
-        if not re.search(r"##\s*.*(?:플랜\s*B|차선책|대안|Fallback)", clean, re.I):
-            missing.append("플랜 B(차선책)")
-        if not re.search(r"##\s*.*(?:검증\s*근거|출처|전제\s*조건|References|Sources)", clean, re.I):
-            missing.append("검증 근거/출처")
-        ok_sec = len(missing) == 0
-        if not ok_sec:
-            failed_reasons.append(f"필수 섹션 누락({', '.join(missing)})")
-        ok_steps = bool(re.search(r"(?:Step\s*1|1단계|\n1\.\s)", clean, re.I))
-        if not ok_steps:
-            failed_reasons.append("구체적 실행 단계(Step 1~N) 부재")
+    ok_len = len(clean) >= min_chars
+    missing: List[str] = []
+    if not re.search(r"##\s*.*(?:최종\s*권장\s*해법|결론|실행\s*해법|권장\s*아키텍처)", clean, re.I):
+        missing.append("최종 권장 해법")
+    if not re.search(r"##\s*.*(?:돌파|기각\s*이력|벽\s*해결|Wall|Breakthrough)", clean, re.I):
+        missing.append("돌파/기각 이력")
+    if not re.search(r"##\s*.*(?:플랜\s*B|차선책|대안|Fallback)", clean, re.I):
+        missing.append("플랜 B(차선책)")
+    if not re.search(r"##\s*.*(?:검증\s*근거|출처|전제\s*조건|References|Sources)", clean, re.I):
+        missing.append("검증 근거/출처")
+    ok_sec = len(missing) == 0
+    if not ok_sec:
+        failed_reasons.append(f"필수 섹션 누락({', '.join(missing)})")
+    ok_steps = bool(re.search(r"(?:Step\s*1|1단계|\n1\.\s)", clean, re.I))
+    if not ok_steps:
+        failed_reasons.append("구체적 실행 단계(Step 1~N) 부재")
 
     if not ok_len:
         failed_reasons.append(f"분량 부족({len(clean)}자 < {min_chars}자)")
@@ -1587,8 +1649,9 @@ def apply_closed_loop_patches(
     mech_audit: Dict[str, Any],
     ledger: Optional[List[str]] = None,
     clues: Optional[List[str]] = None,
+    asked: str = "",
 ) -> str:
-    """Sanitize final text, prepend Section 0 Errata when anomalies or QA contradictions exist, and append Section 6."""
+    """Apply QA's patches; open points go before the answer (Section 0), finished ones after it (Sections 6 and 7)."""
     cleaned = sanitize_text(judge_md)
     url_audit = mech_audit.get("url_audit") or {}
     dead_list = url_audit.get("dead") or []
@@ -1602,9 +1665,9 @@ def apply_closed_loop_patches(
         and not re.match(r"[-*]?\s*(?:없음|None|N/A)\.?\s*(?:\n|$)", contradicted_body, re.I)
     )
 
-    errata_bullets: List[str] = []
+    errata_bullets: List[str] = []  # what the reader still has to settle, shown before the answer
+    done_bullets: List[str] = []  # what is already in the text, listed at the end
     if has_qa_contradictions:
-        errata_bullets.append("### [Wave 3.5 적대적 팩트체크 수정 지시 (`CONTRADICTED_WITH_QUOTE`)]")
         patches = parse_qa_patches(contradicted_body)
         unapplied: List[Dict[str, str]] = []
         to_mark: Dict[str, str] = {}
@@ -1616,7 +1679,7 @@ def apply_closed_loop_patches(
                 to_mark.update({was: now for was, now, _n in left})
             else:
                 unapplied.append(patch)
-            errata_bullets.append(
+            (done_bullets if applied else errata_bullets).append(
                 f"- **[{'본문 반영됨' if applied else '본문 미반영 — 직접 확인 필요'}]** {patch['title']}\n\n"
                 + (f"````text\n기존: {patch['old']}\n수정: {patch['new']}\n````" if patch["old"] else "수정 문구 없음 — 6장의 검수 내용을 확인하십시오.")
             )
@@ -1632,8 +1695,8 @@ def apply_closed_loop_patches(
     if clues and qa_clean:
         cleaned, added, unsettled = settle_clues(cleaned, qa_clean, clues)
         if added:
-            errata_bullets.append("### [앞 단계에서 찾았지만 초안에서 빠졌던 단서 — 본문에 되살림]")
-            errata_bullets.extend("- " + re.sub(r"^#*\s*|\s*ADDED\s*\||되살린 내용\s*:?", "", p["title"]).strip() for p in added)
+            done_bullets.append("### [앞 단계에서 찾았지만 초안에서 빠졌던 단서 — 본문에 되살림]")
+            done_bullets.extend("- " + re.sub(r"^#*\s*|\s*ADDED\s*\||되살린 내용\s*:?", "", p["title"]).strip() for p in added)
         if unsettled:
             errata_bullets.append("### [본문에 반영됐는지 확인되지 않은 단서]")
             errata_bullets.extend(f"- {c[:260]}" for c in unsettled)
@@ -1645,6 +1708,12 @@ def apply_closed_loop_patches(
         errata_bullets.append("### [출처 페이지의 현재 상태와 다른 서술]")
         errata_bullets.extend(f"- `[{c['ref']}]` 본문은 \"{c['claim']}\", 출처 페이지 표시는 **{c['state']}**. 확인 전에는 본문의 상태를 믿지 마십시오." for c in conflicts[:10])
 
+    if asked:
+        cleaned, unsourced = mark_unsourced_numbers(cleaned, ledger or [], asked)
+        if unsourced:
+            done_bullets.append("### [인용한 출처에서 확인되지 않은 수치 — 계산한 값이거나 보고서가 정한 기준일 수 있음]")
+            done_bullets.extend(f"- {n}" for n in unsourced[:15])
+
     # Mark dead URLs in prose only: a tag inside a code block would break the command.
     blocks = re.split(r"(?ms)(^[ \t]*```.*?^[ \t]*```[ \t]*$)", cleaned)
     for bad_url, code in dead_list:
@@ -1653,17 +1722,18 @@ def apply_closed_loop_patches(
         blocks[::2] = [url_re.sub(lambda _m: f"{bad_url} {tag}", b) for b in blocks[::2]]
     cleaned = "".join(blocks)
 
+    # Dead links are tagged where they stand and a missing quote weakens one source; neither has to come before the answer.
     anomalies = mech_audit.get("anomalies") or []
-    if anomalies:
-        errata_bullets.append("### [로컬 결정론적 기계 검수 경고 (HTTP 404 · PyPI/npm · KILLED 유출)]")
-        for a in anomalies[:15]:
-            errata_bullets.append(f"- {a}")
+    about_sources = [a for a in anomalies if a.startswith(("DEAD_URL", "QUOTE_NOT_FOUND"))]
+    for bullets, found in ((errata_bullets, [a for a in anomalies if a not in about_sources]), (done_bullets, about_sources)):
+        if found:
+            bullets.append("### [로컬 기계 검수 경고]")
+            bullets.extend(f"- {a}" for a in found[:15])
 
     if errata_bullets:
         sec0 = (
-            "## 0. 자동 검증·필수 패치 요약 (Closed-Loop Verified Errata)\n\n"
-            "> 아래 항목은 로컬 16스레드 HTTP/패키지 기계 검수 및 독립 3티어 QA에서 적발된 수정·주의 사항입니다. "
-            "본문 Step 실행 전 반드시 우선 반영하십시오.\n\n"
+            "## 0. 먼저 확인할 것\n\n"
+            "> 검수에서 나왔지만 본문에 자동으로 반영하지 못한 항목입니다. 실행하기 전에 확인하십시오.\n\n"
             + "\n".join(errata_bullets)
             + "\n\n---\n\n"
         )
@@ -1682,6 +1752,8 @@ def apply_closed_loop_patches(
             + qa_clean
             + "\n"
         )
+    if done_bullets:
+        cleaned = cleaned.rstrip() + "\n\n---\n\n## 7. 자동으로 고친 내역과 출처 점검\n\n" + "\n".join(done_bullets) + "\n"
 
     base_clean_len = len(sanitize_text(judge_md))
     final_out = cleaned.strip() + "\n"

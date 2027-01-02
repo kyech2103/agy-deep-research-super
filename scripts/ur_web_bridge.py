@@ -41,9 +41,10 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import ur_solver
 import ur_verify
+from deep_research import mask_private
 
 WEB_V7_RE = re.compile(
-    r"^\[UR-(?:V7|PLAN)(?:-(QUICK|FAST|SUPER|MAX|ULTRA|RAW|RAW-QUICK|RAW-MAX|RAW-ULTRA))?\]\s*(.+)$",
+    r"^\[UR-(?:V7|PLAN)(?:-[A-Z-]+)?\]\s*(.+)$",  # older skills may still add a mode; there is only one now
     re.I,
 )
 DEFAULT_ALLOWED_SENDERS = set()
@@ -54,20 +55,16 @@ def _log(msg: str) -> None:
     print(f"[{stamp}] [WEB-BRIDGE] {msg}", flush=True)
 
 
-def parse_web_v7_subject(subject: str) -> Optional[Tuple[str, bool, str]]:
-    """Parse `[UR-V7*]` subject into `(mode, raw_a2a, title)` or None if unrelated."""
+def parse_web_v7_subject(subject: str) -> Optional[str]:
+    """The title of a `[UR-PLAN]` or `[UR-V7]` subject, or None if unrelated."""
     subj = (subject or "").strip()
     m = WEB_V7_RE.match(subj)
     if not m:
         return None
-    title = m.group(2).strip()
+    title = m.group(1).strip()
     if not title or title.upper().startswith(("[DONE]", "[ERROR]")):
         return None
-    tag = (m.group(1) or "ULTRA").upper()
-    raw_a2a = tag.startswith("RAW")
-    # FAST/SUPER are retired names that already-installed Gems may still send.
-    mode = "quick" if tag.endswith(("QUICK", "FAST")) else "ultra"
-    return mode, raw_a2a, title
+    return title
 
 
 def get_allowed_web_senders(env: Dict[str, str]) -> Set[str]:
@@ -116,10 +113,9 @@ def parse_web_v7_request(
     source: str = "INBOX",
 ) -> Optional[Dict[str, Any]]:
     """Validate and parse a `[UR-V7*]` email or Draft body into pipeline arguments."""
-    parsed_subj = parse_web_v7_subject(subject)
-    if not parsed_subj:
+    title = parse_web_v7_subject(subject)
+    if not title:
         return None
-    mode, raw_a2a, title = parsed_subj
 
     cleaned = ur_verify.sanitize_text(raw_body or "")
     if source.upper() == "DRAFT":
@@ -141,16 +137,12 @@ def parse_web_v7_request(
 
     for ln in cleaned.splitlines():
         st = ln.strip()
-        if in_header_kv and re.match(r"^(?:MODE|DOMAIN|RAW_A2A|REPLY_TO|SCOUT_A|SCOUT_B)\s*:\s*", st, re.I):
+        if in_header_kv and re.match(r"^(?:DOMAIN|REPLY_TO|SCOUT_A|SCOUT_B)\s*:\s*", st, re.I):
             k, v = st.split(":", 1)
             ku = k.strip().upper()
             val = v.strip()
-            if ku == "MODE" and val.lower() in {"quick", "fast", "super", "ultra"}:
-                mode = "quick" if val.lower() in {"quick", "fast"} else "ultra"
-            elif ku == "DOMAIN" and val.lower() in {"auto", "tech", "general"}:
+            if ku == "DOMAIN" and val.lower() in {"auto", "tech", "general"}:
                 domain = val.lower()
-            elif ku == "RAW_A2A":
-                raw_a2a = val.lower() in {"1", "true", "yes", "on"}
             elif ku == "REPLY_TO":
                 ok_r, norm_r = is_allowed_web_sender(val, env)
                 if ok_r:
@@ -178,13 +170,11 @@ def parse_web_v7_request(
     scout_b = (sec_map.get("SCOUT_B") or sec_map.get("DIRECTION_B") or kv_scout_b).strip()
 
     return {
-        "title": title,
-        "problem": problem,
-        "scout_a": scout_a,
-        "scout_b": scout_b,
-        "mode": mode,
+        "title": mask_private(title),
+        "problem": mask_private(problem),
+        "scout_a": mask_private(scout_a),
+        "scout_b": mask_private(scout_b),
         "domain": domain,
-        "raw_a2a": raw_a2a,
         "reply_to": reply_to or default_reply_to,
         "source": source,
     }
@@ -350,7 +340,7 @@ def process_triggers_once(
     for req in triggers:
         title = req["title"]
         reply_to = req["reply_to"]
-        _log(f"Picked up {req['source']} trigger: mode={req['mode']}, domain={req['domain']}, reply_to={reply_to}, title={title[:60]}")
+        _log(f"Picked up {req['source']} trigger: domain={req['domain']}, reply_to={reply_to}, title={title[:60]}")
         try:
             with ur_solver.acquire_send_lock(base_dir):
                 ur_solver.check_and_record_rate_limit(base_dir, env, dry_run=True)
@@ -377,7 +367,6 @@ def process_triggers_once(
                         "client_req_id": client_req_id,
                         "title": title,
                         "engine": f"web-bridge-v7 ({req['source']})",
-                        "mode": req["mode"],
                         "sent_at": datetime.now(ur_solver.KST).isoformat(timespec="seconds"),
                         "status": "RUNNING",
                     },
@@ -391,10 +380,8 @@ def process_triggers_once(
                 problem=req["problem"],
                 scout_a=req["scout_a"],
                 scout_b=req["scout_b"],
-                mode=req["mode"],
                 domain=req["domain"],
                 context_text="",
-                raw_a2a=bool(req["raw_a2a"]),
             )
             res.setdefault("title", title)
             done_subj = f"[UR-V7][DONE][{res.get('job_id', client_req_id)}] {title[:70]}"

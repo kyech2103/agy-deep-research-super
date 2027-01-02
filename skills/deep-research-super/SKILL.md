@@ -16,11 +16,11 @@ Order that must not change: **the user's problem -> one deciding question -> the
 > **Do NOT use** for simple local file edits.
 > **Never include** secrets, `.env` tokens, passwords, or private emails inside `--problem` or `--title`.
 
-## Modes
-- `--mode quick`: ~6–9 min (3–4 calls; 2 workers who think first and then look up -> Judge -> conditional QA)
-- `--mode ultra` *(default)*: ~12 min, up to 20 for `cause`/`plan` (12 calls): 4 workers think without searching -> 4 look up only what separates their candidates -> 1 argues for the best answer, 1 against it -> Judge writes -> 8-Gate + QA. ~12 min for `facts` (12 calls): 6 scouts search -> 4 cross-check -> Judge -> 8-Gate + QA
-- `--cloud`: Serverless Apps Script execution on Account A + B (works even if PC is turned off)
-- `--raw-a2a`: Compact English/code specification for direct agent consumption
+## What runs
+One way only, about 12 Gemini calls, 10-20 minutes.
+- `cause` and `plan`: 4 workers think without searching -> 4 look up only what separates their candidates -> 1 argues for the best answer, 1 against it -> Judge writes -> 8-Gate + QA.
+- `facts`: 6 scouts search -> 4 cross-check -> Judge -> 8-Gate + QA.
+- `--cloud`: the same run on the Apps Scripts of accounts A and B, when the PC is going to be turned off.
 
 ## Approach (choose by how the answer is reached, not by field)
 | `--approach` | When |
@@ -50,7 +50,7 @@ Cause unknown and conditions tight at once: use `cause` first, then `plan` as a 
    python ~/.deep_research_super/ur_solver.py send \
      --title "<concise title <= 30 chars>" \
      --problem-file "<file with one fact per line: 목표, 본 것, 해 본 것, 못 하는 것, 모름>" \
-     --approach cause|plan|facts --mode ultra --async --approved
+     --approach cause|plan|facts --async --approved
    ```
    Put the installed versions of the software involved and every must-keep condition (for example, a logged-in browser) in `--problem`; without them the report may fix bugs you do not have. The OS edition and versions of common tools named in the request are attached automatically (`ENV_ATTACHED`); tell the user this when asking, or pass `--domain general` to leave them out.
    An identical request within 24h returns the saved report instantly (`CACHE: HIT`, no quota used). Add `--fresh` when current facts matter.
@@ -64,7 +64,7 @@ Cause unknown and conditions tight at once: use `cause` first, then `plan` as a 
    python ~/.deep_research_super/ur_solver.py send --follow-up <CLIENT_REQ_ID> \
      --problem "<only what was newly found, one fact per sentence>" --async --approved
    ```
-   It re-scores the earlier candidates instead of starting over (`quick`, ~6-9 min; add `--mode ultra` if the main conclusion fell). When you deliver a report, tell the user which check to do first and that its result can be fed back this way. If the result already matches a branch in the report, just follow that branch; no new run is needed.
+   It re-scores the earlier candidates instead of starting over, and takes as long as a first run. When you deliver a report, tell the user which check to do first and that its result can be fed back this way. If the result already matches a branch in the report, just follow that branch; no new run is needed.
 
 On Windows PowerShell use `"$env:USERPROFILE\.deep_research_super\ur_solver.py"` instead of `~/`.
 

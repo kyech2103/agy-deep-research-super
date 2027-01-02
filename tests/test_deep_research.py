@@ -34,6 +34,7 @@ for text in (
     "암호 AES-256 방식, 비밀번호 찾기, 바코드 8801234567890, 대표번호 1588-1234, 2026-12-31 14:20:33",
 ):
     k.check_private(text)
+assert k.mask_private("연락처 010-1234-5678, a@b.co, https://me:pw@host.kr/x") == "연락처 [가림], [가림], https://host.kr/x"
 
 # Only the part under the first standalone marker is shown; a reply without it is shown whole
 assert k.split_answer(f"## 생각\n메모\n{k.MARK}\n## 지금 답\n답") == "## 지금 답\n답"

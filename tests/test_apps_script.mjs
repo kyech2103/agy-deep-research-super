@@ -266,15 +266,14 @@ function loadScript(relPath, extra = {}) {
 
   const startMs = Date.now();
   drafts.push({
-    getMessage: () => ({ getSubject: () => "[UR-PLAN-ULTRA] MV3 Worker Architecture", getPlainBody: () => planText, getBody: () => "" }),
+    getMessage: () => ({ getSubject: () => "[UR-PLAN] MV3 Worker Architecture", getPlainBody: () => planText, getBody: () => "" }),
     deleteDraft: () => {},
   });
   ctx.detectPlanDraftTriggers_(startMs);
   drafts.length = 0;
 
-  // Retired tags from already-installed Gems must land on one of the two modes.
-  const modes = ["QUICK", "FAST", "RAW-QUICK", "", "START", "SUPER", "MAX", "RAW", "ULTRA"].map((t) => ctx.resolveRunProfile_(t).mode);
-  assert.deepEqual(modes, [...Array(3).fill("quick"), ...Array(6).fill("ultra")]);
+  // There is one way to run: a tag that an older skill still adds changes nothing and never drops the request.
+  for (const t of ["", "-QUICK", "-MAX", "-RAW-ULTRA"]) assert.equal(vm.runInContext(`PLAN_RE.exec("[UR-PLAN${t}] 제목")[1]`, ctx), "제목");
 
   const jobId = ctx.loadJobIndex_()[0];
   const makeW1Body = (role) => [
@@ -335,27 +334,13 @@ function loadScript(relPath, extra = {}) {
   assert.equal(docSaved, true);
   assert.ok(sentEmails.some((m) => m.subj.startsWith("[UR 완료][OK] MV3 Worker Architecture")));
 
-  // quick goes straight from Wave 1 to the judge, even with open disputes.
-  drafts.push({
-    getMessage: () => ({ getSubject: () => "[UR-PLAN-QUICK] Quick MV3", getPlainBody: () => planText, getBody: () => "" }),
-    deleteDraft: () => {},
-  });
-  ctx.detectPlanDraftTriggers_(startMs);
-  drafts.length = 0;
-  const quickId = ctx.loadJobIndex_().find((id) => ctx.loadJob_(id).mode === "quick");
-  for (const role of ["W1_BONE_SPEC", "W1_FLESH_ISSUES", "W1_PLANB_SPOF", "W1_CONTRADICTION"]) {
-    ctx.ingestStageResultV7_(quickId, role, "A", makeW1Body(role), startMs + 60000);
-  }
-  ctx.advanceActiveJobs_(startMs + 5 * 60000);
-  assert.equal(ctx.loadJob_(quickId).state, "WAVE3_JUDGE");
-
   // A topic outside software: neutral roles, page state beats the report, and QA is called for the conflict.
   const shop = "https://shop.example-mall.kr/plan";
   const notice = "https://www.gov.kr/notice/1";
   pages[shop] = `<p>${prose}월 요금 9,900원 상품</p><script>{"availability":"https:\\/\\/schema.org\\/Discontinued"}</script>`;
   pages[notice] = `<p>${prose}Applications close on March 31, 2026 for all regions</p>`;
   const rentPlan = ["## PROBLEM", "1. 청년 월세 지원 신청 조건과 마감일 비교", "2. BMW 요금제 가입 가능 여부 비교", "===END_UR_PLAN==="].join("\n");
-  drafts.push({ getMessage: () => ({ getSubject: () => "[UR-PLAN-QUICK] 청년 월세", getPlainBody: () => rentPlan, getBody: () => "" }), deleteDraft: () => {} });
+  drafts.push({ getMessage: () => ({ getSubject: () => "[UR-PLAN] 청년 월세", getPlainBody: () => rentPlan, getBody: () => "" }), deleteDraft: () => {} });
   sentEmails.length = 0;
   ctx.detectPlanDraftTriggers_(startMs);
   drafts.length = 0;
@@ -375,8 +360,13 @@ function loadScript(relPath, extra = {}) {
     "해당 고시는 2025-12-31 폐지되고 새 고시가 시행됨", "CANDIDATE: 지자체 별도 지원 | BREAKS: none | UNKNOWN: REQ2", "조사 내용 ".repeat(400),
   ].join("\n");
   sentEmails.length = 0;
-  for (const role of rent.w1Roles) ctx.ingestStageResultV7_(rent.jobId, role, "A", rentW1, startMs + 60000);
-  ctx.advanceActiveJobs_(startMs + 5 * 60000);
+  const rentStep = (roles, text, min) => {
+    for (const role of roles) ctx.ingestStageResultV7_(rent.jobId, role, "A", text, startMs + min * 60000);
+    ctx.advanceActiveJobs_(startMs + (min + 4) * 60000);
+  };
+  rentStep(rent.w1Roles, "CANDIDATE: 지자체 별도 지원 | BREAKS: none\nCANDIDATE: 국토부 지원 | BREAKS: REQ2\nASK: 마감일은? | SPLITS: a/b", 1);
+  rentStep(ctx.loadJob_(rent.jobId).w1Roles.filter((x) => x.startsWith("W1_LOOK_")), rentW1, 6);
+  rentStep(["W2_PRIMARY_CRITIC", "W2_PLANB_VERIFIER"], rentW1 + "\nCANDIDATE: 국토부 지원", 11);
   const judgeMail = sentEmails.find((m) => m.body.includes("SYNTH_JUDGE") && m.body.includes("청년 월세")).body;
   assert.match(judgeMail, /요금 월 12,900원.*PAGE_STATE: Discontinued \| NOT_ON_CITED_PAGE: 12,900/);
   assert.match(judgeMail, /마감 2026-04-30.*NOT_ON_CITED_PAGE: 2026-04-30/);
@@ -387,17 +377,45 @@ function loadScript(relPath, extra = {}) {
   assert.match(judgeMail, /ALWAYS commit to one best answer/);
   const rentReport = validReport.replace("## 2. 돌파", "청년 월세 지원 신청 조건과 마감일 비교, BMW 요금제 가입 가능 여부 비교. 이 요금제는 현재 판매 중 `[E9]`.\n\n## 2. 돌파").replace("- https://nodejs.org", `- [E9] | ${shop}\n\n- https://nodejs.org`);
   sentEmails.length = 0;
-  ctx.ingestStageResultV7_(rent.jobId, "SYNTH_JUDGE", "A", rentReport, startMs + 9 * 60000);
+  ctx.ingestStageResultV7_(rent.jobId, "SYNTH_JUDGE", "A", rentReport, startMs + 16 * 60000);
   assert.equal(ctx.loadJob_(rent.jobId).state, "WAVE35_CLOSED_LOOP_QA");
   assert.match(sentEmails.at(-1).body, /본문 "판매 중" ↔ 출처 페이지 Discontinued/);
   assert.match(ctx.markStateConflicts_(rentReport, rent), /판매 중\(⚠ 출처 페이지 표시는 Discontinued\)/);
   assert.equal(ctx.markStateConflicts_(validReport, rent), validReport);
+
+  // A number with a source beside it has to be in that source, in the question, or be marked as the report's own.
+  const law = "https://www.law.go.kr/fee";
+  pages[law] = `<p>${prose}보증금 상한은 165,000,000원이고 수수료는 5,640원이다.</p>`;
+  const numbered = [
+    "상한은 1억 6,500만 원입니다 [E7].", "총비용은 0원이 아니라 5,640원(종이)/46,040원입니다 [E7].", "손실률은 35%입니다 [E8].", "약 9배로 추정합니다 [E7].", "**최선안 (1순위, 46%)** [E7].",
+    "30분 안에 끝냅니다 [E7].", "값은 88%입니다.", "사실입니다 [E7] `[MEDIUM 70-89% | 단일 1차 출처]`.", `- [E7] | ${law} | 안내`, "- [E8] | https://www.law.go.kr/scan | 스캔본",
+  ].join("\n");
+  pages["https://www.law.go.kr/scan"] = "<p>scan</p>";
+  const marked = ctx.markUnsourcedNumbers_(numbered, rent);
+  assert.equal(marked, numbered.replace("46,040원입니다 [E7]", "46,040원입니다 [E7] (※ 46,040원: 이 출처에서 확인되지 않음)"));
+  assert.equal(ctx.markUnsourcedNumbers_(validReport, rent), validReport);
   ctx.saveJob_({ ...ctx.loadJob_(rent.jobId), state: "COMPLETED", completedAt: startMs });
+
+  // The worker's answer is read from its file; without one (an older worker) the mail body still serves.
+  const whole = `[E1] | ${"근거 ".repeat(60)}| https://a.dev/x`;
+  const mail = (files) => ({ getPlainBody: () => "끊긴\n본문", getAttachments: () => files });
+  assert.equal(ctx.getForwardedAnswer_(mail([{ getName: () => "logo.png" }, { getName: () => "answer.txt", getDataAsString: () => whole }])), whole);
+  assert.equal(ctx.getForwardedAnswer_(mail([])), "끊긴\n본문");
+
+  // A request from the web loses private values before any worker sees it; one from the PC was already checked there.
+  assert.equal(ctx.maskPrivate_("연락처 010-1234-5678, a@b.co, https://me:pw@host.kr/x, 비밀번호 찾기, 2026-12-24"), "연락처 [가림], [가림], https://host.kr/x, 비밀번호 찾기, 2026-12-24");
+  sentEmails.length = 0;
+  drafts.push({ getMessage: () => ({ getSubject: () => "[UR-PLAN] 환불 010-1234-5678", getPlainBody: () => "## PROBLEM\n환불이 안 되는 원인. 계정 kim.private@example.com, 비밀번호: abcd1234\n===END_UR_PLAN===", getBody: () => "" }), deleteDraft: () => {} });
+  ctx.detectPlanDraftTriggers_(startMs + 1800000);
+  drafts.length = 0;
+  assert.ok(sentEmails.length && sentEmails.every((m) => m.body.includes("[가림]") && !/1234|kim\.private/.test(m.subj + m.body)));
+  const masked = ctx.loadJobIndex_().map((id) => ctx.loadJob_(id)).find((j) => j.title === "환불 [가림]");
+  ctx.saveJob_({ ...masked, state: "COMPLETED", completedAt: startMs });
 
   // Two requests in one tick get their own IDs, and long Korean briefs survive the property size limit.
   const longPlan = ["## PROBLEM", ...Array.from({ length: 12 }, (_, i) => `${i + 1}. 항목${i} ${"한국어 요구사항 ".repeat(20)}`), "===END_UR_PLAN==="].join("\n");
   for (const t of ["Twin A", "Twin B"]) {
-    drafts.push({ getMessage: () => ({ getSubject: () => `[UR-PLAN-ULTRA] ${t}`, getPlainBody: () => longPlan, getBody: () => "" }), deleteDraft: () => {} });
+    drafts.push({ getMessage: () => ({ getSubject: () => `[UR-PLAN] ${t}`, getPlainBody: () => longPlan, getBody: () => "" }), deleteDraft: () => {} });
   }
   const twinMs = startMs + 3600000;
   ctx.detectPlanDraftTriggers_(twinMs);
@@ -408,7 +426,7 @@ function loadScript(relPath, extra = {}) {
 
   // Think first: thinkers without web, then lookups of their questions, then two reasoners, then the judge.
   const fault = ["## PROBLEM", "APPROACH: cause", "포장기가 하루 2~3번 멈춘다. 재기동하면 정상이다. 제조사는 폐업했다.", "===END_UR_PLAN==="].join("\n");
-  drafts.push({ getMessage: () => ({ getSubject: () => "[UR-PLAN-ULTRA] 포장기", getPlainBody: () => fault, getBody: () => "" }), deleteDraft: () => {} });
+  drafts.push({ getMessage: () => ({ getSubject: () => "[UR-PLAN] 포장기", getPlainBody: () => fault, getBody: () => "" }), deleteDraft: () => {} });
   const mailOf = (role) => sentEmails.findLast((m) => m.subj.includes(`][${role}] `)).body;
   const thinkMs = startMs + 1800000;
   sentEmails.length = 0;

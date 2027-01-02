@@ -640,10 +640,8 @@ def run_local_v6_pipeline(
     problem: str,
     scout_a: str = "",
     scout_b: str = "",
-    mode: str = "ultra",
     domain: str = "auto",
     context_text: str = "",
-    raw_a2a: bool = False,
     approach: str = "auto",
     send_fn: Optional[Callable[[str, str, str, str, str], None]] = None,
     poll_a_fn: Optional[Callable[[str, str, str], List[Tuple[str, str, str]]]] = None,
@@ -686,7 +684,6 @@ def run_local_v6_pipeline(
         "client_req_id": client_req_id,
         "job_id": job_id,
         "title": title,
-        "mode": mode,
         "domain": eff_domain,
         "approach": approach,
         "concurrency_per_account": conc,
@@ -711,7 +708,6 @@ def run_local_v6_pipeline(
         scout_a,
         scout_b,
         eff_domain,
-        mode,
         context_text,
         today_str,
         required_aspects=required_aspects,
@@ -999,16 +995,16 @@ def run_local_v6_pipeline(
     def _parse(raw: Dict[str, str]) -> Dict[str, Dict[str, Any]]:
         return {k: ur_verify.parse_structured_artifact(k, v) for k, v in raw.items()}
 
-    w1_specs = ur_prompts.get_wave1_specs(conc, mode, eff_domain, personas=personas, approach=approach)
+    w1_specs = ur_prompts.get_wave1_specs(conc, eff_domain, personas=personas, approach=approach)
     findings = ""
     clues: List[str] = []
-    if approach == "facts" or mode == "quick":
-        # === WAVE 1: search. In `quick` each worker thinks before it searches. ===
+    if approach == "facts":
+        # === WAVE 1: search ===
         w1_raw = _run_wave(
             "WAVE1_DISCOVERY",
             w1_specs,
             lambda _s: spec_seed,
-            soft_deadline_min=2.5 if approach == "facts" else 3.5,
+            soft_deadline_min=2.5,
             max_lookups=16,
             min_reads=4,
             straggler_quorum={6: 5, 4: 3}.get(len(w1_specs)),
@@ -1017,8 +1013,6 @@ def run_local_v6_pipeline(
         )
         w1_arts = _parse(w1_raw)
         barrier2, reflection2 = _barrier("barrier1", w1_arts, w1_raw)
-        if approach != "facts":
-            findings = ur_verify.answers_block([], ur_verify.collect_questions(w1_arts)[2], {})
     else:
         # === THINK: no search. What the thinkers would have to look up becomes a question. ===
         think_arts = _parse(
@@ -1046,27 +1040,22 @@ def run_local_v6_pipeline(
         findings = ur_verify.answers_block(questions, user_questions, w1_arts)
 
     # === WAVE 2: for `facts` a duel with new searches; otherwise two reasoners argue for and against the leader. ===
-    w2_arts: Dict[str, Dict[str, Any]] = {}
-    w2_specs = ur_prompts.get_wave2_specs(conc, mode, eff_domain, approach=approach)
-    if w2_specs:
-        b1_context = ur_prompts.compile_barrier_context(spec_seed, barrier2, w1_arts, extra_sections=findings, reflection=reflection2)
-        duel = len(w2_specs) >= 4
-        w2_raw = _run_wave(
-            "WAVE2_DUEL_AND_VERIFY",
-            w2_specs,
-            lambda _s: b1_context,
-            soft_deadline_min=2.5 if approach == "facts" else 4.5,
-            max_lookups=14 if approach == "facts" else 10,
-            min_reads=4 if approach == "facts" else 0,
-            straggler_quorum=3 if duel else None,
-            straggler_grace_sec=max(straggler_grace_sec, 75.0) if straggler_grace_sec >= 65.0 else straggler_grace_sec,
-            must_have_roles={"W2_FRONTAL_ARCHITECT", "W2_LATERAL_PLANB"} if duel else None,
-        )
-        w2_arts = _parse(w2_raw)
-        barrier2, reflection2 = _barrier("barrier2", {**w1_arts, **w2_arts}, w2_raw)
-    else:
-        (run_dir / "barrier2.json").write_text(json.dumps(barrier2, ensure_ascii=False, indent=2), encoding="utf-8")
-        _log_ev("Wave 2 skipped (--mode quick): advancing directly to Wave 3 Judge")
+    w2_specs = ur_prompts.get_wave2_specs(conc, eff_domain, approach=approach)
+    b1_context = ur_prompts.compile_barrier_context(spec_seed, barrier2, w1_arts, extra_sections=findings, reflection=reflection2)
+    duel = len(w2_specs) >= 4
+    w2_raw = _run_wave(
+        "WAVE2_DUEL_AND_VERIFY",
+        w2_specs,
+        lambda _s: b1_context,
+        soft_deadline_min=2.5 if approach == "facts" else 4.5,
+        max_lookups=14 if approach == "facts" else 10,
+        min_reads=4 if approach == "facts" else 0,
+        straggler_quorum=3 if duel else None,
+        straggler_grace_sec=max(straggler_grace_sec, 75.0) if straggler_grace_sec >= 65.0 else straggler_grace_sec,
+        must_have_roles={"W2_FRONTAL_ARCHITECT", "W2_LATERAL_PLANB"} if duel else None,
+    )
+    w2_arts = _parse(w2_raw)
+    barrier2, reflection2 = _barrier("barrier2", {**w1_arts, **w2_arts}, w2_raw)
 
     # === WAVE 3: Clean Anonymized Judge Synthesis ===
     # The judge reads Wave 2 bodies only, so hand over what Wave 1 found about fixes and affected versions.
@@ -1078,12 +1067,12 @@ def run_local_v6_pipeline(
         reflection=reflection2,
         status_facts=ur_verify.extract_status_facts({**w1_arts, **w2_arts}),
     )
-    judge_role = "W3_RAW_A2A_FINAL" if raw_a2a else "W3_CLEAN_JUDGE"
+    judge_role = "W3_CLEAN_JUDGE"
     judge_specs = [
         {
             "role": judge_role,
             "acct": "A",
-            "contract": ur_prompts.get_wave3_judge_contract(raw_a2a, eff_domain, required_aspects=required_aspects, approach=approach),
+            "contract": ur_prompts.get_wave3_judge_contract(eff_domain, required_aspects=required_aspects, approach=approach),
         }
     ]
     w3_raw = _run_wave(
@@ -1094,7 +1083,7 @@ def run_local_v6_pipeline(
         max_lookups=12 if approach == "facts" else 6,
         min_reads=3 if approach == "facts" else 0,
         enforce_canary=False,
-        output_mode_fn=lambda _s: "RAW_A2A" if raw_a2a else "PLAYBOOK_KO",
+        output_mode_fn=lambda _s: "PLAYBOOK_KO",
     )
     judge_md = ur_verify.sanitize_text(w3_raw.get(judge_role, ""))
     judge_ok = bool(judge_md)
@@ -1104,17 +1093,15 @@ def run_local_v6_pipeline(
         warnings.append("Wave 3 Judge empty/timeout -> fell back to Barrier #2 bundle")
 
     (run_dir / "wave3_judge.md").write_text(judge_md, encoding="utf-8")
-    if not raw_a2a:
-        judge_md = ur_verify.append_cited_sources(
-            ur_verify.strip_machine_sections(judge_md), barrier2.get("evidence_ledger", [])
-        )
+    judge_md = ur_verify.append_cited_sources(
+        ur_verify.strip_machine_sections(judge_md), barrier2.get("evidence_ledger", [])
+    )
 
     # === LOCAL DETERMINISTIC 8-GATE MECHANICAL AUDIT ===
     mech_audit = ur_verify.audit_final_playbook(
         judge_md,
         killed_items=barrier2.get("killed_graveyard", []),
         domain=eff_domain,
-        raw_a2a=raw_a2a,
         required_aspects=required_aspects,
     )
     _log_ev(
@@ -1122,49 +1109,46 @@ def run_local_v6_pipeline(
         f"dead404={len(mech_audit['url_audit']['dead'])}, anomalies={len(mech_audit['anomalies'])}"
     )
 
-    # === WAVE 3.5: Closed-Loop Adversarial Triage QA (ultra OR if mechanical anomalies found!) ===
+    # === WAVE 3.5: Closed-Loop Adversarial Triage QA. The mechanical gate cannot see wrong API usage, so QA always runs. ===
     qa_md = ""
-    # The mechanical gate cannot see wrong API usage; logged QA runs caught it, so only quick mode may skip QA.
-    run_qa = (mode != "quick") or mech_audit["need_auto_patch"]
     report_path = base_dir / "reports" / f"{job_id}.md"
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    if run_qa and not raw_a2a and judge_ok:
+    if judge_ok:
         # QA can wait minutes for a cold slot, so expose the judged report now; the final write replaces it.
-        report_path.write_text(ur_verify.apply_closed_loop_patches(judge_md, "", mech_audit, barrier2.get("evidence_ledger", [])), encoding="utf-8")
+        report_path.write_text(ur_verify.apply_closed_loop_patches(judge_md, "", mech_audit, barrier2.get("evidence_ledger", []), asked=f"{title}\n{problem}"), encoding="utf-8")
         state["preview_ready"] = True
         state["preview_sec"] = round(time.time() - started_ts, 2)
         state["report_path"] = str(report_path)
         state["quality_gate"] = f"PRELIMINARY ({mech_audit['score']}/{mech_audit['max_score']}, QA pending)"
         _log_ev("Preview ready (before QA)")
         _write_state(run_dir, state)
-    if run_qa and not raw_a2a:
-        qa_ctx = (
-            f"## JUDGE_PLAYBOOK_TO_AUDIT\n{judge_md[:60000]}\n{'END_OF_PLAYBOOK' if len(judge_md) <= 60000 else ''}\n\n"
-            + ("## CLUES_FROM_THINKERS\n- " + "\n- ".join(clues) + "\n\n" if clues else "")
-            + "## IMMUTABLE_LEDGER_SUBSET\n- " + "\n- ".join(barrier2.get("evidence_ledger", [])[:50])
-        )
-        claims = ur_verify.state_claims(judge_md, barrier2.get("evidence_ledger", []))
-        conflicts = [
-            f"[STATE_CONFLICT] {c['ref']}: 본문 \"{c['claim']}\" / 출처 페이지 표시 {c['state']}"
-            for c in ur_verify.state_conflicts(judge_md, barrier2.get("evidence_ledger", []))
-        ]
-        qa_specs = [{"role": "W35_TRIAGE_QA", "acct": "B", "contract": ur_prompts.get_wave35_triage_contract(eff_domain, conflicts + mech_audit["anomalies"], claims, clues=bool(clues))}]
-        w35_raw = _run_wave(
-            "WAVE35_CLOSED_LOOP_QA",
-            qa_specs,
-            lambda _s: qa_ctx,
-            soft_deadline_min=4.5 if clues else 3.5,
-            max_lookups=16,
-            min_reads=4,
-            enforce_canary=False,
-            output_mode_fn=lambda _s: "TRIAGE_QA_KO",
-        )
-        qa_md = ur_verify.sanitize_text(w35_raw.get("W35_TRIAGE_QA", ""))
-        if qa_md:
-            (run_dir / "wave35_qa.md").write_text(qa_md, encoding="utf-8")
+    qa_ctx = (
+        f"## JUDGE_PLAYBOOK_TO_AUDIT\n{judge_md[:60000]}\n{'END_OF_PLAYBOOK' if len(judge_md) <= 60000 else ''}\n\n"
+        + ("## CLUES_FROM_THINKERS\n- " + "\n- ".join(clues) + "\n\n" if clues else "")
+        + "## IMMUTABLE_LEDGER_SUBSET\n- " + "\n- ".join(barrier2.get("evidence_ledger", [])[:50])
+    )
+    claims = ur_verify.state_claims(judge_md, barrier2.get("evidence_ledger", []))
+    conflicts = [
+        f"[STATE_CONFLICT] {c['ref']}: 본문 \"{c['claim']}\" / 출처 페이지 표시 {c['state']}"
+        for c in ur_verify.state_conflicts(judge_md, barrier2.get("evidence_ledger", []))
+    ]
+    qa_specs = [{"role": "W35_TRIAGE_QA", "acct": "B", "contract": ur_prompts.get_wave35_triage_contract(eff_domain, conflicts + mech_audit["anomalies"], claims, clues=bool(clues))}]
+    w35_raw = _run_wave(
+        "WAVE35_CLOSED_LOOP_QA",
+        qa_specs,
+        lambda _s: qa_ctx,
+        soft_deadline_min=4.5 if clues else 3.5,
+        max_lookups=16,
+        min_reads=4,
+        enforce_canary=False,
+        output_mode_fn=lambda _s: "TRIAGE_QA_KO",
+    )
+    qa_md = ur_verify.sanitize_text(w35_raw.get("W35_TRIAGE_QA", ""))
+    if qa_md:
+        (run_dir / "wave35_qa.md").write_text(qa_md, encoding="utf-8")
 
     # === FINAL CLOSED-LOOP ERRATA & QUALITY RE-AUDIT ===
-    qa_verdict = ur_verify.qa_verdict_of(qa_md) or ("LOCAL_GATE_CLEAN" if not run_qa else "COMPLETED")
+    qa_verdict = ur_verify.qa_verdict_of(qa_md) or "COMPLETED"
     killed_items = barrier2.get("killed_graveyard", [])
     if qa_verdict == "CLEAN_PASS" and mech_audit["killed_leaks"]:
         # The killed-token match is a text heuristic; QA was handed each hit and cleared it. 404 and package failures stay.
@@ -1172,12 +1156,11 @@ def run_local_v6_pipeline(
         mech_audit["anomalies"] = [a for a in mech_audit["anomalies"] if a not in mech_audit["killed_leaks"]]
         killed_items = []
     qa_md = ur_verify.strip_machine_sections(qa_md)
-    final_md = ur_verify.apply_closed_loop_patches(judge_md, qa_md, mech_audit, barrier2.get("evidence_ledger", []), clues)
+    final_md = ur_verify.apply_closed_loop_patches(judge_md, qa_md, mech_audit, barrier2.get("evidence_ledger", []), clues, asked=f"{title}\n{problem}")
     final_audit = ur_verify.audit_final_playbook(
         final_md,
         killed_items=killed_items,
         domain=eff_domain,
-        raw_a2a=raw_a2a,
         required_aspects=required_aspects,
     )
 
@@ -1189,7 +1172,7 @@ def run_local_v6_pipeline(
         [
             f"# Run Audit Log ({job_id})",
             f"- Title: {title}",
-            f"- Engine: `v7 Benchmarked Hyper-Parallel Zero-Wait` (mode={mode}, domain={eff_domain}, conc={conc})",
+            f"- Engine: `v7 Benchmarked Hyper-Parallel Zero-Wait` (domain={eff_domain}, conc={conc})",
             f"- Duration: {duration_sec}s ({int(duration_sec // 60)}m {int(duration_sec % 60):02d}s)",
             f"- Calls: Account A={calls_by_acct['A']}, Account B={calls_by_acct['B']}",
             f"- Quality Gate: {'PASS' if final_audit['passed'] else 'WARN'} ({final_audit['score']}/{final_audit['max_score']})",
@@ -1211,7 +1194,7 @@ def run_local_v6_pipeline(
         {
             "jobId": job_id,
             "title": title,
-            "branch": f"V6_{mode.upper()}_{eff_domain.upper()}",
+            "branch": f"V6_{eff_domain.upper()}",
             "callsA": calls_by_acct["A"],
             "callsB": calls_by_acct["B"],
             "durationMs": int(duration_sec * 1000),
@@ -1252,7 +1235,6 @@ def run_local_v6_pipeline(
         "client_req_id": client_req_id,
         "job_id": job_id,
         "engine": "v6",
-        "mode": mode,
         "domain": eff_domain,
         "approach": approach,
         "concurrency_per_account": conc,
@@ -1264,7 +1246,7 @@ def run_local_v6_pipeline(
         "cooldown_skips_avoided": sched.cooldown_skips,
         "quality_gate": q_badge,
         "qa_verdict": qa_verdict,
-        "execution_mode": f"V6_{mode.upper()}_{eff_domain.upper()} (CONC={conc})",
+        "execution_mode": f"V6_{eff_domain.upper()} (CONC={conc})",
         "url_health_audit": url_badge,
         "google_docs_url": docs_url,
         "drive_folder_url": folder_url,
@@ -1339,8 +1321,8 @@ def build_request_body(client_req_id: str, problem: str, scout_a: str = "", scou
     return "\n".join(lines).strip() + "\n"
 
 
-def send_start_email(user: str, pw: str, title: str, body: str, mode: str = "ultra", raw_a2a: bool = False) -> str:
-    subject = f"[UR-{'RAW-' if raw_a2a else ''}{mode.upper()}] {title.strip()}"
+def send_start_email(user: str, pw: str, title: str, body: str) -> str:
+    subject = f"[UR-START] {title.strip()}"
     send_email_smtp(user, pw, user, subject, body)
     return subject
 
@@ -1422,7 +1404,7 @@ def fetch_completion_once(user: str, pw: str, client_req_id: str) -> Optional[Di
 
 
 def extract_compact_summary(full_md: str, max_chars: int = 3800) -> str:
-    """Surface Section 0 (Verified Errata) FIRST, then Section 1 + Plan B + AUDIT."""
+    """Surface Section 0 (open points) FIRST, then Section 1 + Plan B + AUDIT."""
     text = (full_md or "").strip()
     if len(text) <= max_chars:
         return text
@@ -1487,7 +1469,7 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
     if not getattr(args, "approved", False):
         raise RuntimeError(
             "[BLOCKED] 사용자 명시 승인 없이는 2계정 딥리서치 슈퍼 파이프라인을 발송할 수 없습니다. "
-            "사용자에게 질문·예상 시간(quick 약 6~9분, ultra 약 12~20분)을 안내하고 승인을 받은 뒤 --approved 플래그를 붙여 실행하세요."
+            "사용자에게 질문·예상 시간(약 10~20분)을 안내하고 승인을 받은 뒤 --approved 플래그를 붙여 실행하세요."
         )
     user, pw = require_credentials(env)
     problem = Path(args.problem_file).read_text(encoding="utf-8-sig") if args.problem_file else (args.problem or "")
@@ -1511,7 +1493,6 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
         ).strip()
     if not args.title:
         raise RuntimeError("--title은 필수입니다(--follow-up을 쓸 때만 생략 가능).")
-    mode = args.mode or ("quick" if args.follow_up else "ultra")
 
     is_tech = (ur_prompts.detect_domain(args.title, problem) if args.domain == "auto" else args.domain) == "tech"
 
@@ -1525,7 +1506,7 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
             client_req_id = generate_client_req_id()
             approach = ur_prompts.detect_approach(args.title, problem) if args.approach == "auto" else args.approach
             body = build_request_body(client_req_id, f"APPROACH: {approach}\n{problem}\n\n{env_facts}".strip(), args.scout_a or "", args.scout_b or "")
-            subject = send_start_email(user, pw, args.title, body, mode=mode, raw_a2a=args.raw_a2a)
+            subject = send_start_email(user, pw, args.title, body)
             check_and_record_rate_limit(base_dir, env, dry_run=False, client_req_id=client_req_id, title=args.title)
             record_job(
                 base_dir,
@@ -1569,10 +1550,8 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
             "problem": problem,
             "scout_a": args.scout_a or "",
             "scout_b": args.scout_b or "",
-            "mode": mode,
             "domain": args.domain,
             "context_text": ctx_txt,
-            "raw_a2a": bool(args.raw_a2a),
             "approach": args.approach,
         }
     )
@@ -1601,10 +1580,8 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
             "problem": problem,
             "scout_a": args.scout_a or "",
             "scout_b": args.scout_b or "",
-            "mode": mode,
             "domain": args.domain,
             "context_text": ctx_txt,
-            "raw_a2a": bool(args.raw_a2a),
             "approach": args.approach,
         }
         (req_dir / "request.json").write_text(json.dumps(req_payload, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -1614,7 +1591,6 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
                 "client_req_id": client_req_id,
                 "title": args.title,
                 "engine": "v6",
-                "mode": mode,
                 "cache_key": cache_key,
                 "sent_at": datetime.now(KST).isoformat(timespec="seconds"),
                 "status": "RUNNING",
@@ -1634,11 +1610,10 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
             creationflags=creationflags,
             close_fds=True,
         )
-        est = {"quick": "5-8 min", "ultra": "~12 min"}[mode]
         print("STATUS: DISPATCHED")
         print(f"CLIENT_REQ_ID: {client_req_id}")
-        print(f"ENGINE: v6-hyper-parallel ({mode}/{args.domain}/{args.approach})")
-        print(f"ESTIMATED_TIME: {est} (0s startup, 12-slot isolated 4 Neon, $0 external API)")
+        print(f"ENGINE: v6-hyper-parallel ({args.domain}/{args.approach})")
+        print(f"ESTIMATED_TIME: ~12 min (0s startup, 12-slot isolated 4 Neon, $0 external API)")
         print(f'WATCH_CMD: python "{Path(__file__).resolve()}" watch {client_req_id}')
         print(f'FETCH_CMD: python "{Path(__file__).resolve()}" fetch {client_req_id}')
         return 0
@@ -1651,10 +1626,8 @@ def cmd_send(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) -> i
         problem=problem,
         scout_a=args.scout_a or "",
         scout_b=args.scout_b or "",
-        mode=mode,
         domain=args.domain,
         context_text=ctx_txt,
-        raw_a2a=bool(args.raw_a2a),
         approach=args.approach,
         poll_interval=max(2, args.interval),
     )
@@ -1688,10 +1661,8 @@ def cmd_worker(args: argparse.Namespace, base_dir: Path, env: Dict[str, str]) ->
         problem=p["problem"],
         scout_a=p.get("scout_a", ""),
         scout_b=p.get("scout_b", ""),
-        mode=p.get("mode", "ultra"),
         domain=p.get("domain", "auto"),
         context_text=p.get("context_text", ""),
-        raw_a2a=bool(p.get("raw_a2a", False)),
         approach=p.get("approach", "auto"),
     )
     return 0
@@ -1710,7 +1681,7 @@ def cmd_watch(args: argparse.Namespace, base_dir: Path, _env: Dict[str, str]) ->
     st = json.loads(state_file.read_text(encoding="utf-8"))
     print(f"CLIENT_REQ_ID: {st.get('client_req_id')}")
     print(f"JOB_ID: {st.get('job_id')} | STATUS: {st.get('status')} | PHASE: {st.get('phase')}")
-    print(f"MODE: {st.get('mode')}/{st.get('domain')} | CONC: {st.get('concurrency_per_account')}/acct")
+    print(f"DOMAIN: {st.get('domain')} | CONC: {st.get('concurrency_per_account')}/acct")
     print(f"ROLES_DONE ({len(st.get('roles_done', []))}): {', '.join(st.get('roles_done', []))}")
     if st.get("roles_pending"):
         print(f"ROLES_PENDING ({len(st['roles_pending'])}): {', '.join(st['roles_pending'])}")
@@ -1833,7 +1804,6 @@ def build_parser() -> argparse.ArgumentParser:
     ps.add_argument("--context-file", default="", help="Optional local ground-truth file path")
     ps.add_argument("--scout-a", default="", help="Optional Bone / Frontal focus")
     ps.add_argument("--scout-b", default="", help="Optional Flesh / Lateral focus")
-    ps.add_argument("--mode", choices=["quick", "ultra"], default=None, help="quick = shortest, ultra = deepest (default; quick with --follow-up)")
     ps.add_argument(
         "--approach",
         choices=["auto", "cause", "plan", "facts"],
@@ -1842,7 +1812,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ps.add_argument("--follow-up", default="", metavar="CLIENT_REQ_ID", help="Continue a finished run: --problem then holds only what was newly found")
     ps.add_argument("--domain", choices=["auto", "tech", "general"], default="auto", help="Domain adaptation")
-    ps.add_argument("--raw-a2a", dest="raw_a2a", action="store_true", help="Output compact English/code bundle")
     ps.add_argument("--cloud", action="store_true", help="Opt-in legacy Apps Script cloud orchestration")
     ps.add_argument("--async", dest="async_mode", action="store_true", help="Detach background worker and return immediately")
     ps.add_argument("--wait", type=int, default=0, help="Wait synchronously (or 0 = async)")

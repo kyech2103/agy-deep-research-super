@@ -228,7 +228,8 @@ function pollWorkerDrafts() {
             '\n\n[TRUNCATED_BY_WORKER_200KB_GUARD: original=' + rawBody.length + ' chars]'
           : rawBody;
 
-      GmailApp.sendEmail(WORKER_CONFIG.MASTER_EMAIL, subject, safeBody);
+      // Gmail breaks the lines of a sent plain body at about 78 characters, which splits tables and ledger rows; a file stays whole.
+      GmailApp.sendEmail(WORKER_CONFIG.MASTER_EMAIL, subject, safeBody, { attachments: [Utilities.newBlob(safeBody, 'text/plain', 'answer.txt')] });
       sentToday = incrementDailySendCountW_();
       logW_('Forwarded ' + jobId + ':' + stage + ' (' + safeBody.length + ' chars) to ' + WORKER_CONFIG.MASTER_EMAIL);
 

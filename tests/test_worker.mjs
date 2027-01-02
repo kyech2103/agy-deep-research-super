@@ -23,4 +23,20 @@ const res = post({ secret: "s3cret", action: "poll", jobId: "URL6-1" });
 assert.deepEqual(res.results.map((r) => [r.jobId, r.stage, r.body]), [["URL6-1", "ASK", long]]);
 assert.deepEqual(drafts.map((d) => d.deleted), [true, false, false, false]); // only the asked-for answer is taken
 assert.equal(ctx.sanitizeGmailText_("see https://www.google.com/url?q=https://a.dev/x&source=gmail&ust=1766000000000000&usg=AOv ok"), "see https://a.dev/x ok");
+
+// An answer for the cloud track goes to account A by mail, whole in a file: the mail body gets its lines broken.
+const row = `[E1] | ${"근거 ".repeat(60)}| https://a.dev/x`;
+const mails = [];
+drafts.length = 0;
+drafts.push(draft("[UR][RES][UR-9][W1_LOOK_EDGE] 답변", `${long}\n${row}`));
+ctx.LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) };
+ctx.PropertiesService = { getScriptProperties: () => ({ getProperty: () => null, setProperty() {} }) };
+ctx.ScriptApp = { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() {} }) }) }) };
+ctx.Utilities = { formatDate: () => "20270102", newBlob: (text, type, name) => ({ text, name }), computeDigest: () => [1, 2], DigestAlgorithm: {}, Charset: {} };
+ctx.GmailApp.sendEmail = (to, subject, body, opts) => mails.push({ subject, body, file: opts.attachments[0] });
+vm.runInContext("WORKER_CONFIG.MASTER_EMAIL = 'master.real@gmail.com'", ctx);
+ctx.pollWorkerDrafts();
+assert.equal(mails.length, 1);
+assert.equal(mails[0].file.name, "answer.txt");
+assert.ok(mails[0].file.text.includes(row) && mails[0].file.text === mails[0].body);
 console.log("worker tests passed");

@@ -7,6 +7,7 @@ Comprehensive Offline Unit Tests for agy-deep-research-super v7 (zero network ca
 import argparse
 import email.message
 import pathlib
+import re
 import sys
 import tempfile
 
@@ -55,8 +56,8 @@ with tempfile.TemporaryDirectory() as td:
 
     unapproved_args = argparse.Namespace(
         title="Test", problem="Body", problem_file="", context_file="",
-        scout_a="", scout_b="", mode="ultra", domain="auto",
-        raw_a2a=False, cloud=False, async_mode=True,
+        scout_a="", scout_b="", domain="auto",
+        cloud=False, async_mode=True,
         wait=0, interval=20, full=False, approved=False, approach="auto", follow_up="",
     )
     try:
@@ -216,7 +217,7 @@ def scout_reply(role, note="", reads=6):
     )
 
 
-def run_pipeline(base, conc, note="", weak_role="", on_send=None, mode="ultra", approach="facts", bodies=None):
+def run_pipeline(base, conc, note="", weak_role="", on_send=None, approach="facts", bodies=None):
     outbox = []
 
     def send(_u, _p, rcpt, subject, body):
@@ -243,7 +244,7 @@ def run_pipeline(base, conc, note="", weak_role="", on_send=None, mode="ultra", 
         "WORKER_B_EMAIL": "worker@gmail.com", "MAX_CONCURRENT_PER_ACCOUNT": str(conc),
     }
     u.run_local_v6_pipeline(
-        base, env_run, "CLI-T", "sqlite wal", "1. sqlite wal busy timeout", mode=mode, domain="tech", approach=approach,
+        base, env_run, "CLI-T", "sqlite wal", "1. sqlite wal busy timeout", domain="tech", approach=approach,
         send_fn=send,
         poll_a_fn=lambda *_a: [(r, "", b) for r, b in take("A")],
         poll_b_fn=lambda *_a: [{"stage": r, "body": b} for r, b in take("B")],
@@ -270,7 +271,7 @@ with tempfile.TemporaryDirectory() as td3:
             seen["final"] = fetch_output(base, final=True)
 
     roles = run_pipeline(base, conc=2, on_send=snapshot)
-    assert sum(r.startswith("W2_") for r in roles) == 4, f"ultra must always run Wave 2: {roles}"
+    assert sum(r.startswith("W2_") for r in roles) == 4, f"Wave 2 always runs: {roles}"
     assert seen["preview"][0] == 0 and "STATUS: PREVIEW_QA_PENDING" in seen["preview"][1]
     assert seen["final"][0] == 1 and "STATUS: RUNNING" in seen["final"][1], "--final must not accept the preview"
     code, text = fetch_output(base)
@@ -281,10 +282,6 @@ with tempfile.TemporaryDirectory() as td4:
     roles = run_pipeline(base, conc=3, note="DISAGREEMENT: sources conflict", weak_role="W1_SPEC_BONE")
     assert sum(r.startswith("W2_") for r in roles) == 4, f"disputed Wave 1 must keep Wave 2: {roles}"
     assert roles.count("W1_SPEC_BONE") == 1, "a reject after quorum must not burn a retry slot"
-
-with tempfile.TemporaryDirectory() as td_q:
-    roles = run_pipeline(pathlib.Path(td_q), conc=3, note="DISAGREEMENT: sources conflict", mode="quick")
-    assert sum(r.startswith("W1_") for r in roles) == 2 and not any(r.startswith("W2_") for r in roles), roles
 
 # Think first: nobody searches before the candidates and the questions exist, and what stays open reaches the end.
 with tempfile.TemporaryDirectory() as td_t:
@@ -312,12 +309,6 @@ with tempfile.TemporaryDirectory() as td_t:
     assert "MIN_READS: 0" in judge and "DECIDE FROM THE ARGUMENTS" in judge
     b1, b2 = (json.loads((base / "runs" / "CLI-T" / f"barrier{n}.json").read_text("utf-8"))["evidence_ledger"] for n in (1, 2))
     assert b2[: len(b1)] == b1 and not any("WL_LOOK_EDGE/0" in e for e in b2), "a dead link stays out and the numbers already cited do not move"
-
-with tempfile.TemporaryDirectory() as td_tq:
-    bodies = {}
-    roles = run_pipeline(pathlib.Path(td_tq), conc=3, approach="plan", mode="quick", bodies=bodies)
-    assert [r for r in roles if r[:2] in ("W1", "WL", "W2")] == ["W1_BONE_KILLER", "W1_FLESH_LATERAL"], roles
-    assert "BEFORE any search" in bodies["W1_BONE_KILLER"]
 
 assert v.check_thinking("CANDIDATE: a\nCANDIDATE: b", asks=True) == (False, "NO_ASK_LINES")
 assert v.check_thinking("CANDIDATE: a\nCANDIDATE: b", asks=False)[0] and not v.check_thinking("CANDIDATE: a", asks=False)[0]
@@ -352,8 +343,9 @@ K3: KEPT | "본문에 없는 문장입니다"
 clue_out, clue_added, clue_open = v.settle_clues(clue_body, clue_qa, [f"K{i}: c{i}" for i in range(1, 8)])
 assert "센다. 이때 노인과 아이를 따로 센다. 없으면" in clue_out and "아래로 옮기는 것이다" in clue_out and len(clue_added) == 1
 assert clue_open == ["K3: c3", "K5: c5", "K6: c6"], clue_open
-clue_head = v.apply_closed_loop_patches(clue_body, "QA_VERDICT: PASS_WITH_PATCHES\n" + clue_qa, {}, None, ["K4: c4", "K6: c6"]).split("## 1. 최종")[0]
-assert "- K4: 노인과 아이" in clue_head and "K6: c6" in clue_head
+clue_final = v.apply_closed_loop_patches(clue_body, "QA_VERDICT: PASS_WITH_PATCHES\n" + clue_qa, {}, None, ["K4: c4", "K6: c6"])
+clue_head, clue_log = clue_final.split("## 1. 최종")[0], clue_final.split("## 7. 자동으로 고친 내역")[1]
+assert "K6: c6" in clue_head and "K4" not in clue_head and "- K4: 노인과 아이" in clue_log, "only open points come before the answer"
 assert v.answers_block(["Q1: x"], [], {"L": {"core_body": "ANSWER: Q1 | " + "사실 " * 300 + "| MOVES: 후보 2 위로 | [E1]"}}).endswith("MOVES: 후보 2 위로 | [E1]"), "what an answer does to the order must reach those who decide"
 q, own, usr = v.collect_questions({"T1": {"core_body": "- `ASK: 기준 전압은? | SPLITS: a/b`\nASK_USER: 소리가 나나 | SPLITS: a/b"}, "T2": {"core_body": "**ASK:** 폐업 후 부품은?"}})
 assert q == ["Q1: 기준 전압은? | SPLITS: a/b", "Q2: 폐업 후 부품은?"] and own == ["T1", "T2"] and usr == ["소리가 나나 | SPLITS: a/b"]
@@ -361,10 +353,9 @@ assert pr.questions_block(q, own, 3, 4).startswith("## YOUR QUESTIONS\n- none")
 
 sent = []
 real_smtp, u.send_email_smtp = u.send_email_smtp, lambda _u, _p, _to, subject, _b: sent.append(subject)
-for m, raw in (("quick", False), ("ultra", False), ("ultra", True)):
-    u.send_start_email("a", "b", "T", "body", mode=m, raw_a2a=raw)
+u.send_start_email("a", "b", "T", "body")
 u.send_email_smtp = real_smtp
-assert sent == ["[UR-QUICK] T", "[UR-ULTRA] T", "[UR-RAW-ULTRA] T"]
+assert sent == ["[UR-START] T"]
 
 v = u.ur_verify
 tail = "&source=gmail&ust=1797951450553000&sa=E"
@@ -382,10 +373,10 @@ out_md = v.append_cited_sources(v.strip_machine_sections(md), ["[E1] | https://a
 assert "LOCK:" not in out_md and "BLOCKED_DOMAINS" not in out_md and "AUDIT_COUNTS: a" in out_md and "z" in out_md
 assert "- [E1] | https://a.dev" in out_md and out_md.count("https://b.dev") == 1 and "c.dev" not in out_md
 
-req = {"title": "T", "problem": "a  b\n", "mode": "ultra", "raw_a2a": False}
+req = {"title": "T", "problem": "a  b\n"}
 key = u.request_cache_key(req)
 assert key == u.request_cache_key({**req, "problem": "a b"})
-assert all(key != u.request_cache_key({**req, **d}) for d in ({"problem": "a c"}, {"mode": "quick"}, {"raw_a2a": True}))
+assert all(key != u.request_cache_key({**req, **d}) for d in ({"problem": "a c"}, {"title": "U"}, {"approach": "plan"}))
 
 with tempfile.TemporaryDirectory() as td5:
     base = pathlib.Path(td5)
@@ -395,8 +386,8 @@ with tempfile.TemporaryDirectory() as td5:
     state = {"status": "COMPLETED", "report_path": str(report)}
     (base / "runs" / "CLI-C" / "state.json").write_text(json.dumps(state), encoding="utf-8")
     args = argparse.Namespace(**{**vars(unapproved_args), "approved": True, "fresh": False, "problem": "Body"})
-    fields = {"title": "Test", "problem": "Body", "scout_a": "", "scout_b": "", "mode": "ultra",
-              "domain": "auto", "context_text": "", "raw_a2a": False, "approach": "auto"}
+    fields = {"title": "Test", "problem": "Body", "scout_a": "", "scout_b": "",
+              "domain": "auto", "context_text": "", "approach": "auto"}
     job = {"client_req_id": "CLI-C", "cache_key": u.request_cache_key(fields), "reusable": True,
            "report_path": str(report), "sent_at": u.datetime.now(u.KST).isoformat()}
     u.save_jobs_db(base, [job])
@@ -461,7 +452,25 @@ qa_doc = (
 patched = v.apply_closed_loop_patches(judged, qa_doc, {"anomalies": [], "url_audit": {"dead": [("https://dead.dev/a", "404")]}})
 main_part = patched.split("## 1. 최종 권장 해법", 1)[1].split("## 6.", 1)[0]
 assert "--good-flag x" in main_part and "--bad-flag" not in main_part
-assert "본문 반영됨" in patched and "본문 미반영" in patched
+assert "본문 미반영" in patched.split("## 1. 최종")[0] and "본문 반영됨" in patched.split("## 7. ")[1] and "본문 반영됨" not in patched.split("## 1. 최종")[0]
+warned = v.apply_closed_loop_patches(judged, "", {"anomalies": ["DEAD_URL [404] https://dead.dev/a", "MISSING_ASPECT: 비용"], "url_audit": {}})
+assert "비용" in warned.split("## 1. 최종")[0] and "DEAD_URL" in warned.split("## 7. ")[1]
+
+# A number with a source beside it has to be in that source, in the question, or be marked as the report's own.
+real_page = v._page_raw
+v._page_raw = lambda url, timeout_sec=8.0: "" if "scan" in url else "<p>보증금 상한은 165,000,000원이고 수수료는 5,640원이다.</p>" + "본문 내용 " * 400
+num_ledger = ['[E01] | https://a.kr/x | QUOTE:"수수료는 5,640원" | 안내', '[E02] | https://a.kr/scan | 스캔본', "[E03] | https://a.kr/y | 손실률 35% 조사"]
+num_md = (
+    "상한은 1억 6,500만 원입니다 [E01].\n총비용은 0원이 아니라 5,640원(종이)/46,040원입니다 [E01].\n손실률은 35%입니다 [E01].\n면적은 77%입니다 [E02].\n질문의 20% 할인 [E01].\n"
+    "약 9배로 추정합니다 [E01].\n**최선안 (1순위, 46%)** [E01].\n30분 안에 끝냅니다 [E01].\n값은 88%입니다.\n```\nx 99% [E01]\n```\n- [E01] | https://a.kr/x | 44% 안내\n사실입니다 [E01] `[MEDIUM 70-89% | 단일 1차 출처]`.\n"
+)
+num_out, num_notes = v.mark_unsourced_numbers(num_md, num_ledger, "할인 20%면 되나")
+assert num_out.count("※") == 2 and "46,040원입니다 [E01] (※ 46,040원: 이 출처에서 확인되지 않음)." in num_out and "35%입니다 [E01] (※ 35%:" in num_out, num_out
+assert len(num_notes) == 2 and "`[E03]`에 있음" in num_notes[1]
+assert re.sub(r" \(※[^)]*\)", "", num_out) == num_md, "marks are added, nothing else changes"
+num_final = v.apply_closed_loop_patches("# T\n\n## 1. 최종\n" + num_md, "", {}, num_ledger, asked="할인 20%면 되나")
+assert "확인되지 않은 수치" in num_final.split("## 7. ")[1] and "## 0." not in num_final
+v._page_raw = real_page
 assert "Step 2. 확인\n\n> ⚠️" in main_part and main_part.count("⚠️") == 1
 assert "curl https://dead.dev/a\n" in main_part and "본문 https://dead.dev/a [404/DEAD:404]" in main_part
 _, hit = v._apply_patch("run tool --flag-long-name now", {"title": "", "old": "run tool --flag-long", "new": "x"})
@@ -512,7 +521,7 @@ for topic in ("BMW iX3와 Tesla Model Y 유지비 비교", "TOEFL IELTS 유학 �
     assert pr.detect_domain(topic, "") == "general", topic
 for topic in ("Docker를 쓸 때 메모리 누수", "엑셀 매크로 오류 해결", "python으로 메일 자동화"):
     assert pr.detect_domain(topic, "") == "tech", topic
-assert "CLI flags" not in pr.get_wave3_judge_contract(False, "general") and "CLI flags" in pr.get_wave3_judge_contract(False, "tech")
+assert "CLI flags" not in pr.get_wave3_judge_contract("general") and "CLI flags" in pr.get_wave3_judge_contract("tech")
 for line in ("해당 고시는 2025-12-31 폐지되고 개정안이 시행됨", "모집은 2026년 3월 31일 마감", "The subsidy program ended on 2025-12-31"):
     assert v.extract_status_facts({"W1": {"core_body": line}}), line
 fee = "접수는 2026-03-31까지, 요금은 월 9,900원입니다. 위약금은 없습니다.\n| B 요금제 | 월 9,900원 |\n"
@@ -561,14 +570,14 @@ for topic, want in (("빵이 자꾸 꺼지는 원인", "cause"), ("세포가 3�
                     ("혼자 2주 안에 창고 옮기기", "plan"), ("야근 없이 월말 마감 끝내기", "plan")):
     assert pr.detect_approach(topic, "") == want, topic
 for approach in ("cause", "plan"):
-    w1 = pr.get_wave1_specs(3, "ultra", "general", approach=approach) + pr.get_look_specs(approach)
-    w2 = pr.get_wave2_specs(3, "ultra", "general", approach=approach)
-    judge = pr.get_wave3_judge_contract(False, "general", required_aspects=["a", "b"], approach=approach)
+    w1 = pr.get_wave1_specs(3, "general", approach=approach) + pr.get_look_specs(approach)
+    w2 = pr.get_wave2_specs(3, "general", approach=approach)
+    judge = pr.get_wave3_judge_contract("general", required_aspects=["a", "b"], approach=approach)
     assert len(w1) == 8 and sum(s["acct"] == "A" for s in w1) == 4
     assert all("CANDIDATE:" in s["contract"] for s in w1) and "REQ row" in w2[0]["contract"]
     assert "no hedging" not in judge and "runner-up" in judge and "REQ1..REQ2" in judge
-assert "임시 조치" in pr.get_wave3_judge_contract(False, "general", approach="cause") and "풀면 길이 열리는" in judge
-seed = pr.build_spec_seed("J", "t", fault, "", "", "general", "ultra", "", "2026-12-24", required_aspects=v.extract_user_aspects("t", fault))
+assert "임시 조치" in pr.get_wave3_judge_contract("general", approach="cause") and "풀면 길이 열리는" in judge
+seed = pr.build_spec_seed("J", "t", fault, "", "", "general", "", "2026-12-24", required_aspects=v.extract_user_aspects("t", fault))
 assert "- [ ] REQ2: 재기동하면 정상이다" in seed and "HOW TO REASON" in seed
 
 master_src = (ROOT / "apps-script" / "master.gs").read_text("utf-8")
@@ -603,14 +612,14 @@ with tempfile.TemporaryDirectory() as td6:
     u.subprocess.Popen = lambda *a, **k: sent.setdefault("argv", a)
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            u.cmd_send(argparse.Namespace(**{**vars(unapproved_args), "approved": True, "fresh": True, "title": "", "mode": None, "approach": "cause",
+            u.cmd_send(argparse.Namespace(**{**vars(unapproved_args), "approved": True, "fresh": True, "title": "", "approach": "cause",
                                              "problem": "전압은 정상이었다.", "follow_up": "CLI-P"}), base, env)
     finally:
         u.subprocess.Popen = real_popen
     saved = json.loads((base / "runs" / sent["argv"][0][-1] / "request.json").read_text(encoding="utf-8"))
-    assert saved["mode"] == "quick" and saved["title"] == "포장기" and saved["approach"] == "cause"
+    assert "mode" not in saved and saved["title"] == "포장기" and saved["approach"] == "cause"
     assert v.extract_user_aspects(saved["title"], saved["problem"])[:2] == ["전압은 정상이었다", "포장기가 하루 2~3번 멈춘다"]
-    seed = pr.build_spec_seed("J", "t", saved["problem"], "", "", "general", "quick", saved["context_text"], "2026-12-24")
+    seed = pr.build_spec_seed("J", "t", saved["problem"], "", "", "general", saved["context_text"], "2026-12-24")
     assert "## PRIOR_ROUND" in seed and "후보 을" in seed and "LOCAL_GROUND_TRUTH_CONTEXT\n## PRIOR" not in seed
 
 print("ALL UR SOLVER V7 TESTS PASSED!")
